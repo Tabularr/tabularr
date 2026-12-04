@@ -6,12 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- **Library — A title that both TheTVDB and TMDB give a cast keeps both casts, and a Deep Scan &
-  Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
-  second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast
-  of its first provider in Metadata Priority, or of the next provider when the first has no cast.
 ### Changed
 
 - **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
@@ -23,6 +17,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A title that both TheTVDB and TMDB give a cast keeps both casts, and a Deep Scan &
+  Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
+  second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast
+  of its first provider in Metadata Priority, or of the next provider when the first has no cast.
 - **Deploy — A root certificate removed from Windows stops being trusted within a minute.** The
   file of trusted roots that an installed Tabularr on Windows reads was written only at a start,
   so a root removed from Windows stayed trusted until the next start, and one added was not trusted
