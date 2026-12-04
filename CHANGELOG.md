@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
+  On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
+  while its window was open opened a second window exactly over the first, on the home page. The
+  window that is open now comes to the front, restored if it was minimized, and a window opens only
+  when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -93,6 +98,12 @@ All notable changes to this project are documented here. The format follows
   address is used for many requests, and it kept the trusted roots it read at its first request for
   24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
   file again every 60 seconds, as often as Tabularr writes it.
+- **Deploy — A Mercure hub whose root certificate was removed from Windows stops being trusted
+  within about two minutes.** The connection that sends live page updates to a hub at an https
+  address stays open and resumes its encrypted session, and neither is checked against the trusted
+  roots again, so a hub whose root was removed stayed trusted for as long as Tabularr kept sending.
+  Tabularr now opens a new connection to the hub every minute, which checks the hub's certificate
+  in full.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
