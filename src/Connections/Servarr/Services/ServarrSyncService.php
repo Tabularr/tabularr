@@ -2248,7 +2248,11 @@ class ServarrSyncService implements MediaManagerScanSync
             // paths, and matching an exclusion rule against the remote path asks the question
             // in the wrong vocabulary, so a mapped setup answers not-excluded to every rule
             // the user wrote.
-            $localCandidates = $pathMapper->toLocalCandidates($filePath);
+            $mapped = $pathMapper->localCandidatesOf($filePath)->log($this->resultHandler, __METHOD__);
+            if ($mapped->isFailure()) {
+                continue;
+            }
+            $localCandidates = $mapped->getValue();
 
             // Tier B, meaning index but never enrich, is checked before the lookup rather
             // than after, because the point is that this file gets no mediamanager_files row and

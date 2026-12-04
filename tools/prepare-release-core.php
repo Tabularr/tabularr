@@ -2211,6 +2211,86 @@ final readonly class ReleaseLinks
 }
 
 /**
+ * The file of certificate authorities that the release tools' requests trust, with a sentence that
+ * says which one it is and why.
+ *
+ * A PHP for Windows names no such file unless its ini sets `curl.cainfo` or `openssl.cafile`, and
+ * curl there then checks no certificate. The tools take, in this order, the file their option or
+ * setting names, the file PHP's own settings name, and the first of {@see candidates()} that is
+ * there, which are Git for Windows' bundles where it keeps them now and before, and the system
+ * bundles of Linux and macOS. The sentence is printed, so a run never trusts a file without saying so.
+ */
+final readonly class ReleaseCaBundle
+{
+    /** @param string $path The file, or '' to leave curl the store it was built with. */
+    private function __construct(public string $path, public string $said) {}
+
+    /**
+     * The file to trust, or why the one named cannot be used.
+     *
+     * @param string $named The file an option or a setting names, or ''.
+     * @param array<string, string|false> $ini `curl.cainfo` and `openssl.cafile` as PHP reads them.
+     * @param list<string> $candidates The files to look for, in order.
+     */
+    public static function find(string $named, array $ini, array $candidates): self|string
+    {
+        if ($named !== '') {
+            return is_file($named)
+                ? new self($named, "Requests trust the certificate authorities in {$named}, the file this run names.")
+                : "The file of certificate authorities {$named} is not there. Name another, or leave it out to let the tool find one.";
+        }
+        foreach (['curl.cainfo', 'openssl.cafile'] as $setting) {
+            $file = $ini[$setting] ?? '';
+            if (is_string($file) && $file !== '' && is_file($file)) {
+                return new self($file, "Requests trust the certificate authorities in {$file}, which PHP's {$setting} names.");
+            }
+        }
+        foreach ($candidates as $file) {
+            if (is_file($file)) {
+                return new self($file, "Requests trust the certificate authorities in {$file}, which PHP names none of, so the tool found it.");
+            }
+        }
+
+        return new self('', 'Requests trust the certificate authorities curl was built with, because no file of them was found. On Windows such a request fails its certificate check, so name a file with the --ca-file or --ca option.');
+    }
+
+    /** What PHP's own settings name, as {@see find()} reads them. @return array<string, string|false> */
+    public static function phpSettings(): array
+    {
+        return ['curl.cainfo' => ini_get('curl.cainfo'), 'openssl.cafile' => ini_get('openssl.cafile')];
+    }
+
+    /**
+     * The files looked for when neither the run nor PHP names one: Git for Windows' bundles under
+     * `$programFiles`, `ucrt64` where it keeps it now before `mingw64` and `usr/ssl` where it kept
+     * it, and then the system bundles of Debian, Fedora, and macOS.
+     *
+     * @return list<string>
+     */
+    public static function candidates(string $programFiles): array
+    {
+        $git = rtrim(str_replace('\\', '/', $programFiles), '/') . '/Git';
+
+        return [
+            $git . '/ucrt64/etc/ssl/certs/ca-bundle.crt',
+            $git . '/mingw64/etc/ssl/certs/ca-bundle.crt',
+            $git . '/usr/ssl/certs/ca-bundle.crt',
+            '/etc/ssl/certs/ca-certificates.crt',
+            '/etc/pki/tls/certs/ca-bundle.crt',
+            '/etc/ssl/cert.pem',
+        ];
+    }
+
+    /** {@see candidates()} under this computer's Program Files. @return list<string> */
+    public static function here(): array
+    {
+        $programFiles = getenv('ProgramFiles');
+
+        return self::candidates(is_string($programFiles) && $programFiles !== '' ? $programFiles : 'C:/Program Files');
+    }
+}
+
+/**
  * Compares tabularr.com with presets.tabularr.com once both are up, since either can be uploaded
  * alone: the header and the footer, the shell's files, and the version that drew the previews.
  */

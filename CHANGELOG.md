@@ -61,6 +61,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — Clean in Edit Subtitles counts the lines a cue loses.** A cue of a notice, a credit, and a request for a
   donation said "The cue holds an ad line, which is removed" although it loses two lines. It now says "two ad lines,
   which are removed", and a cue that loses one line reads as before.
+- **Connections — A path that holds a NUL byte no longer stops a sync or a page with an error.**
+  Such a path names no file. When Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby sends one, or a
+  stored row holds one, Tabularr leaves it out and says so in the log, where PHP 8.6, which Tabularr
+  runs on, threw an error at the first check of the disk.
 
 ## [0.1.0-beta] - 2026-12-03
 

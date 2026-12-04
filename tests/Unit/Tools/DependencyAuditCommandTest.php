@@ -157,16 +157,20 @@ final class DependencyAuditCommandTest extends TestCase
             $crates,
         ));
 
-        yield 'the release before the fix' => [$lock('serde 1.0.0', 'tauri 2.11.5'), ['tauri 2.11.5 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
-        yield 'the release with the fix' => [$lock('tauri 2.11.6'), []];
-        yield 'a later minor release' => [$lock('tauri 2.12.0'), []];
-        yield 'a two-digit patch read as a number' => [$lock('tauri 2.11.10'), []];
-        yield 'an old major release' => [$lock('tauri 1.8.3'), ['tauri 1.8.3 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
+        $noTauri = 'The lockfile names no tauri crate, so the fix for GHSA-w28w-mhc8-qvjv could not be checked.';
+        $noPlugin = 'The lockfile names no tauri-plugin-fs crate, so the fix for GHSA-9g54-6x48-9vpw could not be checked.';
+
+        yield 'the release before the fix' => [$lock('serde 1.0.0', 'tauri 2.11.5', 'tauri-plugin-fs 2.5.2'), ['tauri 2.11.5 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
+        yield 'the release with the fix' => [$lock('tauri 2.11.6', 'tauri-plugin-fs 2.5.2'), []];
+        yield 'a later minor release' => [$lock('tauri 2.12.0', 'tauri-plugin-fs 2.6.0'), []];
+        yield 'a two-digit patch read as a number' => [$lock('tauri 2.11.10', 'tauri-plugin-fs 2.5.10'), []];
+        yield 'an old major release' => [$lock('tauri 1.8.3', 'tauri-plugin-fs 2.5.2'), ['tauri 1.8.3 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
         yield 'the file plugin' => [$lock('tauri 2.11.6', 'tauri-plugin-fs 2.5.1'), ['tauri-plugin-fs 2.5.1 is older than 2.5.2, the first release with the fix for GHSA-9g54-6x48-9vpw.']];
-        yield 'a crate the lockfile does not name' => [$lock('serde 1.0.0'), []];
-        yield 'a crate whose name only starts the same' => [$lock('tauri-utils 2.9.3'), []];
-        yield 'two copies, one old' => [$lock('tauri 2.11.6', 'tauri 2.10.0'), ['tauri 2.10.0 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
-        yield 'Windows line ends' => [str_replace("\n", "\r\n", $lock('tauri 2.11.5')), ['tauri 2.11.5 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
+        yield 'a lockfile that names neither watched crate' => [$lock('serde 1.0.0'), [$noTauri, $noPlugin]];
+        yield 'a lockfile without the file plugin' => [$lock('tauri 2.11.6'), [$noPlugin]];
+        yield 'a crate whose name only starts the same' => [$lock('tauri-utils 2.9.3', 'tauri-plugin-fs-extra 2.5.2'), [$noTauri, $noPlugin]];
+        yield 'two copies, one old' => [$lock('tauri 2.11.6', 'tauri 2.10.0', 'tauri-plugin-fs 2.5.2'), ['tauri 2.10.0 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
+        yield 'Windows line ends' => [str_replace("\n", "\r\n", $lock('tauri 2.11.5', 'tauri-plugin-fs 2.5.2')), ['tauri 2.11.5 is older than 2.11.6, the first release with the fix for GHSA-w28w-mhc8-qvjv.']];
         yield 'an empty file' => ['', ['The lockfile names no crate, so no fix could be checked.']];
     }
 

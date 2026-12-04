@@ -82,6 +82,7 @@ $ErrorActionPreference = 'Stop'
 
 $installerDir = $PSScriptRoot
 $appRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $installerDir))
+. (Join-Path $installerDir 'vc-runtime.ps1')
 
 # The folder a checkout builds in: %LOCALAPPDATA%\tabularr-build\<8 hex>, named by a hash
 # of the checkout's own path.
@@ -211,23 +212,8 @@ function Copy-VcRuntime([string] $from, [string] $to) {
     }
 }
 
-# The version a file's resource names, such as 14.52.37029.0, or 0.0.0.0 for a file that names none.
-function Get-FileVersion([string] $path) {
-    $info = (Get-Item -LiteralPath $path).VersionInfo
-    return [version]::new($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)
-}
-
-# Answers the x64 redistributable folder under $roots whose vcruntime140.dll is the newest, or
-# nothing. The version decides rather than the path, because Visual Studio 2026 installs into a
-# folder named 18, which sorts before the 2022 folder of the older runtime.
-function Find-VcRedistDir([string[]] $roots) {
-    return $roots |
-        Where-Object { $_ -and (Test-Path -LiteralPath $_) } |
-        ForEach-Object { Get-ChildItem -LiteralPath $_ -Recurse -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue } |
-        Where-Object { $_.FullName -match '\\x64\\' -and $_.FullName -notmatch '\\onecore\\' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'vcruntime140.dll')) } |
-        Sort-Object { Get-FileVersion (Join-Path $_.FullName 'vcruntime140.dll') }, FullName |
-        Select-Object -Last 1 -ExpandProperty FullName
-}
+# Get-FileVersion and Find-VcRedistDir come from vc-runtime.ps1, which deploy\build.ps1 -CheckOnly
+# reads too, so the check finds the runtime this build takes.
 
 # The version of the linker that wrote a PE file, from its optional header, such as 14.51 for the
 # toolset of Visual Studio 2026, or nothing for a file that is not a PE file.
@@ -1172,10 +1158,7 @@ Write-Log "libsqlite3.dll staged (sha256 $stagedSqliteHash)"
 # what those DLLs themselves import is not obvious, and a hand-picked list that is one name
 # short fails the way this bug did.
 if ([string]::IsNullOrWhiteSpace($VcRedistDir)) {
-    $VcRedistDir = Find-VcRedistDir @(
-        "$env:ProgramFiles\Microsoft Visual Studio",
-        "${env:ProgramFiles(x86)}\Microsoft Visual Studio"
-    )
+    $VcRedistDir = Find-VcRedistDir (Get-VcRedistRoots)
 }
 if (-not $VcRedistDir -or -not (Test-Path $VcRedistDir)) {
     throw "The Visual C++ redistributable DLLs were not found. Without them the installed app dies at startup with 0xC0000135 on any machine that has no VC++ runtime - which is most clean Windows installs. Install the Visual Studio 2026 Build Tools with the C++ workload, whose toolset linked the bundled PHP, or pass -VcRedistDir pointing at a Microsoft.VC14x.CRT\\x64 folder."

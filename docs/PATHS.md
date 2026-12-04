@@ -87,6 +87,22 @@ submitted as it was shown leaves the file as it is. mediainfo opens no such file
 its record. A path range uses `PathNormalizer::prefixRange()`, because the byte FF sorts after
 every bound made of UTF-8 text.
 
+### Names with a NUL byte
+
+No filesystem allows a NUL byte in a name, so a path that holds one names no file. PHP throws a
+`ValueError` for such a path, `realpath()`, `fopen()`, and `clearstatcache()` on every version and
+`is_file()`, `stat()`, and the other stat calls since PHP 8.6, so such a path never reaches the disk.
+`PathNormalizer::holdsNulByte()` is the one check, and `PathNormalizer::refuseNulByte()` turns it into
+a failed Result at Warning that names where the path came from and shows the byte as `\0`.
+
+| Where the path comes from | What happens |
+|---|---|
+| A connection's answer, through `PathMapper` | `localCandidatesOf()` refuses it, `toLocalCandidates()` answers an empty list, and `toLocal()` answers null. The Servarr file sync and the media server file writer log the refusal and leave the file out |
+| A stored row asked about through `UnreachableRootGuard` | It gets a missing path's answer, false, and the refusal is logged once for each path |
+| `DiskOps`, in a request or in the child that asks a share | Every question about it answers false |
+| `realpathAnyLength()`, `resolveReal()`, and `landingPath()` | False, as for a path that is not on disk |
+| A request's typed string read | Read as not sent, as `Request` reads any text with a NUL byte |
+
 ### Comparison keys
 
 The stored form compares byte for byte, which is right for a natural key. Questions about the
@@ -176,6 +192,7 @@ config.json, and `PathMapper` applies them.
   than one route. `toLocal()` gives the first, and a question such as whether the app indexed a
   file uses `toLocalCandidates()` and accepts any of them.
 - With no rules the mapper is the identity.
+- A remote path that holds a NUL byte maps to no local path, as "Names with a NUL byte" says.
 - A type with a fixed internet base URL, such as TMDB, reports no paths, so the normalizer
   keeps no rules for it and its row offers no Path Mappings dialog.
 

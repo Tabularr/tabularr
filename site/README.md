@@ -660,9 +660,11 @@ is not on `master`. Its arguments pass straight through to `deploy\website.ps1`,
 
    Set `switch` to `symlink` where the link test passes, and to `rename` where it fails. When the request
    for the test link fails on this computer, the line says `Symlink: not known` with curl's reason and
-   names no switch. A PHP for Windows without `curl.cainfo` refuses every HTTPS request that way, so name a
-   file of certificate authorities with `--ca-file=FILE` on each command, or once with `"ca"` in the
-   settings file, such as `C:/Program Files/Git/usr/ssl/certs/ca-bundle.crt` from Git for Windows.
+   names no switch. Every command's first line says which file of certificate authorities its requests
+   trust: the one `--ca-file=FILE` or `"ca"` in the settings file names, else the one PHP's `curl.cainfo`
+   names, else a bundle it finds on this computer, such as Git for Windows' own under `ucrt64` or
+   `usr/ssl`. A PHP for Windows with none of them refuses every HTTPS request that way, so name a file
+   with `--ca-file=FILE` or `"ca"` then.
 
 A website's folder on Hostinger is `domains/<website>`, and it holds the web root, `public_html`, beside
 the tree's other folders. The command keeps each upload in `domains/<website>.uploads/`, named for its time,

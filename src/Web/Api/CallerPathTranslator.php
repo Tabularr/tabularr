@@ -43,7 +43,8 @@ final class CallerPathTranslator
 
         $translated = [];
         foreach ($paths as $path) {
-            $translated[] = $this->mountMapResolver->mapClientToServer($callerMapper->toLocal($path));
+            // A path the mapper refuses names no file, so it becomes a blank path in its place.
+            $translated[] = $this->mountMapResolver->mapClientToServer($callerMapper->toLocal($path) ?? '');
         }
 
         return $translated;

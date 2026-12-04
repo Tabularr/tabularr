@@ -391,6 +391,7 @@ final class InstallerRuntimeGatesTest extends TestCase
             '$dir = $PSScriptRoot',
             '$exe = Join-Path $dir "frankenphp.cmd"',
             'function Write-Log([string] $message) { Write-Output "[build-installer] $message" }',
+            '. "' . $this->path('deploy/windows/installer/vc-runtime.ps1') . '"',
             '. (Join-Path $dir "gates.ps1")',
             'try { ' . $call . '; Write-Output "verdict: passed" } catch { Write-Output $_.Exception.Message; Write-Output "verdict: refused" }',
             '',

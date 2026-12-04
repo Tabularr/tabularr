@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Config\Model;
 
 use App\Config\Model\PathMapper;
+use App\Core\Models\LogLevel;
 use App\Core\Platform\HostPlatform;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -453,5 +454,26 @@ final class PathMapperTest extends TestCase
 
         self::assertSame('/media/tv/Show ', $mapper->toLocal('/data/tv/Show '));
         self::assertSame('/data/tv/Show ', $mapper->toRemoteCandidates('/media/tv/Show ')[0]);
+    }
+
+    /**
+     * A path a connection sends with a NUL byte names no file, and PHP 8.6 throws when a stat
+     * call is handed one, so the mapper refuses it with or without rules and no caller gets it.
+     */
+    public function testARemotePathWithANulByteIsRefusedAndMapsToNothing(): void
+    {
+        foreach ([new PathMapper([['remote' => '/data', 'local' => '/srv']]), new PathMapper([])] as $mapper) {
+            $refused = $mapper->localCandidatesOf("/data/a\0b.mkv");
+
+            self::assertTrue($refused->isFailure());
+            self::assertSame(LogLevel::Warning, $refused->getLogLevel());
+            self::assertStringContainsString('holds a NUL byte', $refused->getMessage());
+            self::assertSame([], $mapper->toLocalCandidates("/data/a\0b.mkv"));
+            self::assertNull($mapper->toLocal("/data/a\0b.mkv"));
+        }
+
+        $mapped = (new PathMapper([['remote' => '/data', 'local' => '/srv']]))->localCandidatesOf('/data/a.mkv');
+        self::assertTrue($mapped->isSuccess());
+        self::assertSame(['/srv/a.mkv'], $mapped->getValue());
     }
 }
