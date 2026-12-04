@@ -49,6 +49,13 @@ All notable changes to this project are documented here. The format follows
   runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
   Kerberos used them and it already left that runtime, so the build no longer makes them and the
   notices, and the License tag of the .rpm, credit only what the runtime holds.
+- **UI — Media Server Episodes on Metadata Matches lists each file under its series.** The table of
+  *Wrong Episodes*, *Waiting for Episode Matching*, and *Hidden*'s files names each series once, in
+  a heading row with how many of its files the view holds and, outside *Hidden*, a *Hide All*
+  button that hides them all. Each file is one row of the same height: its episode number, the episode the file holds over
+  the file's name, and the episode the media server shows, in orange, after the server's logo. The
+  file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
+  buttons at the end of the row.
 
 ### Fixed
 

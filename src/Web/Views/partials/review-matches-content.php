@@ -76,7 +76,7 @@ use App\Web\Services\TopbarPagesNotifier;
  * one title from its button. `app/review-matches-details` keeps both in the browser, so neither
  * asks the server, and the switch's choice is remembered in this browser.
  *
- * @param array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, error: string} $review
+ * @param array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, error: string} $review
  * @param ReviewMatchesQuery $query The view, type, page and page size shown.
  *
  * While Match Titles by Name is off, `matching` is false and To Decide says why it lists
@@ -90,7 +90,7 @@ use App\Web\Services\TopbarPagesNotifier;
  * from `whole`, as the Matches list does, and the series alone on its kind buttons.
  */
 
-/** @var array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, error: string} $review */
+/** @var array{rows: list<ReviewMatchRow>, pairs: list<MovedTitleRow>, orders: list<EpisodeOrderReviewRow>, changes: list<OrderChange>, wrong: list<array{row: ShownEpisodeRow, link: string}>, seriesFiles?: array<int, int>, groups: array<string, int>, kinds?: array<string, int>, whole?: int, series: string, total: int, page: int, pages: int, label?: string, episodes?: bool, absent?: string, error: string} $review */
 /** @var ReviewMatchesQuery $query */
 if ($query->isCompare()) {
     // Compare Providers has a page of its own, with its side switch, tables, and season tables.
