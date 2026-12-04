@@ -124,6 +124,27 @@ final readonly class OrderPreview
         return $this->plan === null ? [] : $this->plan->of($show);
     }
 
+    /**
+     * How many episodes of each library every filter of the dialog shows, by the filter and then by
+     * the library's remote id. The list shows one library at a time, chosen in the toolbar, so a
+     * filter's count is that library's.
+     *
+     * @return array{'': array<string, int>, change: array<string, int>, wrong: array<string, int>, mix: array<string, int>}
+     */
+    public function filterCounts(): array
+    {
+        $counts = ['' => [], 'change' => [], 'wrong' => [], 'mix' => []];
+        foreach ($this->plan->shows ?? [] as $show) {
+            $episodes = $this->episodesOf($show);
+            $counts[''][$show->remoteId] = count($episodes);
+            $counts['change'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->changes()));
+            $counts['wrong'][$show->remoteId] = count(array_filter($episodes, static fn(PlannedEpisode $episode): bool => $episode->result->notRight()));
+            $counts['mix'][$show->remoteId] = count(array_filter($episodes, fn(PlannedEpisode $episode): bool => $this->markNote($episode) !== ''));
+        }
+
+        return $counts;
+    }
+
     public function mixes(): int
     {
         return $this->plan === null || $this->marks === null ? 0 : $this->marks->mixes($this->plan);

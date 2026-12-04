@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Library\EpisodeGuard\HeldEpisode;
+use App\MediaServer\EpisodeOrders\EpisodeOrderPlan;
+use App\MediaServer\EpisodeOrders\PlannedEpisode;
+use App\MediaServer\EpisodeOrders\ServerEpisode;
+use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MediaServer\EpisodeOrders\ShowOrder;
 use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Templating\ViewRenderer;
@@ -35,5 +41,58 @@ final class SetEpisodeOrderSeriesViewTest extends TestCase
             $text,
         );
         self::assertStringNotContainsString('Episode Orders', $text);
+    }
+
+    /**
+     * A series in two libraries shows one library's episodes at a time, chosen in the toolbar, so
+     * each filter counts the episodes of that library, and carries the count of every library for
+     * the switch. Counting both gave "All 46" over a list of 23.
+     */
+    public function testEachFilterCountsTheEpisodesOfTheLibraryShown(): void
+    {
+        $series = new ServerShow('900', 'plex://show/5d9c', 'Firefly', 2002, '1', 'Series TV-SHOW', '', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 3);
+        $fourK = new ServerShow('901', 'plex://show/5d9c', 'Firefly', 2002, '2', 'Series 4K', '', [new ShowOrder('tvdbDvd', 'TheTVDB (DVD)')], 'tmdbAiring', null, 1);
+        $plan = new EpisodeOrderPlan(7, [$series, $fourK], 'tvdbDvd', [
+            '900' => [self::episode('1', 'Serenity', 'Serenity'), self::episode('2', 'The Train Job', 'Bushwhacked'), self::episode('3', 'Bushwhacked', 'The Train Job')],
+            '901' => [self::episode('11', 'Serenity', 'Serenity')],
+        ]);
+        $preview = new OrderPreview(7, 'Firefly', $plan->shows, 'tvdbDvd', '', $plan, null);
+
+        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/set-episode-order/series.php', [
+            'preview'    => $preview,
+            'mode'       => SetEpisodeOrderController::SET,
+            'connection' => 'plex_main',
+            'allowed'    => true,
+        ]);
+
+        self::assertSame(
+            ['' => ['3', '{"900":3,"901":1}'], 'change' => ['2', '{"900":2,"901":0}'], 'wrong' => ['2', '{"900":2,"901":0}'], 'mix' => ['0', '{"900":0,"901":0}']],
+            self::filterCounts($html),
+        );
+    }
+
+    /** The count each filter button shows and the counts it carries, by the filter. @return array<string, array{string, string}> */
+    private static function filterCounts(string $html): array
+    {
+        preg_match_all('~data-action="set-episode-order\.episodes" data-set-order-filter="([a-z]*)">[^<]*<span class="segmented-control__count" data-set-order-counts="([^"]*)">([^<]*)</span>~', $html, $matches, PREG_SET_ORDER);
+        $out = [];
+        foreach ($matches as [, $filter, $counts, $shown]) {
+            $out[$filter] = [$shown, html_entity_decode($counts, ENT_QUOTES | ENT_HTML5)];
+        }
+
+        return $out;
+    }
+
+    /** A file at its number now, which the new order shows as another episode, aired on another day, where the two names differ. */
+    private static function episode(string $id, string $now, string $then): PlannedEpisode
+    {
+        $number = (int) $id % 10;
+
+        return new PlannedEpisode(
+            new ServerEpisode($id, 1, $number, 'plex://' . $now, $now, '2002-09-20', ['tmdb' => [$now]]),
+            new HeldEpisode($now, [$now], ['2002-09-20'], ['tmdb' => [$now]]),
+            new ServerEpisode('', 1, $number, 'plex://' . $then, $then, $then === $now ? '2002-09-20' : '2002-12-20', ['tmdb' => [$then]]),
+            [$id],
+        );
     }
 }

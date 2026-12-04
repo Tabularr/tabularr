@@ -186,6 +186,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — *Set Episode Order in Plex* counts the episodes of the library it shows.** For a series
+  in two libraries, the filters over the list counted both libraries' episodes, such as *All 46*
+  over a list of 23. Each filter now counts the library chosen beside it, and its count changes with
+  that choice.
+
 - **UI — The library header on the Media page keeps Explore Library at its top right when it shows
   no posters.** A library with no file yet, or with nothing on its shelf, drew *Recently added* and
   *Explore Library* halfway down the header, and started the recent line in the middle of it. They

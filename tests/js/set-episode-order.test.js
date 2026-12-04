@@ -509,6 +509,25 @@ describe("set-episode-order", () => {
         expect(table.querySelector(".so-loading .spinner")).not.toBeNull();
     });
 
+    /** EPISODE-ORDER-MODAL-REVIEW 3: a series in two libraries counts the episodes of the library its toolbar shows. */
+    it("counts the episodes of the library the toolbar shows in each filter", () => {
+        const root = one(9);
+        root.querySelector("[data-set-order-series]").innerHTML = `<div data-set-order-read>
+            <button data-action="set-episode-order.library" data-set-order-library="900" aria-pressed="true" class="segmented-control__item">Series</button>
+            <button data-action="set-episode-order.library" data-set-order-library="901" aria-pressed="false" class="segmented-control__item">Series 4K</button>
+            <button data-action="set-episode-order.episodes" data-set-order-filter="" aria-pressed="true" class="segmented-control__item">All <span class="segmented-control__count" data-set-order-counts='{"900":23,"901":2}'>23</span></button>
+            <button data-action="set-episode-order.episodes" data-set-order-filter="change" aria-pressed="false" class="segmented-control__item">Changes <span class="segmented-control__count" data-set-order-counts='{"900":1200,"901":0}'>1,200</span></button>
+            <div data-set-order-of="900"></div><div data-set-order-of="901" hidden></div></div>`;
+        const counts = () => [...document.querySelectorAll("[data-set-order-counts]")].map((count) => count.textContent);
+
+        actions["set-episode-order.library"](document.querySelector("[data-set-order-library='901']"));
+        expect(counts()).toEqual(["2", "0"]);
+        expect(document.querySelector("[data-set-order-of='901']").hidden).toBe(false);
+
+        actions["set-episode-order.library"](document.querySelector("[data-set-order-library='900']"));
+        expect(counts()).toEqual(["23", "1,200"]);
+    });
+
     it("stays off without the connection's permission", async () => {
         const root = several([1]);
         root.removeAttribute("data-set-order-allowed");
