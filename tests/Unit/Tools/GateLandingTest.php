@@ -58,7 +58,9 @@ final class GateLandingTest extends TestCase
         self::assertStringContainsString('gate: the place of a in the line now lands ' . substr($tip, 0, 9) . '.', $result['out']);
         $line = \GateQueue::live($this->state('queue'));
         self::assertSame(['slow', 'a', 'after'], array_column($line, 'branch'));
-        self::assertSame([$place, $tip, $tip], [$line[1]['id'], $line[1]['tip'], $line[1]['request']['tip'] ?? null]);
+        $request = $line[1]['request'] ?? null;
+        self::assertIsArray($request);
+        self::assertSame([$place, $tip, $tip], [$line[1]['id'], $line[1]['tip'], $request['tip'] ?? null]);
         touch($this->root . '/wake');
         self::assertSame(0, proc_close($slow), (string) file_get_contents($this->root . '/slow.out'));
         self::assertSame(0, proc_close($first), (string) file_get_contents($this->root . '/a.out'));

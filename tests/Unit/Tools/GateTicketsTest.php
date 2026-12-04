@@ -67,7 +67,9 @@ final class GateTicketsTest extends TestCase
         self::assertNull(\GateQueue::renew($folder, ['branch' => 'a', 'tip' => 'two', 'into' => 'develop'], \GateQueue::FRONT));
         $line = \GateQueue::live($folder);
         self::assertSame(['first', 'a', 'b'], array_column($line, 'branch'));
-        self::assertSame([$older->id, 'two', 'two'], [$line[1]['id'], $line[1]['tip'], $line[1]['request']['tip'] ?? null]);
+        $request = $line[1]['request'] ?? null;
+        self::assertIsArray($request);
+        self::assertSame([$older->id, 'two', 'two'], [$line[1]['id'], $line[1]['tip'], $request['tip'] ?? null]);
         // The landing at work holds the turn, as one from a gate that marks nothing taken does.
         self::assertNull(\GateQueue::renew($folder, ['branch' => 'first', 'tip' => 'two', 'into' => 'develop']));
 
