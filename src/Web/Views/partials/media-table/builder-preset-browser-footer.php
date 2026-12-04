@@ -25,7 +25,7 @@ $kindId = ViewEscape::escape($builderKind);
         <i class="<?= Icon::Back->classes() ?> button-icon" aria-hidden="true"></i>Back
     </button>
     <a class="reference-link preset-browser-share" href="<?= ViewEscape::escape(OnlinePresetClient::SHARE_PAGE) ?>" target="_blank" rel="noopener noreferrer"
-       title="Opens the page of presets.tabularr.com where you share a preset with everyone who uses Tabularr">
+       data-tooltip="Opens the page of presets.tabularr.com where you share a preset with everyone who uses Tabularr">
         <?= Icon::Website->html('button-icon') ?>Share a Preset on presets.tabularr.com</a>
     <div class="modal-footer__actions shared-builder-templates-actions">
         <?= InlineStatus::html('', small: true, attributes: ['id' => $builderKind . '-builder-templates-status', 'role' => 'status', 'aria-live' => 'polite']) ?>

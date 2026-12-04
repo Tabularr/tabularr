@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Web\Presenters\SiteIdLink;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -13,9 +14,11 @@ use App\Web\Presenters\ViewEscape;
  *
  * @var list<array{label: string, id: string, url: string}> $idLinks The side's IDs, each with its site's name and its page's address.
  * @var string $idText The side's text, shown when it holds no ID.
+ * @var bool $idCut Whether the cell cuts a long text, which then names itself whole in its title.
  */
 
 $idLinks = is_array($idLinks ?? null) ? $idLinks : [];
 $idText = (string) ($idText ?? '');
+$idCut = ($idCut ?? false) === true;
 ?>
-<?php if ($idLinks === []): ?><?= ViewEscape::escape($idText) ?><?php else: ?><?php foreach ($idLinks as $idLink): ?><span class="pm-id-line"><?= SiteIdLink::html($idLink['label'], $idLink['id'], $idLink['url']) ?></span><?php endforeach; ?><?php endif; ?>
+<?php if ($idLinks === [] && $idCut): ?><span<?= ValueTitle::attribute($idText) ?>><?= ViewEscape::escape($idText) ?></span><?php elseif ($idLinks === []): ?><?= ViewEscape::escape($idText) ?><?php else: ?><?php foreach ($idLinks as $idLink): ?><span class="pm-id-line"><?= SiteIdLink::html($idLink['label'], $idLink['id'], $idLink['url']) ?></span><?php endforeach; ?><?php endif; ?>

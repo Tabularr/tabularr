@@ -110,12 +110,12 @@ describe('path-nav chip consistency', () => {
                 .toBe('path-nav-edit-temp-filter');
         });
 
-        it('keeps the full text in a title — the actions overlay the value tail on hover', () => {
+        it('keeps the full text in the title of the label — the actions overlay the value tail on hover', () => {
             document.getElementById('path-nav-crumbs').innerHTML = buildFilterChipHtml(
                 {key: 'Search: ', value: 'a very long search string', clearAction: 'path-nav-clear-search'},
             );
 
-            expect(document.querySelector('.path-nav-chip--filter').getAttribute('title'))
+            expect(document.querySelector('.path-nav-chip--filter .path-nav-chip-label').getAttribute('title'))
                 .toBe('Search: a very long search string');
         });
     });

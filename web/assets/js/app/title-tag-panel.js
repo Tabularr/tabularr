@@ -208,11 +208,11 @@ function titleCommandsHtml(button, subject) {
     const summary = String(button.dataset.titleSummary || "");
     const noWrite = readOnlyReason(button);
     const off = noWrite === "" ? "" : " is-disabled";
-    const why = noWrite === "" ? "" : ` title="${escapeHtml(noWrite)}"`;
+    const why = noWrite === "" ? "" : ` data-tooltip="${escapeHtml(noWrite)}"`;
     const hasFolder = subject.path !== "";
 
     const files = fileCount === 1 ? "the title's file" : `all ${countText(fileCount, "file", "files")} of the title`;
-    const covers = hasFolder && fileCount > 0 ? ` title="${escapeHtml(`Each command covers ${files}, in any view`)}"` : "";
+    const covers = hasFolder && fileCount > 0 ? ` data-tooltip="${escapeHtml(`Each command covers ${files}, in any view`)}"` : "";
     let html = `<div class="menu-heading menu-heading--subject"${covers}>`
         + `<span class="menu-item-label">${escapeHtml(subject.name)}</span>`
         + (hasFolder && summary !== "" ? `<span class="menu-item-meta">${escapeHtml(summary)}</span>` : "")
@@ -258,7 +258,7 @@ function titleCommandsHtml(button, subject) {
         html += ctxFileSubmenu(
             ctxFolderTransferRows(off, why)
             + ctxItem("move-title", `${iconHtml("move-to")} Move Title\u2026`, off, why)
-            + ctxFolderCopyToRow(noNewFile === "" ? "" : " is-disabled", noNewFile === "" ? "" : ` title="${escapeHtml(noNewFile)}"`)
+            + ctxFolderCopyToRow(noNewFile === "" ? "" : " is-disabled", noNewFile === "" ? "" : ` data-tooltip="${escapeHtml(noNewFile)}"`)
             + ctxFolderRenameRows(off, why),
         );
     }

@@ -508,7 +508,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                     <div class="library-stats-shelf__strip">
                     <span class="library-stats-shelf__step library-stats-shelf__step--back" hidden>
                         <button type="button" class="btn btn--overlay btn--icon btn--sm" data-action="library-band.shelf-step" data-step="-1"
-                                aria-label="Show newer titles" title="Show newer titles"><?= Icon::ScrollBack->html() ?></button>
+                                aria-label="Show newer titles" data-tooltip="Show newer titles"><?= Icon::ScrollBack->html() ?></button>
                     </span>
                     <div class="library-stats-shelf__row">
                         <?php foreach ($shelf as $item):
@@ -544,7 +544,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                     </div>
                     <span class="library-stats-shelf__step library-stats-shelf__step--next" hidden>
                         <button type="button" class="btn btn--overlay btn--icon btn--sm" data-action="library-band.shelf-step" data-step="1"
-                                aria-label="Show older titles" title="Show older titles"><?= Icon::ScrollNext->html() ?></button>
+                                aria-label="Show older titles" data-tooltip="Show older titles"><?= Icon::ScrollNext->html() ?></button>
                     </span>
                     </div>
                 <?php endif; ?>
@@ -579,7 +579,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                     <?= Icon::Pin->html() ?>
                 </button>
                 <button type="button" class="btn btn--quiet btn--sm btn--icon" data-action="library-band.close-drawer"
-                        title="Close" aria-label="Close">
+                        data-tooltip="Close" aria-label="Close">
                     <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
                 </button>
             </span>
@@ -650,7 +650,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                                         <dl class="library-stats-busiest">
                                             <?php foreach ($busiest as $month): ?>
                                                 <dt><a data-temp-filter href="<?= ViewEscape::escape($month['href']); ?>"
-                                                       title="Show the <?= ViewEscape::escape($titleNoun[1]); ?> added in <?= ViewEscape::escape($month['label']); ?>"><?= ViewEscape::escape($month['label']); ?></a></dt>
+                                                       data-tooltip="Show the <?= ViewEscape::escape($titleNoun[1]); ?> added in <?= ViewEscape::escape($month['label']); ?>"><?= ViewEscape::escape($month['label']); ?></a></dt>
                                                 <dd><?= ViewEscape::escape($month['text']); ?></dd>
                                             <?php endforeach; ?>
                                         </dl>

@@ -120,7 +120,7 @@ $kindCombo = [
                                    hx-post="/setup/libraries/folder" hx-trigger="input changed delay:500ms" hx-params="path,new"
                                    hx-vals="<?= ViewEscape::jsonAttribute(['new' => '1']) ?>" hx-target="#setup-library-check" hx-swap="innerHTML">
                             <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden data-directory-scope="library-path"
-                                    aria-label="Choose Folder" title="Choose a folder"><?= Icon::BrowseFolder->html() ?></button>
+                                    aria-label="Choose Folder" data-tooltip="Choose a folder"><?= Icon::BrowseFolder->html() ?></button>
                         </span>
                         <span class="setup-path__check" id="setup-library-check" aria-live="polite"></span>
                     </div>

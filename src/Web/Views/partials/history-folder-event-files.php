@@ -5,6 +5,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -28,9 +29,9 @@ $remaining = Cast::toInt($remaining ?? 0);
 <?php foreach ($lines as $line): ?>
     <li class="history-event-line">
         <?php if ($line['old'] !== ''): ?>
-            <span class="history-event-name history-event-name--old" title="<?= ViewEscape::escape($line['old']); ?>"><?= ViewEscape::escape($line['old']); ?></span>
+            <span class="history-event-name history-event-name--old"<?= ValueTitle::attribute($line['old']) ?>><?= ViewEscape::escape($line['old']); ?></span>
         <?php endif; ?>
-        <span class="history-event-name" title="<?= ViewEscape::escape($line['name']); ?>"><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::escape($line['name']); ?></span>
+        <span class="history-event-name"<?= ValueTitle::attribute($line['name']) ?>><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::escape($line['name']); ?></span>
         <?php if ($line['detail'] !== ''): ?>
             <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['detail']); ?></span>
         <?php endif; ?>

@@ -167,7 +167,7 @@ function openHeaderMenu(header, x, y) {
     if (column !== null) {
         rows.push(shown > 1
             ? ctxItem("remove", `${iconHtml("remove-column")} Remove Column`)
-            : ctxItem("", `${iconHtml("remove-column")} Remove Column`, " is-disabled", ' title="The table shows one column at least"'));
+            : ctxItem("", `${iconHtml("remove-column")} Remove Column`, " is-disabled", ' data-tooltip="The table shows one column at least"'));
         // The Posters view shows no column's cells, so nothing is highlighted or fitted there.
         if (!showsTitles()) {
             rows.push(column.highlight
@@ -292,7 +292,7 @@ function pickerRowHtml(field) {
     const icon = shown ? iconClasses("selected-check") : typeof option.icon === "string" ? option.icon : "";
     const title = shown ? "Already in the table" : option.title || "";
     return `<button type="button" class="menu-item${shown ? " is-disabled" : ""}${option.optClass ? " " + escapeHtml(option.optClass) : ""}" role="option"`
-        + ` data-column-key="${escapeHtml(field.key)}"${shown ? ' aria-disabled="true"' : ""}${title ? ` title="${escapeHtml(title)}"` : ""}>`
+        + ` data-column-key="${escapeHtml(field.key)}"${shown ? ' aria-disabled="true"' : ""}${title ? ` data-tooltip="${escapeHtml(title)}"` : ""}>`
         + `<i class="${escapeHtml(icon)} menu-item-slot" aria-hidden="true"></i>`
         + `<span class="menu-item-label">${escapeHtml(field.label)}</span>`
         + (field.state === "hidden" ? badgeHtml("Hidden", {small: true}) : "")

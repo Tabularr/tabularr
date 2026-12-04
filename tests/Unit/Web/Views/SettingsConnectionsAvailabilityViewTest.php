@@ -12,8 +12,8 @@ use App\Connections\Registry\ConnectionDataKind;
 use App\Connections\Registry\ConnectionOutage;
 use App\Connections\Registry\MissingConnection;
 use App\Core\Utils\DateFormatter;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Status column of a connection row when the connection monitor holds it unavailable:
@@ -37,7 +37,7 @@ final class SettingsConnectionsAvailabilityViewTest extends TestCase
     {
         $html = $this->renderRow(true, ['conn' => new ConnectionOutage('2026-10-11 14:32:05', 'Sonarr no longer serves API v3, the version this app uses.')]);
 
-        self::assertStringContainsString('data-connection-unavailable title="Sonarr no longer serves API v3, the version this app uses."><span', $html);
+        self::assertStringContainsString('data-connection-unavailable data-tooltip="Sonarr no longer serves API v3, the version this app uses."><span', $html);
     }
 
     public function testAConnectionTheMonitorHoldsAvailableShowsEnabled(): void
@@ -124,7 +124,7 @@ final class SettingsConnectionsAvailabilityViewTest extends TestCase
     /** A page with nothing but a missing connection lists it rather than saying there is none. */
     public function testAPageWithOnlyAMissingConnectionListsIt(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/connections/table.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/connections/table.php', [
             'connections' => [],
             'connection_data_states' => ['missing' => [new MissingConnection(9, 'old', new Connection('old', 'Old', 'sonarr', true, '', 0, false, '', '', ''), [])]],
         ]);
@@ -144,7 +144,7 @@ final class SettingsConnectionsAvailabilityViewTest extends TestCase
      */
     private function renderRow(bool $enabled, array $outages, array $dataStates = [], string $type = 'sonarr'): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('dateFormatter', new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'));
 
         return $renderer->render('partials/settings/connections/table.php', [

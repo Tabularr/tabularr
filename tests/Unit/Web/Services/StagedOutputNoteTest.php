@@ -11,10 +11,10 @@ use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
 use App\Tasks\User\Convert\EditTracks;
 use App\Web\Services\StagedOutputNote;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class StagedOutputNoteTest extends TestCase
 {
@@ -78,7 +78,7 @@ final class StagedOutputNoteTest extends TestCase
     {
         self::assertSame(
             'Each new video waits in <span class="option-name">Staged Files</span>, because <span class="option-name">Auto-accept Output</span> is off.',
-            (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_staged-output-note.php', ['stagedNoun' => 'video']),
+            (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_staged-output-note.php', ['stagedNoun' => 'video']),
         );
     }
 

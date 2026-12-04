@@ -76,6 +76,7 @@ import {runTitleCommand} from "app/title-tag-panel";
 import {applyTrashMode} from "app/trash-dialog";
 import {openMenu} from "app/menu-controller";
 import {opensTowardStart, pinPopoverToAnchor, trackAnchor} from "app/popover-anchor";
+import {setValueTitle, valueTitleHtml} from "app/value-title";
 
 /** @type {HTMLElement | null} */
 let activeContextMenu = null;
@@ -587,7 +588,7 @@ function runRowMenuItem(row, actions) {
         : actions.map((action) => menu.querySelector(`[data-action="${action}"]`)).find((found) => found !== null);
     const offered = item instanceof HTMLElement;
     if (offered && item.classList.contains("is-disabled")) {
-        setActionsStatus(item.getAttribute("title") || "That cannot be done here.", "error");
+        setActionsStatus(item.dataset.tooltip || "That cannot be done here.", "error");
     } else if (offered) {
         item.click();
     }
@@ -1269,14 +1270,14 @@ function showContextMenu(x, y, targetIds, label, cellInfo) {
         (affectsDelete && deleted) || reason !== "" ? " is-disabled" : "";
     const dt = (/** @type {boolean} */ affectsDelete, /** @type {string} */ reason = "") => {
         const text = affectsDelete && deleted ? (isSingle ? "File has been deleted" : "Some selected files have been deleted") : reason;
-        return text === "" ? "" : ` title="${escapeHtml(text)}"`;
+        return text === "" ? "" : ` data-tooltip="${escapeHtml(text)}"`;
     };
 
     const headerText = isSingle
         ? label
         : countText(targetIds.length, "file selected", "files selected");
 
-    let html = `<div class="menu-heading" title="${escapeHtml(headerText)}">${escapeHtml(headerText)}</div>`;
+    let html = `<div class="menu-heading"${valueTitleHtml(headerText)}>${escapeHtml(headerText)}</div>`;
     html += '<div class="menu-sep"></div>';
 
     if (isSingle) {
@@ -1642,7 +1643,7 @@ function ctxPinnedTaskItems(readOnlyText) {
         const settingOff = settingRefusal(def);
         const refusal = missingConnection !== "" ? missingConnection : settingOff !== "" ? settingOff : (def.writes_files === true ? readOnlyText || "" : "");
         const cls = refusal !== "" ? " is-disabled" : "";
-        const title = refusal !== "" ? ` title="${escapeHtml(refusal)}"` : "";
+        const title = refusal !== "" ? ` data-tooltip="${escapeHtml(refusal)}"` : "";
         parts.push(
             `<div class="menu-item${cls}" data-action="run-pinned-task" data-task-key="${escapeHtml(id)}"${title}>`
             + `<i class="fa-solid ${escapeHtml(icon)}"></i> ${label}</div>`,
@@ -2546,11 +2547,11 @@ function showFolderContextMenu(x, y, folderPath, folderName, scanPaths) {
         (affectsDelete && deleted) || reason !== "" ? " is-disabled" : "";
     const fdt = (/** @type {boolean} */ affectsDelete, /** @type {string} */ reason = "") => {
         const text = affectsDelete && deleted ? "Folder has been deleted" : reason;
-        return text === "" ? "" : ` title="${escapeHtml(text)}"`;
+        return text === "" ? "" : ` data-tooltip="${escapeHtml(text)}"`;
     };
 
     const inShell = isDesktopShell();
-    let html = `<div class="menu-heading" title="${escapeHtml(headerTitle)}">${escapeHtml(headerLabel)}</div>`;
+    let html = `<div class="menu-heading"${valueTitleHtml(headerTitle)}>${escapeHtml(headerLabel)}</div>`;
     html += '<div class="menu-sep"></div>';
     html += ctxItem("folder-open", `<i class="${iconClasses("folder-open")}"></i> Open`);
     // Tree view opens a folder and everything under it in one step. Folder view shows or hides
@@ -2908,10 +2909,10 @@ function showMixedContextMenu(x, y, unified, fileItems, foldrItems) {
         (affectsDelete && anyDeleted) || reason !== "" ? " is-disabled" : "";
     const mdt = (/** @type {boolean} */ affectsDelete, /** @type {string} */ reason = "") => {
         const text = affectsDelete && anyDeleted ? "Some selected files or folders have been deleted" : reason;
-        return text === "" ? "" : ` title="${escapeHtml(text)}"`;
+        return text === "" ? "" : ` data-tooltip="${escapeHtml(text)}"`;
     };
 
-    let html = `<div class="menu-heading" title="${escapeHtml(headerText)}">${escapeHtml(headerText)}</div>`;
+    let html = `<div class="menu-heading"${valueTitleHtml(headerText)}>${escapeHtml(headerText)}</div>`;
     html += '<div class="menu-sep"></div>';
     html += ctxSubmenu(
         `<i class="${iconClasses("run-task")}"></i> Run Task`,
@@ -2941,7 +2942,7 @@ function showMixedContextMenu(x, y, unified, fileItems, foldrItems) {
     if (selectedFileIds.length > 0) {
         const renameDisabled = selectedFileDeleted || selectedFileNoWrite !== "" ? " is-disabled" : "";
         const renameReason = selectedFileDeleted ? "Some selected files have been deleted" : selectedFileNoWrite;
-        const renameTitle = renameReason === "" ? "" : ` title="${escapeHtml(renameReason)}"`;
+        const renameTitle = renameReason === "" ? "" : ` data-tooltip="${escapeHtml(renameReason)}"`;
         fileRows += ctxItem("bulk-rename-selected", `${iconHtml("bulk-rename")} Rename Selected Files\u2026`, renameDisabled, renameTitle);
     }
     html += ctxFileSubmenu(fileRows);
@@ -2962,7 +2963,7 @@ function showMixedContextMenu(x, y, unified, fileItems, foldrItems) {
             if (heading) {
                 const text = selectionReadoutText({...getSelectionSummarySnapshot(), folders: folderCount});
                 heading.textContent = text;
-                heading.setAttribute("title", text);
+                setValueTitle(heading, text);
             }
         });
     }
@@ -3697,7 +3698,7 @@ function updatePathOperationDialog(dialog, replaceDestination = false, clearColl
     refreshFittedDestination(dialog, mode === "files" && resultSuffix !== "" ? sourceDisplay : "", destinationInput.value);
     if (sourceNameOutput instanceof HTMLElement) {
         sourceNameOutput.textContent = sourceLabel;
-        sourceNameOutput.title = displayPath(sourceDisplay);
+        setValueTitle(sourceNameOutput, displayPath(sourceDisplay));
     }
     dialog.querySelectorAll("[data-path-operation-affected]").forEach((preview) => {
         preview.toggleAttribute("hidden", preview.getAttribute("data-path-operation-affected") !== mode);

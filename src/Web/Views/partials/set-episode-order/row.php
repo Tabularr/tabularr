@@ -8,6 +8,7 @@ use App\Web\Controllers\SetEpisodeOrderController;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -41,10 +42,10 @@ $stale = $preview->isStale($now);
         <?php if ($preview->plan !== null && !$preview->plan->isSame()): ?>
             <button type="button" class="btn btn--ghost btn--sm btn--icon so-expand" aria-expanded="false" aria-label="<?= ViewEscape::escape('Episodes of ' . $preview->name) ?>" data-action="set-episode-order.open"><?= Icon::ExpandRow->html() ?></button>
         <?php endif; ?>
-        <span class="so-name__text" title="<?= ViewEscape::escape($preview->name) ?>"><?= ViewEscape::escape($preview->name) ?></span>
-        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['title' => 'Tabularr read this series from Plex more than a week ago, so Plex may show something else now. Read Again from Plex reads it again.']) ?><?php endif; ?>
+        <span class="so-name__text"<?= ValueTitle::attribute($preview->name) ?>><?= ViewEscape::escape($preview->name) ?></span>
+        <?php if ($stale): ?><?= Badge::html('Out of Date', BadgeTone::Warning, small: true, attributes: ['data-tooltip' => 'Tabularr read this series from Plex more than a week ago.']) ?><?php endif; ?>
     </div></td>
-    <td class="so-now" title="<?= ViewEscape::escape($show === null ? '' : $show->orderText($show->orderId)) ?>" data-so-label="Order Now"><?= ViewEscape::escape($orderNow) ?></td>
+    <td class="so-now"<?= ValueTitle::attribute($orderNow) ?> data-so-label="Order Now"><?= ViewEscape::escape($orderNow) ?></td>
     <td<?= $show === null || ($mode !== SetEpisodeOrderController::SET && $preview->orderId === null) ? '' : ' data-so-label="' . ($mode === SetEpisodeOrderController::UNDO ? 'Order After' : 'New Order') . '"' ?>>
         <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
             <select class="control control--sm" aria-label="<?= ViewEscape::escape('New order of ' . $preview->name) ?>" data-action-change="set-episode-order.row-wish">
@@ -57,7 +58,7 @@ $stale = $preview->isStale($now);
             <?= ViewEscape::escape($show->orderText($preview->orderId)) ?>
         <?php endif; ?>
     </td>
-    <td data-so-label="Libraries"><?php foreach ($preview->libraries() as $library): ?><span class="so-library" title="<?= ViewEscape::escape($library) ?>"><?= ViewEscape::escape($library) ?></span><?php endforeach; ?></td>
+    <td data-so-label="Libraries"><?php foreach ($preview->libraries() as $library): ?><span class="so-library"<?= ValueTitle::attribute($library) ?>><?= ViewEscape::escape($library) ?></span><?php endforeach; ?></td>
     <td class="so-episodes" data-so-label="Episodes">
         <?php if ($preview->problem !== ''): ?>
             <?= Badge::html(rtrim($preview->problem, '.'), BadgeTone::Warning, small: true, wrap: true) ?>

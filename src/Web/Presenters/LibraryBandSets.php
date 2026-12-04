@@ -132,7 +132,7 @@ final class LibraryBandSets
             $html .= (isset($row['rules']) && $row['rules'] !== []) || isset($row['library_id'])
                 ? '<a class="library-stats-bars__label" data-temp-filter'
                     . ' href="' . ViewEscape::escape(LibraryStatsFilterLinks::href($row['rules'] ?? [], $row['library_id'] ?? $this->libraryId)) . '"'
-                    . ' title="' . (isset($row['tip']) ? ViewEscape::escape($row['tip']) : 'Show files where ' . ViewEscape::escape($set['title']) . ' is ' . $label) . '">' . $label . '</a>'
+                    . ' data-tooltip="' . (isset($row['tip']) ? ViewEscape::escape($row['tip']) : 'Show files where ' . ViewEscape::escape($set['title']) . ' is ' . $label) . '">' . $label . '</a>'
                 : '<span class="library-stats-bars__label">' . $label . '</span>';
             $share = $set['total'] > 0 ? (int) round($row['count'] / $set['total'] * 100) : 0;
             $html .= Progress::html(max(1.5, round($row['count'] / $largest * 100, 1)), small: true)

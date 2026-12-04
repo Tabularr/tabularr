@@ -6,8 +6,8 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Presenters\ModalArt;
 use App\Web\Presenters\TitleBackdrop;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the art header's markup, which keeps it a `.modal-header` the drag and help hooks find. */
 final class ModalArtHeaderViewTest extends TestCase
@@ -69,7 +69,7 @@ final class ModalArtHeaderViewTest extends TestCase
         $art = ModalArt::fromArtwork($artwork, $name, $facts);
         self::assertNotNull($art);
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/modal-art-header.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/modal-art-header.php', [
             'art' => $art,
             'artTitleHtml' => '<h2 class="modal-title">Delete</h2>',
             'artActionsHtml' => '<button class="modal-close"></button>',

@@ -914,7 +914,7 @@ describe('Path modal — media-server folder check', () => {
         expect(plex.checked).toBe(false);
         expect(plex.disabled).toBe(false);
         expect(meta('plex')).toBe('Not reachable');
-        expect(plex.closest('label').querySelector('[data-folder-state]').title).toBe('Plex could not be reached.');
+        expect(plex.closest('label').querySelector('[data-folder-state]').dataset.tooltip).toBe('Plex could not be reached.');
         expect(postedMediaServerIds()).toEqual(['jellyfin']);
 
         plex.checked = true;

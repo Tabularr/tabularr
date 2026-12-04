@@ -146,7 +146,7 @@ final readonly class TitleTagChip
             $html .= ' href="' . ViewEscape::escape($href) . '" data-temp-filter';
         }
         if ($tooltip !== null && $tooltip !== '') {
-            $html .= ' title="' . ViewEscape::escape($tooltip) . '"';
+            $html .= ' data-tooltip="' . ViewEscape::escape($tooltip) . '"';
         }
         foreach ($attributes as $name => $value) {
             $html .= $value === '' ? ' ' . $name : ' ' . $name . '="' . ViewEscape::escape($value) . '"';

@@ -21,10 +21,10 @@ use App\Web\Http\Request;
 use App\Web\Presenters\HelpButton;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Site\Content\ContentChecker;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 require_once __DIR__ . '/../../../../tools/build-help-core.php';
 
@@ -220,7 +220,7 @@ final class HelpPanelTest extends TestCase
     {
         return new HelpController(
             $pages,
-            new ViewRenderer(self::VIEWS),
+            new CheckedViewRenderer(self::VIEWS),
             self::createStub(CsrfService::class),
             new MercureSettings('https://hub.test/.well-known/mercure', null, null, false),
             self::createStub(ResultHandler::class),

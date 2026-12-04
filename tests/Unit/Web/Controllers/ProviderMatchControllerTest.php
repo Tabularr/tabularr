@@ -39,8 +39,8 @@ use App\Web\Services\ProviderMatchesNotifier;
 use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\TitleModalArt;
 use App\Web\Services\TopbarPagesNotifier;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Metadata Matches and the Match block over their real views: what each action answers with,
@@ -260,7 +260,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         foreach (['page' => $onPage, 'dialog' => $inDialog] as $where => $body) {
             self::assertStringContainsString('<table class="pm-details pm-details--signals pm-details-only">', $body, $where);
-            self::assertStringContainsString('<td class="pm-details-side pm-details-cut" title="2h 51m">2h 51m</td>', $body, $where);
+            self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2h 51m" data-title-value>2h 51m</span></td>', $body, $where);
             self::assertStringContainsString('<a class="btn btn--xs btn--quiet pm-site-edit" href="https://www.themoviedb.org/movie/949/edit"', $body, $where);
             self::assertStringContainsString('<button type="button" class="pm-candidate-toggle" aria-expanded="false" aria-label="Details of Heat (1995), TMDB 949"', $body, $where);
         }
@@ -284,8 +284,8 @@ final class ProviderMatchControllerTest extends TestCase
 
         $body = $this->controller(self::reviewWith(self::pageOf([$held, $bare])))->content(new Request('GET', '/partials/metadata-matches'))->getBody();
 
-        self::assertStringContainsString('<td class="pm-details-side pm-details-cut" title="2 seasons, 28 episodes">2 seasons, 28 episodes</td>', $body);
-        self::assertStringContainsString('<td class="pm-details-side pm-details-cut" title="2 seasons, 30 episodes">2 seasons, 30 episodes</td>', $body);
+        self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2 seasons, 28 episodes" data-title-value>2 seasons, 28 episodes</span></td>', $body);
+        self::assertStringContainsString('<td class="pm-details-side pm-details-cut"><span title="2 seasons, 30 episodes" data-title-value>2 seasons, 30 episodes</span></td>', $body);
         self::assertSame(2, substr_count($body, 'class="btn btn--xs btn--quiet pm-site-edit" href="https://thetvdb.com/series/949/edit"'), 'TheTVDB edits a series by its ID, so every candidate has its Edit on TVDB.');
         self::assertSame(2, preg_match_all('~<span class="pm-candidate-title">[^<]+</span>\s*<a class="btn btn--xs btn--quiet pm-site-edit"[^>]*>.*?Edit on TVDB</a>~s', $body), 'Edit on the provider follows the candidate\'s name.');
         self::assertStringNotContainsString('pm-edit', $body, 'The table after Confirm took the place of the pencil.');
@@ -344,7 +344,7 @@ final class ProviderMatchControllerTest extends TestCase
         self::assertStringContainsString('<span>22m</span>', $body);
         self::assertStringContainsString('<span>EN, ES</span>', $body);
         self::assertStringContainsString('<span>2 seasons, 28 episodes</span>', $body);
-        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/73244" target="_blank" rel="noreferrer noopener" aria-label="Open TheTVDB 73244" title="Opens TheTVDB 73244 in a new tab">TheTVDB</a> 73244', $body);
+        self::assertStringContainsString('<a class="pm-link" href="https://thetvdb.com/dereferrer/series/73244" target="_blank" rel="noreferrer noopener" aria-label="Open TheTVDB 73244" data-tooltip="Opens TheTVDB 73244 in a new tab">TheTVDB</a> 73244', $body);
         self::assertStringContainsString('>IMDb</a> tt0386676', $body);
         self::assertStringContainsString('Also known as “The Office US”, “Office”', $body);
     }
@@ -353,7 +353,7 @@ final class ProviderMatchControllerTest extends TestCase
     {
         $body = $this->controller(self::reviewWith(self::pageOf([self::row(4, 'themoviedb', [self::candidate()])])))->content(new Request('GET', '/partials/metadata-matches'))->getBody();
 
-        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/949" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 949" title="Opens TMDB 949 in a new tab">TMDB</a> 949', $body);
+        self::assertStringContainsString('<a class="pm-link" href="https://www.themoviedb.org/tv/949" target="_blank" rel="noreferrer noopener" aria-label="Open TMDB 949" data-tooltip="Opens TMDB 949 in a new tab">TMDB</a> 949', $body);
         self::assertStringNotContainsString('>ID 949<', $body);
     }
 
@@ -641,7 +641,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         self::assertStringContainsString('Lab Show (2020)</h2>', $body);
         self::assertStringContainsString('/media/Series/ANIME/Lab Show (2020)', $body);
-        self::assertStringContainsString('Now at <span title="The folder that holds the files now">/media/Series/ANIME-DUB/Lab Show (2020)</span>', $body);
+        self::assertStringContainsString('Now at <span data-tooltip="The folder that holds the files now">/media/Series/ANIME-DUB/Lab Show (2020)</span>', $body);
         self::assertStringContainsString('<span>4 files missing</span>', $body);
         self::assertStringContainsString('<span>Tag Keep</span>', $body);
         self::assertStringContainsString('<span>Sonarr</span>', $body);
@@ -951,7 +951,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         return new ProviderMatchController(
             $review,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             self::createStub(CsrfService::class),
             new MercureSettings('', null, null, false),
             new ResultHandler($logger),

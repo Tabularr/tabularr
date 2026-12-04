@@ -42,7 +42,7 @@ $query = Cast::toString($query ?? '');
             <?php foreach ($group['entries'] as $entry): ?>
                 <a class="settings-search-row" role="option" aria-selected="false"
                    href="<?= ViewEscape::escape($entry->targetUrl()) ?>"
-                   data-setting-key="<?= ViewEscape::escape($entry->key) ?>"<?= $entry->isStored() ? ' title="' . ViewEscape::escape($entry->key) . '"' : '' ?>>
+                   data-setting-key="<?= ViewEscape::escape($entry->key) ?>"<?= $entry->isStored() ? ' data-tooltip="' . ViewEscape::escape($entry->key) . '"' : '' ?>>
                     <span class="settings-search-label"><?= ViewEscape::escape($entry->label) ?></span>
                     <?php if ($entry->sectionTitle !== ''): ?>
                         <span class="settings-search-place"><?= ViewEscape::escape($entry->sectionTitle) ?></span>

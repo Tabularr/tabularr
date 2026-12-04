@@ -9,11 +9,11 @@ use App\Core\Files\WritePolicy;
 use App\MediaManager\Models\MediaManagerTitleField;
 use App\MediaManager\Models\MediaManagerTitleFieldOption;
 use App\MediaManager\Models\MediaManagerTitleForm;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the rows the Edit title dialog renders from a form, for the records the lab
@@ -156,7 +156,7 @@ final class TitleEditDialogViewTest extends TestCase
         foreach (['//button[@data-title-edit-move]', '//button[@data-title-edit-delete]'] as $query) {
             $button = $this->element($xpath, $query);
             self::assertTrue($button->hasAttribute('disabled'), $query);
-            self::assertSame(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, $button->getAttribute('title'));
+            self::assertSame(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, $button->getAttribute('data-tooltip'));
         }
         self::assertFalse($this->control($xpath, 'monitored')->hasAttribute('disabled'));
     }
@@ -241,7 +241,7 @@ final class TitleEditDialogViewTest extends TestCase
 
     private function render(?MediaManagerTitleForm $form, string $loadError = '', bool $hasAutoTagRules = false, string $readOnlyReason = ''): DOMXPath
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/title-edit-dialog.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/title-edit-dialog.php', [
             'mediaTitleId'    => 10,
             'connectionId'    => 3,
             'titleName'       => 'Show',

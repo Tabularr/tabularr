@@ -7,6 +7,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\TaskLogLink;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -75,9 +76,9 @@ $filesUrl = '/partials/history/folder/events/files?path=' . rawurlencode($path);
                     <?php $line = $row['line']; ?>
                     <span class="history-event-line">
                         <?php if ($line['old'] !== ''): ?>
-                            <span class="history-event-name history-event-name--old" title="<?= ViewEscape::escape($line['old']); ?>"><?= ViewEscape::escape($line['old']); ?></span>
+                            <span class="history-event-name history-event-name--old"<?= ValueTitle::attribute($line['old']) ?>><?= ViewEscape::escape($line['old']); ?></span>
                         <?php endif; ?>
-                        <span class="history-event-name" title="<?= ViewEscape::escape($line['name']); ?>"><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::escape($line['name']); ?></span>
+                        <span class="history-event-name"<?= ValueTitle::attribute($line['name']) ?>><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::escape($line['name']); ?></span>
                         <?php if ($line['detail'] !== ''): ?>
                             <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['detail']); ?></span>
                         <?php endif; ?>

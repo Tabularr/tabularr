@@ -136,7 +136,7 @@ $presetIdsFieldJson = ViewEscape::jsonAttribute([
             </button>
         <?php endif; ?>
         <?php if ($canDelete): ?>
-            <button type="button" class="btn btn--danger btn--icon" title="Delete preset" aria-label="Delete preset"
+            <button type="button" class="btn btn--danger btn--icon" data-tooltip="Delete preset" aria-label="Delete preset"
                     data-action="task-options.delete-preset">
                 <i class="<?= Icon::DeleteItem->classes() ?> button-icon" aria-hidden="true"></i>
             </button>

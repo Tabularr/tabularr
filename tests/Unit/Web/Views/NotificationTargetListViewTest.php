@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Notifications\NotificationTarget;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Targets list on Settings, Notifications. */
 final class NotificationTargetListViewTest extends TestCase
@@ -15,7 +15,7 @@ final class NotificationTargetListViewTest extends TestCase
     public function testAProblemLineCanBeReadInFullWithTheKeyboard(): void
     {
         $target = new NotificationTarget(1, 'Family server', 'discord', false, [], [], [], null, null, '2026-11-24 00:00:00', '2026-11-24 00:00:00');
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/notifications/target-list.php', ['rows' => [[
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/notifications/target-list.php', ['rows' => [[
             'target' => $target, 'typeName' => 'Discord', 'type' => null, 'events' => [], 'problem' => 'Needs an "address" & more.', 'latest' => null, 'dialog' => [],
         ]]]);
 

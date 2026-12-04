@@ -23,13 +23,19 @@
  * element serves every tooltip and one serves every popover, so a page with four hundred
  * icons carries two extra nodes rather than eight hundred.
  *
+ * With `development_mode` on, it also reports every native `title` the page draws outside a
+ * clipped value, as `watchNativeTitles` says.
+ *
  * docs/STYLE_GUIDELINES.md "Help tooltip" is the design.
  */
 
+import {createLogger} from "app/debug";
 import {pushLayer} from "app/escape-layers";
+import {requestJson} from "app/json-request";
 import {describeBy} from "app/option-reason";
 import {fixedOriginFor, pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor";
 import {openMenu} from "app/menu-controller";
+import {VALUE_TITLE_MARK} from "app/value-title";
 
 /** How long the pointer rests on a trigger before its tooltip opens, in ms. */
 const HOVER_DELAY_MS = 300;
@@ -61,6 +67,17 @@ const LAYER_Z_INDEX = "var(--z-overlay)";
 
 /** A confirm dialog outranks --z-overlay, so help on a control inside one rises above it. */
 const CONFIRM_LAYER_Z_INDEX = "var(--z-over-confirm)";
+
+/** Where a native title outside a clipped value is reported, as a warning the Events page lists. */
+export const NATIVE_TITLE_REPORT_URL = "/settings/events/native-title";
+
+/** The elements that carry a native title without the value mark, which is help in the wrong place. */
+const UNMARKED_TITLE = `[title]:not([${VALUE_TITLE_MARK}])`;
+
+/** How many native titles one page reports at most, so a list of a thousand rows sends a few. */
+const NATIVE_TITLE_REPORT_LIMIT = 20;
+
+const nativeTitleLog = createLogger("native-title", "Native titles drawn outside a clipped value, in development mode");
 
 /** @type {HTMLElement | null} */
 let tooltipEl = null;
@@ -563,6 +580,7 @@ function closeHelp() {
  * to be reinstalled on each one.
  */
 export function initTooltips() {
+    watchNativeTitles();
     document.addEventListener("mouseover", (event) => {
         // A trigger that was swapped away while it was hovered never sends a `mouseout`, and
         // `trackAnchor` gives up repositioning a detached anchor rather than hiding what it
@@ -762,6 +780,66 @@ function focusHelp(target) {
     if (popoverEl !== null && !helpPinned && !insideOpenHelp(target)) {
         closeHelp();
     }
+}
+
+/**
+ * Reports each native `title` the page draws outside a clipped value, while development mode
+ * is on.
+ *
+ * A source scan cannot read a title built at run time from a server message or a provider's
+ * text, so this looks where the page puts one. Each element that carries a `title` without the
+ * mark app/value-title writes is logged as a console error and sent to the server, which records
+ * it as a warning the Events page lists, so a browser check sees it. An element is reported once,
+ * and a page reports a few at most. Without development mode nothing is watched, so a shipped
+ * page pays nothing.
+ *
+ * @param {ParentNode} [root]
+ * @returns {() => void} call to stop watching
+ */
+export function watchNativeTitles(root = document) {
+    if (document.body?.dataset.developmentMode === undefined) {
+        return () => {};
+    }
+    /** @type {WeakSet<Element>} */
+    const reported = new WeakSet();
+    let sent = 0;
+
+    /** @param {Element} element */
+    const report = (element) => {
+        if (reported.has(element) || sent >= NATIVE_TITLE_REPORT_LIMIT || element.hasAttribute(VALUE_TITLE_MARK)) {
+            return;
+        }
+        reported.add(element);
+        sent += 1;
+        const html = element.outerHTML;
+        const tag = html.slice(0, html.indexOf(">") + 1);
+        nativeTitleLog.error("A native title outside a clipped value. Help belongs in a data-tooltip, and a clipped value's title in app/value-title.", element);
+        void requestJson(NATIVE_TITLE_REPORT_URL, {json: {page: window.location.pathname, element: tag}});
+    };
+    /** @param {Element} element */
+    const scan = (element) => {
+        if (element.matches(UNMARKED_TITLE)) {
+            report(element);
+        }
+        element.querySelectorAll(UNMARKED_TITLE).forEach(report);
+    };
+
+    root.querySelectorAll(UNMARKED_TITLE).forEach(report);
+    const observer = new MutationObserver((records) => {
+        for (const record of records) {
+            if (record.type === "attributes" && record.target instanceof Element) {
+                scan(record.target);
+            }
+            record.addedNodes.forEach((node) => {
+                if (node instanceof Element) {
+                    scan(node);
+                }
+            });
+        }
+    });
+    observer.observe(root, {subtree: true, childList: true, attributes: true, attributeFilter: ["title", VALUE_TITLE_MARK]});
+
+    return () => observer.disconnect();
 }
 
 /** The open state, for a test and for a module that has to know. */

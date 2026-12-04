@@ -11,6 +11,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -74,7 +75,7 @@ $fileLabel = static function (string $name): string {
                         <?php foreach ($export->fileNames as $fileName): ?>
                             <a class="btn btn--sm btn--ghost" download
                                href="/ui/settings/library-lists/<?= ViewEscape::escape(rawurlencode($export->folderName) . '/' . rawurlencode($fileName)) ?>"
-                               title="<?= ViewEscape::escape($fileName) ?>"><?= ViewEscape::escape($fileLabel($fileName)) ?></a>
+                              <?= ValueTitle::attribute($fileName) ?>><?= ViewEscape::escape($fileLabel($fileName)) ?></a>
                         <?php endforeach; ?>
                     </span>
                 </td>

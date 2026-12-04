@@ -57,7 +57,7 @@ $becomes = static function (TagViewRemoteRow $row): string {
     return $chip . ($pill === '' ? '' : ' ' . Badge::html(
         $pill,
         $row->resolution === 'created' ? BadgeTone::Accent : BadgeTone::Neutral,
-        attributes: $title === '' ? [] : ['title' => $title],
+        attributes: $title === '' ? [] : ['data-tooltip' => $title],
     ));
 };
 $actions = static function (TagViewRemoteRow $row): string {
@@ -114,7 +114,7 @@ $headHtml = $sortHeader('New app tag', 'remote', 'asc', 'data-table__fit') . $so
                 $actionsHtml = $actions($row);
                 ?>
                 <tr>
-                    <td class="data-table__fit data-table__main"><span class="ttag-app-link" title="<?= ViewEscape::escape($row->connectionName) ?>"><?= ServiceMark::html($row->connectionType, 'sm') ?><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></span></td>
+                    <td class="data-table__fit data-table__main"><span class="ttag-app-link" data-tooltip="<?= ViewEscape::escape($row->connectionName) ?>"><?= ServiceMark::html($row->connectionType, 'sm') ?><code class="code-token"><?= ViewEscape::escape($row->remoteName) ?></code></span></td>
                     <td class="data-table__num" data-label="Titles"><?= ViewEscape::escape(CountFormatter::format($row->titleCount)) ?></td>
                     <td class="data-table__fill" data-label="Becomes"><span class="ttag-becomes"><?= $becomesHtml ?></span></td>
                     <td class="data-table__fit data-table__end ttag-row-actions"><?= $actionsHtml ?></td>

@@ -10,8 +10,8 @@ use App\MetadataProvider\Matching\MatchCandidateFacts;
 use App\MetadataProvider\Matching\MatchEvidence;
 use App\MetadataProvider\Matching\MatchSignal;
 use App\Web\Presenters\ReviewMatchDetails;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The list of possible matches as drawn, which Metadata Matches and the match box of a title's
@@ -28,9 +28,9 @@ final class ProviderMatchCandidatesViewTest extends TestCase
     {
         $html = $this->candidates([self::candidate('949', 'Heat'), self::candidate('950', 'A Much Longer Name of a Film')]);
 
-        self::assertSame(2, preg_match_all('~</div>\s*<b class="pm-score" title="The match score">Score 80%</b>~', $html), 'The score follows the summary, not the name.');
+        self::assertSame(2, preg_match_all('~</div>\s*<b class="pm-score" data-tooltip="The match score">Score 80%</b>~', $html), 'The score follows the summary, not the name.');
         self::assertStringNotContainsString('<div class="pm-candidate-head">', $html);
-        self::assertSame(2, preg_match_all('~<b class="pm-score" title="The match score">Score 80%</b>\s*<button type="button" class="pm-candidate-toggle"~', $html), 'The score stands beside the chevron and Confirm, in the same row.');
+        self::assertSame(2, preg_match_all('~<b class="pm-score" data-tooltip="The match score">Score 80%</b>\s*<button type="button" class="pm-candidate-toggle"~', $html), 'The score stands beside the chevron and Confirm, in the same row.');
     }
 
     /**
@@ -93,10 +93,10 @@ final class ProviderMatchCandidatesViewTest extends TestCase
      */
     public function testSearchMatchOffersTheTitlesOtherNames(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-rematch.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-rematch.php', [
             'titleId' => 7, 'service' => 'themoviedb', 'label' => 'TMDB', 'titleKind' => 'movie', 'from' => 'review', 'names' => ['Heat', 'Ограбление "века"'],
         ]);
-        $none = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-rematch.php', [
+        $none = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-rematch.php', [
             'titleId' => 7, 'service' => 'themoviedb', 'label' => 'TMDB', 'titleKind' => 'movie', 'from' => 'review', 'names' => [],
         ]);
 
@@ -111,7 +111,7 @@ final class ProviderMatchCandidatesViewTest extends TestCase
         $label = $service === 'thetvdb' ? 'TVDB' : 'TMDB';
         $details = $from === 'review' ? new ReviewMatchDetails($service, $label, $kind, new MatchEvidence(), [], ['tmdb_id' => 'TMDB', 'tvdb_id' => 'TVDB'], $service === 'thetvdb' ? 'tvdb_id' : 'tmdb_id') : null;
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-candidates.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-candidates.php', [
             'titleId' => 7, 'service' => $service, 'titleKind' => $kind->value, 'posters' => false, 'candidates' => $candidates, 'from' => $from, 'empty' => 'None.', 'details' => $details,
         ]);
     }

@@ -59,7 +59,7 @@ final class LibraryPathMarkTest extends TestCase
 
         self::assertStringContainsString('library-path-mark--warning', $html);
         self::assertStringContainsString(
-            'title="Tabularr can add files here but not delete them. Tasks that replace, move, or delete files under this path will not run."',
+            'data-tooltip="Tabularr can add files here but not delete them. Tasks that replace, move, or delete files under this path will not run."',
             $html,
         );
         self::assertStringContainsString('<span class="sr-only">Cannot delete</span>', $html);

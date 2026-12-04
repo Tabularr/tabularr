@@ -19,10 +19,10 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\SubtitlePreviewPresenter;
 use App\Web\Services\Subtitles\ReceivedSubtitlePreviewFactory;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\BuildsSubtitlePreview;
 use Tests\Support\Subtitles\CueListLoaderFactory;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Covers {@see SubtitlePreviewController} through the real templates: the column for each
@@ -81,7 +81,7 @@ final class SubtitlePreviewControllerTest extends TestCase
         $html = $this->controller()->preview($this->get(['source' => $this->externalKey('.idx'), 'layout' => 'split']))->getBody();
 
         self::assertStringContainsString('<div class="sp-tools">', $html);
-        self::assertStringContainsString('title="This subtitle has no file to download"', $html);
+        self::assertStringContainsString('data-tooltip="This subtitle has no file to download"', $html);
         self::assertStringNotContainsString('subtitle-preview.search', $html);
     }
 
@@ -101,7 +101,7 @@ final class SubtitlePreviewControllerTest extends TestCase
 
         self::assertStringContainsString('The preview cannot read VobSub subtitles, which are pictures.', $html);
         self::assertStringNotContainsString('sp-tools', $html);
-        self::assertStringContainsString('title="This subtitle has no file to download"', $html);
+        self::assertStringContainsString('data-tooltip="This subtitle has no file to download"', $html);
     }
 
     public function testASourceThatIsGoneRendersTheColumnWithAMessage(): void
@@ -299,7 +299,7 @@ final class SubtitlePreviewControllerTest extends TestCase
             $this->inventoryService(),
             CueListLoaderFactory::real(),
             new ReceivedSubtitlePreviewFactory(),
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new MercureSettings(hubUrl: 'http://127.0.0.1:3000/.well-known/mercure', jwt: null, publisherKey: null, enabled: true),
             new ResultHandler($logger),
             $logger,

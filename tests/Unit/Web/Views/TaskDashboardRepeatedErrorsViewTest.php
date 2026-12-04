@@ -9,9 +9,9 @@ use App\Tasks\Jobs\TaskHistorySummary;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use App\Web\Models\TaskFailureReasons;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Adjacent error runs that failed the same way share one history row on the Task dashboard. */
 final class TaskDashboardRepeatedErrorsViewTest extends TestCase
@@ -29,7 +29,7 @@ final class TaskDashboardRepeatedErrorsViewTest extends TestCase
         self::assertSame(1, substr_count($html, 'class="td-row td-is-failed'));
         self::assertStringContainsString('id="td-history-job-30"', $html);
         self::assertStringNotContainsString('id="td-history-job-29"', $html);
-        self::assertMatchesRegularExpression('/td-row-repeat[^>]*title="3 runs in a row ended with this message"[^>]*>×3</', $html);
+        self::assertMatchesRegularExpression('/td-row-repeat[^>]*data-tooltip="3 runs in a row ended with this message"[^>]*>×3</', $html);
         self::assertStringContainsString('data-job-ids="30,29,28" aria-label="Select task #30 and 2 earlier runs"', $html);
         self::assertStringContainsString('<summary>2 earlier runs</summary>', $html);
         $list = $this->between($html, '<ul class="td-row-group-list">', '</ul>');
@@ -54,7 +54,7 @@ final class TaskDashboardRepeatedErrorsViewTest extends TestCase
         $html = $this->render([$this->failed(2), $this->failed(1)], status: 'errors');
 
         self::assertMatchesRegularExpression(
-            '/title="Mark 2 runs reviewed"\s+aria-pressed="false"\s+data-action="dashboard.review"\s+data-job-id="2" data-job-ids="2,1"\s+data-reviewed="1"/',
+            '/data-tooltip="Mark 2 runs reviewed"\s+aria-pressed="false"\s+data-action="dashboard.review"\s+data-job-id="2" data-job-ids="2,1"\s+data-reviewed="1"/',
             $html,
         );
     }
@@ -73,9 +73,9 @@ final class TaskDashboardRepeatedErrorsViewTest extends TestCase
         $reviewed = $this->render([$this->failed(2, reviewed: true), $this->failed(1, reviewed: true)], status: 'errors');
 
         self::assertStringNotContainsString('is-reviewed', $mixed);
-        self::assertStringContainsString('title="Mark 2 runs reviewed"', $mixed);
+        self::assertStringContainsString('data-tooltip="Mark 2 runs reviewed"', $mixed);
         self::assertStringContainsString('class="td-row td-is-failed is-reviewed"', $reviewed);
-        self::assertStringContainsString('title="Mark 2 runs unreviewed"', $reviewed);
+        self::assertStringContainsString('data-tooltip="Mark 2 runs unreviewed"', $reviewed);
     }
 
     public function testTheFailureReasonIsTheMessageTheGroupingCompares(): void
@@ -115,7 +115,7 @@ final class TaskDashboardRepeatedErrorsViewTest extends TestCase
      */
     private function render(array $jobs, string $status = '', ?TaskFailureReasons $failureReasons = null): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => $jobs,

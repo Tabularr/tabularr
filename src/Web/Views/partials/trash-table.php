@@ -23,6 +23,7 @@ use App\Web\Presenters\PreviewableMedia;
 use App\Web\Presenters\RestoreDetail;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\TrashCopyRoleVocabulary;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -165,7 +166,7 @@ $removalLabels = [
                     ) ?>
                 <?php endforeach; ?>
                 <th class="data-table__actions data-table__stack-head">
-                    <div class="trash-column-controls"><div id="trash-columns" title="Columns" data-combo="<?= ViewEscape::jsonAttribute($columnMenu) ?>"></div></div>
+                    <div class="trash-column-controls"><div id="trash-columns" data-tooltip="Columns" data-combo="<?= ViewEscape::jsonAttribute($columnMenu) ?>"></div></div>
                 </th>
             </tr>
         </thead>
@@ -237,7 +238,7 @@ $removalLabels = [
                     <?php // A file that left the trash keeps a disabled box, so the column
                           // reads as one column. The reason sits on the cell, because Chrome
                           // drops the hover of a disabled control.?>
-                    <td class="data-table__fit data-table__select" data-trash-column="checkboxes" hidden<?= $entry->isInTrash() ? '' : ' title="This file is no longer in the trash"' ?>>
+                    <td class="data-table__fit data-table__select" data-trash-column="checkboxes" hidden<?= $entry->isInTrash() ? '' : ' data-tooltip="This file is no longer in the trash"' ?>>
                         <?php if ($entry->isInTrash()): ?>
                             <input type="checkbox" class="row-select-cb" data-trash-select="<?= ViewEscape::escape($rowKey) ?>" aria-label="Select <?= ViewEscape::escape($displayName) ?>">
                         <?php else: ?>
@@ -245,11 +246,11 @@ $removalLabels = [
                         <?php endif; ?>
                     </td>
                     <td class="data-table__fill data-table__main trash-file">
-                        <span class="trash-file-name" title="<?= ViewEscape::escape($entry->filePath !== '' ? $showPath($entry->filePath) : $entry->filename) ?>"><?= MiddleCut::html($displayName) ?></span>
+                        <span class="trash-file-name"<?= ValueTitle::attribute($entry->filePath !== '' ? $showPath($entry->filePath) : $entry->filename) ?>><?= MiddleCut::html($displayName) ?></span>
                         <?php if ($isCopy): ?>
-                            <span class="trash-file-dir" title="<?= ViewEscape::escape($showPath($entry->filePath)) ?>" dir="ltr"><?= MiddleCut::html('Copy of ' . basename($entry->filePath)) ?></span>
+                            <span class="trash-file-dir"<?= ValueTitle::attribute($showPath($entry->filePath)) ?> dir="ltr"><?= MiddleCut::html('Copy of ' . basename($entry->filePath)) ?></span>
                         <?php elseif ($directoryLabel !== ''): ?>
-                            <span class="trash-file-dir" title="<?= ViewEscape::escape($directoryLabel) ?>" dir="ltr"><?= ViewEscape::escape($directoryLabel) ?></span>
+                            <span class="trash-file-dir"<?= ValueTitle::attribute($directoryLabel) ?> dir="ltr"><?= ViewEscape::escape($directoryLabel) ?></span>
                         <?php endif; ?>
                     </td>
                     <td class="data-table__fit" data-trash-column="extension" data-label="Ext" hidden><?= ViewEscape::escape(TrashDirectoryNames::extensionOf($entry->filename)) ?></td>
@@ -293,7 +294,7 @@ $removalLabels = [
                                 : '';
                             ?>
                             <span class="trash-removal">
-                                <?= Badge::html($removal['state'], BadgeTone::Muted, attributes: ['title' => $removal['detail']]) ?>
+                                <?= Badge::html($removal['state'], BadgeTone::Muted, attributes: ['data-tooltip' => $removal['detail']]) ?>
                                 <?php if ($removedHtml !== ''): ?>
                                     <span class="trash-state-detail"><?= $removedHtml ?></span>
                                 <?php endif; ?>
@@ -303,7 +304,7 @@ $removalLabels = [
                         <?php endif; ?>
                     </td>
                     <td class="data-table__fit" data-trash-column="why" data-label="Why">
-                        <?= Badge::open(attributes: ['title' => $why['explanation']]) ?>
+                        <?= Badge::open(attributes: ['data-tooltip' => $why['explanation']]) ?>
                             <i class="<?= ViewEscape::escape($why['icon']) ?>" aria-hidden="true"></i>
                             <?= ViewEscape::escape($why['label']) ?>
                         <?= Badge::close() ?>
@@ -327,7 +328,7 @@ $removalLabels = [
                                       // trash path and does not depend on the current trash_dir.?>
                                 <button type="button" class="btn btn--sm btn--ghost btn--icon" data-row-action="preview"
                                         data-row-label="<?= $playable ? 'Play Copy' : 'Preview Copy' ?>"
-                                        title="<?= $playable ? 'Play' : 'Preview' ?> the copy kept in trash"
+                                        data-tooltip="<?= $playable ? 'Play' : 'Preview' ?> the copy kept in trash"
                                         aria-label="<?= $playable ? 'Play' : 'Preview' ?> the copy kept in trash"
                                         <?php if ($isCopy): ?>
                                         data-action="preview.open-trash"
@@ -352,7 +353,7 @@ $removalLabels = [
                             <button type="button" class="btn btn--sm btn--ghost btn--icon" data-trash-restore
                                     data-row-action="restore" data-row-label="<?= ViewEscape::escape($restoreLabel) ?>"
                                     <?= $restoreRefusalText !== '' ? 'aria-disabled="true"' : '' ?>
-                                    title="<?= ViewEscape::escape($restoreRefusalText !== '' ? $restoreRefusalText : $restoreLabel) ?>"
+                                    data-tooltip="<?= ViewEscape::escape($restoreRefusalText !== '' ? $restoreRefusalText : $restoreLabel) ?>"
                                     aria-label="<?= ViewEscape::escape($restoreLabel) ?>: <?= ViewEscape::escape($displayName) ?>"
                                     <?php if ($restoreRefusalText === ''): ?>
                                     <?php if ($isCopy): ?>
@@ -373,7 +374,7 @@ $removalLabels = [
                         <?php endif; ?>
                         <?php if ($entry->isInTrash()): ?>
                             <button type="button" class="btn btn--sm btn--ghost btn--icon" data-row-action="delete"
-                                    title="Delete This Copy"
+                                    data-tooltip="Delete This Copy"
                                     aria-label="Delete <?= ViewEscape::escape($displayName) ?>"
                                     data-trash-delete="<?= ViewEscape::escape($rowKey) ?>"
                                     data-trash-delete-name="<?= ViewEscape::escape($displayName) ?>">

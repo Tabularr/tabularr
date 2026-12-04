@@ -248,7 +248,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
 
         // A video's subtitles and other sidecars go with it, as Sonarr and Radarr move them.
-        $sidecars = $plan->takeSidecars ? $this->followingSidecars->plan($realPath, $newPath, $plan) : [];
+        $sidecars = $plan->takeSidecars ? $this->followingSidecars->plan($realPath, $newPath, $plan, withFolders: true) : [];
 
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
@@ -299,37 +299,42 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
             return Result::fileSystemFailure('Could not move the file')->withCause($owed);
         }
+        try {
 
-        // A move task crosses drives often enough that the rename, copy, compare and unlink
-        // ordering is worth owning in one place. The engine owns it.
-        $options = $this->transferOptions('move-task', $realPath, preserveMtime: true);
-        $moveResult = $stopped
-            ? $this->fileTransfer->finishStoppedMove($realPath, $newPath, $options)
-            : $this->fileTransfer->move($realPath, $newPath, $options);
-        $this->resultHandler->log($moveResult, __METHOD__);
-        if ($moveResult->isFailure()) {
-            $this->followingSidecars->settle($owed->getValue());
-            // The folders made for this file go with it, so a refused move leaves nothing behind.
-            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+            // A move task crosses drives often enough that the rename, copy, compare and unlink
+            // ordering is worth owning in one place. The engine owns it.
+            $options = $this->transferOptions('move-task', $realPath, preserveMtime: true);
+            $moveResult = $stopped
+                ? $this->fileTransfer->finishStoppedMove($realPath, $newPath, $options)
+                : $this->fileTransfer->move($realPath, $newPath, $options);
+            $this->resultHandler->log($moveResult, __METHOD__);
+            if ($moveResult->isFailure()) {
+                $this->followingSidecars->settle($owed->getValue());
+                // The folders made for this file go with it, so a refused move leaves nothing behind.
+                $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
-            return Result::fileSystemFailure('Could not move the file')->withCause($moveResult);
+                return Result::fileSystemFailure('Could not move the file')->withCause($moveResult);
+            }
+
+            $this->taskPlanRegistry->recordDestination($realPath, $newPath);
+
+            $this->logger->info('Moved ' . $realPath . ' to ' . $newPath, LogCategory::forClass(self::class));
+
+            $moved = $this->followingSidecars->move($sidecars);
+            $this->followingSidecars->followed($owed->getValue());
+            $outcome = (new ProcessOutcomeBuilder())
+                ->markChanged()
+                ->report(FollowingSidecars::reported(DestinationReport::of('Moved', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath), 'Sidecars', $moved))
+                ->withOutput(new OutputFile($newPath, OutputKind::Move));
+            foreach (OutputFile::movedSidecars($moved) as $output) {
+                $outcome->withOutput($output);
+            }
+
+            return Result::successWithObject($outcome->build());
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->followingSidecars->release($owed->getValue());
         }
-
-        $this->taskPlanRegistry->recordDestination($realPath, $newPath);
-
-        $this->logger->info('Moved ' . $realPath . ' to ' . $newPath, LogCategory::forClass(self::class));
-
-        $moved = $this->followingSidecars->move($sidecars);
-        $this->followingSidecars->followed($owed->getValue());
-        $outcome = (new ProcessOutcomeBuilder())
-            ->markChanged()
-            ->report(FollowingSidecars::reported(DestinationReport::of('Moved', $newPath, $this->libraryPathGuard->configuredLibraryRoots(), FileReportTagTone::Changed, $requestedPath), 'Sidecars', $moved))
-            ->withOutput(new OutputFile($newPath, OutputKind::Move));
-        foreach (OutputFile::movedSidecars($moved) as $output) {
-            $outcome->withOutput($output);
-        }
-
-        return Result::successWithObject($outcome->build());
     }
 
     /**

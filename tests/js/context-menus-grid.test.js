@@ -232,7 +232,7 @@ describe("a right-click on the grid", () => {
 
         const trash = /** @type {HTMLElement} */ (menu().querySelector('[data-action="trash"]'));
         expect(trash.classList.contains("is-disabled")).toBe(true);
-        expect(trash.getAttribute("title")).toBe("This library is read only");
+        expect(trash.getAttribute("data-tooltip")).toBe("This library is read only");
     });
 
     it("says a missing file has been deleted", () => {
@@ -241,7 +241,7 @@ describe("a right-click on the grid", () => {
 
         rightClick(grid.rowAt(0), "file.filename");
 
-        expect(menu().querySelector('[data-action="move"]')?.getAttribute("title")).toBe("File has been deleted");
+        expect(menu().querySelector('[data-action="move"]')?.getAttribute("data-tooltip")).toBe("File has been deleted");
     });
 
     it("opens the task log of the run the row's lane names", () => {

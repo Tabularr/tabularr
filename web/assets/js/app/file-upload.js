@@ -28,6 +28,7 @@ import {setInlineStatus} from "app/inline-status";
 import {setOptionOff} from "app/option-reason";
 import {progressHtml, setProgress} from "app/progress";
 import {toast} from "app/toast";
+import {setValueTitle} from "app/value-title";
 
 /** The endpoints. All authenticated, the state-changing ones CSRF-checked. */
 const DIALOG_URL = "/partials/ctx-dialog/upload";
@@ -451,7 +452,7 @@ function fileRow(file, index) {
     const name = document.createElement("span");
     name.className = "upload-file-name";
     name.textContent = file.name;
-    name.title = file.name;
+    setValueTitle(name, file.name);
     const note = document.createElement("span");
     note.className = "upload-file-note";
     note.hidden = true;

@@ -28,7 +28,7 @@ final class StyleShapeHtml
             . ($textVars === '' ? '' : ';' . $textVars);
 
         return '<span class="' . self::CLASS_NAME . '" data-style-shape="' . $shape->kind . '"'
-            . ($shape->showNumber ? '' : ' data-style-number="hidden" title="' . $number . '"')
+            . ($shape->showNumber ? '' : ' data-style-number="hidden" data-tooltip="' . $number . '"')
             . ' style="' . ViewEscape::escape($style) . '">' . $number . '</span>';
     }
 }

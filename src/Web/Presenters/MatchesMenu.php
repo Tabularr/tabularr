@@ -100,7 +100,7 @@ final readonly class MatchesMenu
             foreach ($area['views'] as $view) {
                 if ($opens !== [] && [$view['view'], $view['group']] === $opens) {
                     return $html . '<a class="btn btn--sm pm-suggestion__go" href="' . ViewEscape::escape($view['url']) . '"'
-                        . ' title="' . ViewEscape::escape('Opens the ' . $view['label'] . ' view of ' . $area['area']->label()) . '">'
+                        . ' data-tooltip="' . ViewEscape::escape('Opens the ' . $view['label'] . ' view of ' . $area['area']->label()) . '">'
                         . 'Open ' . ViewEscape::escape($view['label']) . '</a>';
                 }
             }

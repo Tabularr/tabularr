@@ -108,7 +108,7 @@ $footerNext = match (true) {
     }
     ?>
     <div class="modal-footer__actions">
-        <button class="btn btn--ghost btn--icon" type="button" title="View Log" aria-label="View Log"
+        <button class="btn btn--ghost btn--icon" type="button" data-tooltip="View Log" aria-label="View Log"
                 <?= TaskLogLink::attributes($jobId, stacked: true) ?>>
             <?= Icon::ViewLog->html() ?>
         </button>
@@ -117,7 +117,7 @@ $footerNext = match (true) {
         <?php endif; ?>
         <?php if (!$footerActive && $footerRetriedIn < 1 && $footerFailed > 0): ?>
             <button class="btn btn--ghost" type="button"
-                    <?= $footerRetryRefused ? 'disabled title="Library Access is read only"' : '' ?>
+                    <?= $footerRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
                     hx-post="/ui/tasks/<?= $jobId ?>/retry"
                     hx-vals='{"failed":"1"}'
                     hx-swap="none" hx-disabled-elt="this"
@@ -127,7 +127,7 @@ $footerNext = match (true) {
         <?php endif; ?>
         <?php if ($footerCompleted && $footerRetriedIn < 1 && ($job->resultDeferred ?? 0) > 0): ?>
             <button class="btn btn--ghost" type="button"
-                    <?= $footerRetryRefused ? 'disabled title="Library Access is read only"' : '' ?>
+                    <?= $footerRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
                     hx-post="/ui/tasks/<?= $jobId ?>/retry"
                     hx-vals='{"deferred":"1"}'
                     hx-swap="none" hx-disabled-elt="this"
@@ -137,7 +137,7 @@ $footerNext = match (true) {
         <?php endif; ?>
         <?php if ($footerCompleted && $footerRetriedIn < 1 && $footerDetailedWaits > 0): ?>
             <button class="btn btn--ghost" type="button"
-                    <?= $footerRetryRefused ? 'disabled title="Library Access is read only"' : '' ?>
+                    <?= $footerRetryRefused ? 'disabled data-tooltip="Library Access is read only"' : '' ?>
                     hx-post="/ui/tasks/<?= $jobId ?>/retry"
                     hx-vals='{"detailed":"1"}'
                     hx-swap="none" hx-disabled-elt="this"

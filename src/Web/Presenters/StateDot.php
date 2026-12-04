@@ -30,7 +30,7 @@ final readonly class StateDot
         $html = '<span class="' . ViewEscape::escape('state-dot' . ($modifier === '' ? '' : ' ' . $modifier) . ($extra === '' ? '' : ' ' . $extra)) . '"';
         $html .= $label === ''
             ? ' aria-hidden="true"'
-            : ' role="img" title="' . ViewEscape::escape($label) . '" aria-label="' . ViewEscape::escape($label) . '"';
+            : ' role="img" data-tooltip="' . ViewEscape::escape($label) . '" aria-label="' . ViewEscape::escape($label) . '"';
         foreach ($attributes as $name => $value) {
             $html .= ' ' . ViewEscape::escape($name) . ($value === true ? '' : '="' . ViewEscape::escape($value) . '"');
         }

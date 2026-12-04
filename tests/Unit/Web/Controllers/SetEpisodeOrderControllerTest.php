@@ -23,9 +23,9 @@ use App\Web\Http\Request;
 use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Services\EpisodeOrderReview;
 use App\Web\Services\TitleModalArt;
-use App\Web\Templating\ViewRenderer;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Set Episode Order in Plex, Pin to TheTVDB, and Undo Episode Order dialogs, and the run they start. */
 final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
@@ -86,12 +86,12 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertMatchesRegularExpression('#<th class="data-table__fit so-check"><input type="checkbox" id="set-episode-order-select-all" aria-label="Check every series the filter shows"[^>]* data-set-order-check-all data-action-change="set-episode-order.check-all"></th>#', $html);
         self::assertStringContainsString('<th>Watch History</th></tr></thead>', $html);
         self::assertStringNotContainsString('<input type="checkbox" checked', $html, 'Every series starts unchecked.');
-        self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra">Zebra</span></td>', $html);
+        self::assertStringContainsString('<td class="so-name"><span class="so-name__text" title="Zebra" data-title-value>Zebra</span></td>', $html);
         self::assertStringContainsString('<select class="control control--sm so-wish" aria-label="Order for every series"', $html);
 
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
-        self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)">\1</span>#', $read);
-        self::assertStringContainsString('<td class="so-now" title="The library&#039;s, The Movie Database (Aired)" data-so-label="Order Now">The Movie Database (Aired), the library&#039;s default</td>', $read, 'Order Now gives the name of the order first.');
+        self::assertMatchesRegularExpression('#<span class="so-name__text" title="([^"]+)" data-title-value>\1</span>#', $read);
+        self::assertStringContainsString('<td class="so-now" title="The Movie Database (Aired), the library&#039;s default" data-title-value data-so-label="Order Now">The Movie Database (Aired), the library&#039;s default</td>', $read, 'Order Now gives the name of the order first.');
         self::assertMatchesRegularExpression('#<td class="so-episodes" data-so-label="Episodes">\s*<span class="badge badge--sm">4 not known</span> <span class="data-table__muted">of 4</span>\s*</td>#', $read);
     }
 
@@ -233,7 +233,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('<option value="order:tvdbDvd" selected>TheTVDB (DVD)</option>', $html);
         self::assertStringContainsString('2 watch marks would mix', $html);
         self::assertStringContainsString('Moves to S02E01', $html);
-        self::assertStringContainsString('<td class="so-watch" data-so-label="Watch History" title="Moves to S02E01. Robin"><div class="so-watch__line"><span class="badge badge--sm badge--warning">Moves to S02E01</span><span class="so-watch__names">Robin</span></div></td>', $html);
+        self::assertStringContainsString('<td class="so-watch" data-so-label="Watch History" title="Moves to S02E01. Robin" data-title-value><div class="so-watch__line"><span class="badge badge--sm badge--warning">Moves to S02E01</span><span class="so-watch__names">Robin</span></div></td>', $html);
         self::assertStringContainsString('data-set-order-order="order:tvdbDvd" data-set-order-preserve', $html);
         self::assertStringNotContainsString('data-set-order-blocked', $html);
     }
@@ -272,7 +272,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $this->orders->items = ['900' => '1', '901' => '2'];
         $read = $this->drawRows('1=order:tvdbDvd', kept: false);
 
-        self::assertStringContainsString('<td data-so-label="Libraries"><span class="so-library" title="Library 1">Library 1</span><span class="so-library" title="Library 2">Library 2</span></td>', $read);
+        self::assertStringContainsString('<td data-so-label="Libraries"><span class="so-library" title="Library 1" data-title-value>Library 1</span><span class="so-library" title="Library 2" data-title-value>Library 2</span></td>', $read);
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/set-episode-order.css');
 
         self::assertMatchesRegularExpression('/@container \(width >= 960px\) \{.*\.so-series \.so-library \{\s*display: block;\s*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;\s*\}/s', $css);
@@ -295,7 +295,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         $html = $this->series(['wish' => 'order:tvdbDvd']);
 
         self::assertStringContainsString('both of its libraries', $html);
-        self::assertStringContainsString('title="Library 1, Library 2">Library 1, Library 2</span>', $html);
+        self::assertStringContainsString('title="Library 1, Library 2" data-title-value>Library 1, Library 2</span>', $html);
         self::assertStringContainsString('data-set-order-library="901"', $html);
     }
 
@@ -397,7 +397,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
 
         $kept = $this->drawRows('1=order:tvdbDvd', kept: true);
 
-        self::assertMatchesRegularExpression('#<td class="so-name">(?:(?!</td>).)*<span class="badge[^"]*"[^>]*title="Tabularr read this series from Plex more than a week ago, so Plex may show something else now\. Read Again from Plex reads it again\."[^>]*>Out of Date</span>\s*</div></td>#s', $kept);
+        self::assertMatchesRegularExpression('#<td class="so-name">(?:(?!</td>).)*<span class="badge[^"]*"[^>]*data-tooltip="Tabularr read this series from Plex more than a week ago\."[^>]*>Out of Date</span>\s*</div></td>#s', $kept);
         self::assertStringNotContainsString('data-table__muted">Read ', $kept, 'A row does not say when the series was read.');
     }
 
@@ -523,7 +523,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         return new SetEpisodeOrderController(
             $this->preview($review),
             $review,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $handler,
             new TaskRegistry(),
             new ResultHandler($this->logger),

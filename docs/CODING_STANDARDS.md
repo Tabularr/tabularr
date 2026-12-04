@@ -34,7 +34,7 @@ Read this header, then the sections the table below names for what your change t
 | A task | [Task options](#task-options--three-tiers-one-owner), [Task identity](#task-identity), [ProcessOutcome](#processoutcome--one-resolution--orthogonal-effects), [File reports](#file-reports--every-result-says-what-happened-to-the-file), [Skip reasons](#skip-reasons--declared-on-the-task), [Output-file identity](#output-file-identity--install-through-fileinstaller-never-declare-a-replacement), [Scheduling](#scheduling--the-scheduler-enqueues-it-never-executes) |
 | The scan | [A library scan fills what it finds](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update), [Media identity](#media-identity-is-durable--never-auto-delete-it) |
 | A file on disk | [Moving a media file](#moving-a-media-file--filetransfer-owns-every-byte), [Paths](#paths--pathnormalizer-is-the-single-normalizer) |
-| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
+| A view, a partial, or JS | [Frontend](#frontend-htmx-and-mercure-first), [A native title](#a-native-title-is-only-for-a-clipped-value-set-through-one-helper), [Prose — text the user reads](#prose--text-the-user-reads), [A confirm that destroys data](#a-confirm-that-destroys-data), [Displaying dates & times](#displaying-dates--times--dateformatter-is-the-single-authority), [Mercure](#mercure-real-time-push) |
 | A controller or the API | [HTMX/API Error Responses](#htmxapi-error-responses-must-be-logged), [External triggers](#external-triggers-use-the-http-api--never-a-cross-user-cli-shell-out), [The public API](#the-public-api--apiv1-is-a-contract) |
 | A spawned process or a platform branch | [Commands are argv lists](#commands-are-argv-lists--never-escapeshellarg), [The process environment](#the-process-environment), [The host platform](#the-host-platform) |
 | A long-lived service | [Caching](#caching--cross-worker-invalidation-appcorecache), [Dependency Injection](#dependency-injection-php-di), [Layers](#layers), [Logging](#logging), [Time measurement](#time-measurement) |
@@ -859,6 +859,33 @@ It sees one template literal at a time, so a helper that builds markup out of it
 arguments is trusted on its name. That is the limit of the rule and the reason the convention
 is the rule's larger half: a function called `*Html` is asserting that it escapes what it
 interpolates.
+
+#### A native title is only for a clipped value, set through one helper
+
+Help, meaning the prose that says what a control does, is a `data-tooltip`, or a `data-help`
+popover when it runs longer than a sentence, because the browser shows a native `title` late,
+in its own font, on one unstyled line, and never on a keyboard focus. A native `title` is only
+for a value a reader sees clipped, such as a long file name in a narrow cell, and it is set in
+one way, which marks the element with `data-title-value`:
+
+- A view or a presenter writes `ValueTitle::attribute($value)`, or `ValueTitle::attributes()`
+  for a presenter that takes its attributes as an array.
+- A script calls `setValueTitle(element, value)`, `setValueTitleWhenClipped(element)`, or
+  interpolates `valueTitleHtml(value)`, from `app/value-title`.
+
+The guards read where a title is set and never what it says, so none of them knows a message:
+
+| Guard | What it reads |
+|---|---|
+| `tabularr/no-native-title`, in `tools/eslint-rules/`, fixtures in `tests/js/eslint-no-native-title.test.js` | Every script under `web/assets/js`: a `title=` in a string or a template, a write to an element's `title`, `setAttribute("title")`, an object with a `title` key that `Object.assign` copies onto an element, and a hand-written `data-title-value` |
+| `NativeTitleGuardTest`, through `NativeTitleScanner` | Every PHP file under `src/Web` and every other PHP file that escapes markup: a `title=` between PHP blocks or in a PHP string, a `'title'` key in an attribute array, and a hand-written `data-title-value` |
+| `tests/js/setup.js` | Fails a Vitest test whose document ends with a title that carries no mark |
+| `CheckedViewRenderer` | Fails a PHP test whose rendered view carries a title without the mark, and `ViewTestsRenderThroughTheCheckTest` holds every test to it |
+| `watchNativeTitles` in `app/tooltip` | With `development_mode` on, logs a console error for each unmarked title the page draws and records a warning the Events page lists |
+
+The last three exist for a title built at run time from a server message or a provider's
+text, which no source scan can read. An SVG `<title>` is an element rather than an attribute,
+and every guard passes it.
 
 ### The browser floor
 

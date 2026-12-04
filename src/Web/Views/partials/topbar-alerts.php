@@ -92,7 +92,7 @@ $pagesName = $waiting === [] ? 'Pages' : 'Pages: ' . implode('; ', $waiting);
         <a id="topbar-alert-<?= ViewEscape::escape($page->pageId()) ?>"
            href="<?= ViewEscape::escape(Cast::toString(is_array($alertLinks ?? null) ? ($alertLinks[$page->pageId()] ?? AppLink::url($page)) : AppLink::url($page))) ?>"
            class="topbar-alert<?= $activeAlert === $page->pageId() ? ' is-active' : '' ?>"
-           title="<?= ViewEscape::escape($alertName) ?>"
+           data-tooltip="<?= ViewEscape::escape($alertName) ?>"
            aria-label="<?= ViewEscape::escape($alertName) ?>"
            <?= $count === 0 ? 'hidden' : '' ?>>
             <i class="<?= ViewEscape::escape($page->icon()->classes()) ?>" aria-hidden="true"></i>
@@ -106,7 +106,7 @@ $pagesName = $waiting === [] ? 'Pages' : 'Pages: ' . implode('; ', $waiting);
             aria-haspopup="menu"
             aria-expanded="false"
             aria-controls="topbar-pages-menu"
-            title="<?= ViewEscape::escape($pagesTitle) ?>"
+            data-tooltip="<?= ViewEscape::escape($pagesTitle) ?>"
             aria-label="<?= ViewEscape::escape($pagesName) ?>">
         <i class="<?= ViewEscape::escape(Icon::Pages->classes()) ?>" aria-hidden="true"></i>
         <span class="topbar-btn-label">Pages</span>

@@ -95,7 +95,7 @@ final readonly class SettingsDefaultHint
         return new self(
             self::placeholderAttribute(self::EMPTY_FIELD_PLACEHOLDER)
             . ' aria-describedby="' . ViewEscape::escape($id) . '"',
-            ' title="' . ViewEscape::escape($value) . '"',
+            ValueTitle::attribute($value),
             '<span class="control-affix-hint" id="' . ViewEscape::escape($id) . '"'
             . ($environmentDerived ? ' data-visual-nondeterministic' : '') . '>'
             . '<span class="control-affix-hint-value">' . ViewEscape::escape($value) . '</span>'

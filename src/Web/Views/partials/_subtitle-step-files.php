@@ -58,7 +58,7 @@ $outcomeLabel = $panel['action'] === 'extract' ? 'Saved as' : ($panel['action'] 
             <?php foreach ($panel['groups'] as $group): ?>
                 <?php foreach ($group['lines'] as $index => $line): ?>
                     <tr class="<?= $line['warn'] ? 'is-warning' : '' ?>">
-                        <td class="sm-ep" title="<?= ViewEscape::escape($group['title']) ?>"><?= $index === 0 ? ViewEscape::escape($group['code']) : '' ?></td>
+                        <td class="sm-ep" data-tooltip="<?= ViewEscape::escape($group['title']) ?>"><?= $index === 0 ? ViewEscape::escape($group['code']) : '' ?></td>
                         <td>
                             <span class="sm-origin<?= $line['external'] ? '' : ' sm-origin--embedded' ?>"><?= $line['external'] ? FileIcon::forFile($line['name']) : Icon::SubtitleEmbedded->html() ?></span>
                             <span class="<?= $line['external'] ? 'sm-fn' : '' ?>"><?= $line['external'] ? FileNameText::html($line['name']) : ViewEscape::escape($line['name']) ?></span><?php if ($line['number'] !== ''): ?> <span class="sm-muted"><?= ViewEscape::escape($line['number']) ?></span><?php endif; ?>

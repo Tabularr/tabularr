@@ -250,7 +250,7 @@ final class DateFormatterTest extends TestCase
         $formatter = new DateFormatter(DateFormatter::FORMAT_RELATIVE, 'UTC');
         $result = $formatter->eventHtml('2024-06-15 12:00:00');
         self::assertStringContainsString('<time datetime="2024-06-15T12:00:00Z"', $result);
-        self::assertStringContainsString('title="2024-06-15 12:00:00"', $result);
+        self::assertStringContainsString('data-tooltip="2024-06-15 12:00:00"', $result);
         self::assertStringEndsWith('</time>', $result);
     }
 
@@ -513,7 +513,7 @@ final class DateFormatterTest extends TestCase
         $formatter = new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC');
 
         self::assertSame(
-            '<time datetime="2024-06-15T12:00:00Z" title="'
+            '<time datetime="2024-06-15T12:00:00Z" data-tooltip="'
             . $formatter->relative(1718452800)
             . '">2024-06-15 12:00:00</time>',
             $formatter->eventHtml('2024-06-15 12:00:00'),

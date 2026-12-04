@@ -205,7 +205,7 @@ function renderAction(button, rows) {
     // A step that fixes one of the alerts of the subtitle Review opened says so first.
     const note = String(button.dataset.alertNote || "");
     if (rows.length === 0) {
-        button.title = [note, "Select subtitles first"].filter((line) => line !== "").join("\n");
+        button.dataset.tooltip = [note, "Select subtitles first"].filter((line) => line !== "").join("\n");
         return;
     }
     const lines = refused.slice(0, TOOLTIP_REFUSALS)
@@ -216,7 +216,7 @@ function renderAction(button, rows) {
     const lead = able === 0
         ? `None of the selected subtitles can be ${button.dataset.verb || "changed"}.`
         : refused.length > 0 ? `${countText(refused.length, "subtitle", "subtitles")} will be left out.` : "";
-    button.title = [note, lead, ...lines].filter((line) => line !== "").join("\n");
+    button.dataset.tooltip = [note, lead, ...lines].filter((line) => line !== "").join("\n");
 }
 
 // The preview column.

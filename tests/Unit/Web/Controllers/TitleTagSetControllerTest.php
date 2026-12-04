@@ -26,11 +26,11 @@ use App\Web\Controllers\TitleTagSetController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\TagSyncFixture;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * {@see TitleTagSetController}: a tag set is read and checked again before any of it is shown,
@@ -68,7 +68,7 @@ final class TitleTagSetControllerTest extends TestCase
         $included = new IncludedTagSets($config, $logger);
         $groups = new TagGroupRepository($main, $logger, $factory);
         $rules = new TitleTagRuleRepository($main, $logger, $factory, resultHandler: new ResultHandler($logger));
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $csrf = self::createStub(CsrfService::class);
         $csrf->method('ensureSessionToken')->willReturn(self::CSRF);
         $publisher = self::createStub(MercurePublisher::class);

@@ -40,7 +40,7 @@ $oobAttribute = $oob ? ' hx-swap-oob="true"' : '';
             </button>
         <?php else: ?>
             <button class="btn btn--sm" type="button" disabled
-                    title="<?= ViewEscape::escape($undoPruned ? RenameUndoButton::PRUNED_HINT : 'Library Access is read only') ?>">
+                    data-tooltip="<?= ViewEscape::escape($undoPruned ? RenameUndoButton::PRUNED_HINT : 'Library Access is read only') ?>">
                 <?= Icon::UndoRename->html() ?> <?= ViewEscape::escape(RenameUndoButton::LABEL) ?>
             </button>
         <?php endif; ?>

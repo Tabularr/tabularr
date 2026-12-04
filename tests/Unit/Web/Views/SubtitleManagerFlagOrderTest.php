@@ -7,10 +7,10 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Presenters\TrackFlag;
 use App\Web\Services\SubtitleManager\SubtitleTreeTrack;
 use App\Web\Services\SubtitleManager\SubtitleTreeVideo;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Edit Subtitles' Flags column draws a subtitle's flags in the order TrackFlag lists them, which
@@ -37,7 +37,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
         ], array_map(static fn(string $class): string => trim((string) preg_replace('/\s+/', ' ', $class)), $glyphs));
 
         $titles = [];
-        foreach ($xpath->query('//span[@data-col="flags"]/span[contains(@class, "is-on")]/@title') ?: [] as $title) {
+        foreach ($xpath->query('//span[@data-col="flags"]/span[contains(@class, "is-on")]/@data-tooltip') ?: [] as $title) {
             $titles[] = $title->nodeValue;
         }
         self::assertSame(['Forced', 'Default', 'Hearing impaired, read from the track title', TrackFlag::Commentary->title()], $titles);
@@ -49,7 +49,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
 
         $states = [];
         foreach ($xpath->query('//span[@data-col="flags"]/span[contains(@class, "sm-flag")]') ?: [] as $flag) {
-            $states[] = $flag instanceof \DOMElement && str_contains($flag->getAttribute('class'), 'is-on') ? $flag->getAttribute('title') : 'off';
+            $states[] = $flag instanceof \DOMElement && str_contains($flag->getAttribute('class'), 'is-on') ? $flag->getAttribute('data-tooltip') : 'off';
         }
         self::assertSame(['off', 'Default', 'off', 'off'], $states);
     }
@@ -93,7 +93,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
         );
         $video = new SubtitleTreeVideo(1, 'S01E01', 'Show', 'Show - S01E01.mkv', [$track], true, true);
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-manager-video.php', ['video' => $video]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-manager-video.php', ['video' => $video]);
     }
 
     private function xpath(string $html): DOMXPath
