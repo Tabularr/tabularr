@@ -42,6 +42,12 @@ final class GateDeclaredFoldersTest extends TestCase
         self::assertNotContains('tests/Unit/Deployment/RunAppSupervisorTest.php', $chosen);
     }
 
+    public function testAChangedClassThatKeepsAFileInTheDataRootRunsTheDeletionTest(): void
+    {
+        self::assertContains('tests/Unit/Deployment/WindowsDataDeletionTest.php', $this->chosen('src/Config/Deployment/PortChangeNotice.php'), 'PortChangeNotice declares a FILE_NAME.');
+        self::assertNotContains('tests/Unit/Deployment/WindowsDataDeletionTest.php', $this->chosen('src/Core/Database/SqliteBusyRetry.php'), 'SqliteBusyRetry declares none.');
+    }
+
     public function testEveryDeclaredFolderIsAFolderOfTheRepository(): void
     {
         $declared = 0;
@@ -52,7 +58,9 @@ final class GateDeclaredFoldersTest extends TestCase
                 if (!str_ends_with($path, 'Test.php')) {
                     continue;
                 }
-                foreach (\GateSession::declaredFolders((string) file_get_contents($path)) as $folder) {
+                $text = (string) file_get_contents($path);
+                $constants = \GateSession::declaredConstants($text);
+                foreach ([...\GateSession::declaredFolders($text), ...($constants === null ? [] : [$constants['folder']])] as $folder) {
                     $declared++;
                     self::assertDirectoryExists(self::ROOT . '/' . $folder, $path . ' declares a folder the repository does not have.');
                 }

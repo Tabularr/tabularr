@@ -133,6 +133,43 @@ final class GateSessionTest extends TestCase
         self::assertNotContains('OtherFolder', $ran, $result['out']);
     }
 
+    /**
+     * A test that reads a constant of some names from every class of a folder declares it with the
+     * ReadsConstants attribute, so a check runs it when a changed PHP file there declares one of
+     * those names, though the class does not name the test. WindowsDataDeletionTest reads every
+     * `FILE_NAME` under src, and a branch that added one passed its check and the landing refused it.
+     */
+    public function testATestThatReadsAConstantRunsWhenAChangedClassDeclaresIt(): void
+    {
+        $this->commit([
+            'tests/Unit/DeletionTest.php' => "<?php use Tests\\Support\\ReadsConstants;\n#[ReadsConstants('src', 'FILE_NAME', 'KEY_FILE')]\nfinal class DeletionTest {}",
+            'tests/Unit/ElsewhereTest.php' => "<?php\n#[ReadsConstants('feedback/src', 'FILE_NAME')]\nfinal class ElsewhereTest {}",
+            'src/Plain.php' => "<?php\nfinal class Plain {}\n",
+        ], 'tests');
+        $this->git('checkout', '-q', '-b', 'mine');
+        $ran = fn(): array => array_map(static fn(string $path): string => substr(basename($path, 'Test.php'), 5), glob($this->root . '/runs-*') ?: []);
+
+        self::assertSame(['folder' => 'src', 'names' => ['FILE_NAME', 'KEY_FILE']], \GateSession::declaredConstants("#[\\Tests\\Support\\ReadsConstants(\n    'src/',\n    'FILE_NAME',\n    \"KEY_FILE\",\n)]"));
+        self::assertNull(\GateSession::declaredConstants("#[ReadsFolders('src')]"));
+        self::assertTrue(\GateSession::readsAChangedConstant(['folder' => 'src', 'names' => ['FILE_NAME']], ['src/Deep/Identity.php' => "    public const string FILE_NAME = 'tool-identity.json';"]));
+        self::assertTrue(\GateSession::readsAChangedConstant(['folder' => 'src', 'names' => ['KEY_FILE']], ['src/A.php' => 'private const KEY_FILE = "a.key";']), 'An untyped and private constant is declared too.');
+        self::assertFalse(\GateSession::readsAChangedConstant(['folder' => 'src', 'names' => ['FILE_NAME']], ['src/A.php' => "const string LOG_FILE_NAME = 'a';\n\$x = self::FILE_NAME;"]), 'Another name, or a use of the constant, declares nothing.');
+        self::assertFalse(\GateSession::readsAChangedConstant(['folder' => 'src', 'names' => ['FILE_NAME']], ['feedback/src/A.php' => "const string FILE_NAME = 'a';"]), 'A file outside the folder.');
+
+        $this->commit(['src/Plain.php' => "<?php\nfinal class Plain {}\n// changed\n"], 'no constant');
+        $result = $this->gate('check');
+
+        self::assertSame(0, $result['exit'], $result['out']);
+        self::assertNotContains('Deletion', $ran(), $result['out']);
+
+        $this->commit(['src/Deep/Identity.php' => "<?php\nfinal class Identity\n{\n    public const string FILE_NAME = 'tool-identity.json';\n}\n"], 'a file in the data root');
+        $result = $this->gate('check');
+
+        self::assertSame(0, $result['exit'], $result['out']);
+        self::assertContains('Deletion', $ran(), $result['out']);
+        self::assertNotContains('Elsewhere', $ran(), $result['out']);
+    }
+
     public function testACheckAsksTheToolsAboutTheChangedFiles(): void
     {
         $this->git('checkout', '-q', '-b', 'mine');

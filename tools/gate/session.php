@@ -295,6 +295,12 @@ final class GateSession
         $wide = array_fill_keys(GateCheck::repositoryWide(), true);
         $paths = array_map(strval(...), array_keys($changes));
         $names = self::names($paths);
+        $sources = [];
+        foreach ($paths as $path) {
+            if (str_ends_with($path, '.php') && is_file($tree . '/' . $path)) {
+                $sources[$path] = (string) file_get_contents($tree . '/' . $path);
+            }
+        }
         $counts = ['changed' => [], 'guard' => [], 'named' => []];
         foreach ($tests->files() as $file) {
             $seconds = $tests->seconds($file);
@@ -303,6 +309,7 @@ final class GateSession
                 isset($changes[$file]) => 'changed',
                 isset($wide[$file]), $tests->isGuard($file) && ($seconds === null || $seconds < GateTests::SLOW_SECONDS) => 'guard',
                 self::readsAChangedFolder(self::declaredFolders($text), $paths) => 'guard',
+                self::readsAChangedConstant(self::declaredConstants($text), $sources) => 'guard',
                 self::listsEveryTable($paths, $text) => 'guard',
                 self::isNamed($names, $file, $text) => 'named',
                 default => null,
@@ -376,6 +383,49 @@ final class GateSession
     public static function readsAChangedFolder(array $declared, array $paths): bool
     {
         return array_any($declared, static fn(string $folder): bool => array_any($paths, static fn(string $path): bool => str_starts_with($path, $folder . '/')));
+    }
+
+    /**
+     * The folder and the names of the constants a test class declares it reads from every PHP file
+     * of that folder, with `#[ReadsConstants('src', 'FILE_NAME', ...)]` of tests/Support/ReadsConstants.php,
+     * read from its text so that the check loads no test.
+     *
+     * @return array{folder: string, names: list<string>}|null
+     */
+    public static function declaredConstants(string $text): ?array
+    {
+        if (preg_match('/#\[\s*[\w\x5c]*?ReadsConstants\s*\(([^)]*)\)\s*\]/', $text, $attribute) !== 1) {
+            return null;
+        }
+        preg_match_all('/\'([^\']+)\'|"([^"]+)"/', $attribute[1], $quoted, PREG_SET_ORDER);
+        $values = array_map(static fn(array $match): string => $match[2] ?? $match[1], $quoted);
+        if (count($values) < 2) {
+            return null;
+        }
+
+        return ['folder' => trim(array_shift($values), '/'), 'names' => array_values($values)];
+    }
+
+    /**
+     * Whether a changed PHP file in the declared folder, or below it, declares a constant of one of
+     * the declared names. Such a test reads that constant from a class that need not name the test,
+     * so a check runs it with the guards. WindowsDataDeletionTest reads every `FILE_NAME` under src,
+     * and a check that did not choose it passed a branch that added one the landing then refused.
+     *
+     * @param array{folder: string, names: list<string>}|null $declared from {@see self::declaredConstants()}
+     * @param array<string,string> $sources the text of each changed PHP file that is still there
+     */
+    public static function readsAChangedConstant(?array $declared, array $sources): bool
+    {
+        if ($declared === null) {
+            return false;
+        }
+        $pattern = '/\bconst\s+(?:[\w\x5c|?]+\s+)?(?:' . implode('|', array_map(static fn(string $name): string => preg_quote($name, '/'), $declared['names'])) . ')\s*=/';
+
+        return array_any(
+            $sources,
+            static fn(string $text, int|string $path): bool => str_starts_with((string) $path, $declared['folder'] . '/') && preg_match($pattern, $text) === 1,
+        );
     }
 
     /**
