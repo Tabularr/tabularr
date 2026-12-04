@@ -54,7 +54,7 @@ final readonly class HealthIssue
     }
 
     /**
-     * The site an action on another site opens, such as `tabularr.com` for a release's notes, or
+     * The site an action on another site opens, such as the website's host for a release's notes, or
      * `''` for an action inside Tabularr. The list opens such an action in a new tab and says so.
      */
     public function externalHost(): string
