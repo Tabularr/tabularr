@@ -515,7 +515,7 @@ final class DockerPayloadTest extends TestCase
             . 'so this test cannot read which deploy/ entries the harness expects in the image.',
         );
 
-        $expected = array_map(static fn (string $name): string => str_replace('\\.', '.', $name), explode('|', $match[1]));
+        $expected = array_map(static fn(string $name): string => str_replace('\\.', '.', $name), explode('|', $match[1]));
         sort($expected);
         $ships = self::SHIPS;
         sort($ships);
