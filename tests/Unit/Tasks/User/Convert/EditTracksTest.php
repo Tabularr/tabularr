@@ -28,14 +28,17 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackEditPresetSkip;
+use App\Tasks\Plans\TrackEditRepeatCheck;
 use App\Tasks\Plans\TrackSpec;
 use App\Tasks\Plans\TrackTitleEdit;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
+use App\Tasks\TrackEdit\TrackEditSecondRun;
 use App\Tasks\TrackEdit\TrackFlagEdit;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
+use App\Tasks\TrackEdit\TrackSnapshotService;
 use App\Tasks\TrackEdit\TrackSourceMatcher;
 use App\Tasks\User\Convert\EditTracks;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,6 +46,8 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\PlanSource;
+use Tests\Support\Tasks\TrackEditLeftStatesFactory;
+use Tests\Support\TrackRecipes;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 final class EditTracksTest extends TestCase
@@ -56,10 +61,12 @@ final class EditTracksTest extends TestCase
     private TaskPlanRegistry $registry;
     private MediaInfoService&Stub $mediainfoService;
     private Config&Stub $config;
+    private TrackEditLeftStatesFactory $leftStates;
 
     protected function setUp(): void
     {
         $this->registry = new TaskPlanRegistry();
+        $this->leftStates = new TrackEditLeftStatesFactory();
         $this->mediainfoService = self::createStub(MediaInfoService::class);
         $this->config = self::createStub(Config::class);
         $this->runOptions = self::createStub(RunOptions::class);
@@ -76,6 +83,7 @@ final class EditTracksTest extends TestCase
             $this->registry,
             $applier ?? $this->applier(),
             $this->mediainfoService,
+            $this->leftStates->guard(new TrackRecipes()),
         );
     }
 
@@ -344,6 +352,44 @@ final class EditTracksTest extends TestCase
 
         self::assertTrue($result->isCommandFailure(), $result->getMessage());
         self::assertSame('Could not apply the track edits', $result->getMessage());
+    }
+
+    /**
+     * A schedule and a trigger of the same presets a moment apart are both planned before either
+     * runs, so the second run finds the file as the first left it. The worker asks the repeat guard
+     * again just before it edits the file and skips it with the guard's reason, where it used to
+     * fail it because the track its presets remove was already gone.
+     */
+    public function testASecondLaunchSkipsAFileTheFirstLeftSinceItsPlan(): void
+    {
+        $planned = new MediaInfoRecord(
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 0, uniqueId: '1000', language: 'en', default: true)],
+            audioTracks: [
+                new MediaInfoAudio(streamOrder: 1, trackId: 1, uniqueId: '1001', title: '', language: 'en', default: true, forced: false),
+                new MediaInfoAudio(streamOrder: 2, trackId: 2, uniqueId: '1002', title: '', language: 'es', default: false, forced: false),
+            ],
+        );
+        $leftByTheFirstRun = $this->conformingRecord();
+        $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject($leftByTheFirstRun));
+        $check = new TrackEditRepeatCheck('presets-key', ['Remove the second audio track'], 'en');
+        $entry = new TrackEditEntry(1, 'D:/m/x.mkv', 'mkv', [
+            $this->leaveSpec(0, StreamKind::Video, true),
+            $this->leaveSpec(1, StreamKind::Audio, true),
+        ], PlanSource::of($planned), [], null, $check);
+        $this->registry->initialize(new \stdClass(), ['D:/m/x.mkv' => $entry]);
+        $left = new TrackSnapshotService(new TrackLanguageNormalizer(new LanguageUtils()))->fromMediaInfo($leftByTheFirstRun, 1, 'D:/m/x.mkv', 'mkv', 'en');
+        self::assertTrue($left->isSuccess());
+
+        $beforeTheFirstRunLeftIt = $this->task()->processItem($this->item('D:/m/x.mkv'));
+        self::assertTrue($beforeTheFirstRunLeftIt->isCommandFailure(), 'a file no run left fails as one that no longer matches its plan');
+
+        $this->leftStates->repository->remember('presets-key', TrackEditSecondRun::stateKey($left->getValue()), 1000);
+        $result = $this->task()->processItem($this->item('D:/m/x.mkv'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertSame([true, 'The tracks are as one run of the preset "Remove the second audio track" leaves them, and every further run would change them again, because the edits of the preset undo or repeat one another. Change the preset so that a second run leaves the file as it is'], [$outcome->isSkipped(), $outcome->report?->summary]);
     }
 
     public function testUnsupportedContainerSkips(): void

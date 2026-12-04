@@ -354,7 +354,7 @@ final class TrackEditLaunchPlannerPayloadTest extends TestCase
             new TrackRecipeV2Parser($normalizer, new TrackCustomRuleParser()),
             $compiler,
             new LanguageUtils(),
-            new TrackEditRepeatGuard($compiler, new LanguageUtils(), new TrackEditLeftStatesFactory()->repository, $resultHandler),
+            new TrackEditRepeatGuard($compiler, new LanguageUtils(), new TrackEditLeftStatesFactory()->repository, new TrackSnapshotService(new TrackLanguageNormalizer(new LanguageUtils())), $resultHandler),
             $logger,
             $resultHandler,
         );

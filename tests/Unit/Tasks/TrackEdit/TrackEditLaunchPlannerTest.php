@@ -445,14 +445,20 @@ final class TrackEditLaunchPlannerTest extends TestCase
             return $compilation->plan['entries'][0]['unsettled_presets'] ?? [];
         };
 
-        self::assertSame([], $unsettled($planner->compile([$this->flipDefaultPreset()], [1], repeats: true)), 'the first run changes the file');
+        $first = $planner->compile([$this->flipDefaultPreset()], [1], repeats: true);
+        self::assertSame([], $unsettled($first), 'the first run changes the file');
         self::assertSame(1, $leftStates->count(), 'and remembers the tracks it leaves');
+        $check = $first->getValue()->plan['entries'][0]['repeat_check'] ?? null;
+        self::assertIsArray($check, 'and asks the worker to look again before it edits the file');
+        self::assertSame([['Flip default'], 'en'], [$check['presets'], $check['original_language']]);
 
         self::assertSame(['Flip default'], $unsettled($planner->compile([$this->flipDefaultPreset()], [1], repeats: true)), 'the next run skips the file as the preset left it');
         self::assertSame([], $unsettled($planner->compile([$this->flipDefaultPreset()], [1])), 'a run a person starts changes it');
 
         self::assertSame([], $unsettled($planner->compile([$this->flipDefaultPreset()], [1], repeats: true)), 'a file with other tracks is changed once more');
-        self::assertSame([], $unsettled($planner->compile([$this->languageNamePreset()], [1], repeats: true)), 'a preset that settles is never skipped');
+        $settles = $planner->compile([$this->languageNamePreset()], [1], repeats: true);
+        self::assertSame([], $unsettled($settles), 'a preset that settles is never skipped');
+        self::assertArrayNotHasKey('repeat_check', $settles->getValue()->plan['entries'][0], 'nor looked at again');
         self::assertSame(1, $leftStates->count(), 'and leaves nothing to remember');
     }
 
@@ -693,7 +699,7 @@ final class TrackEditLaunchPlannerTest extends TestCase
             new TrackRecipeV2Parser($normalizer, new TrackCustomRuleParser()),
             $compiler,
             new LanguageUtils(),
-            new TrackEditRepeatGuard($compiler, new LanguageUtils(), $leftStates ?? new TrackEditLeftStatesFactory()->repository, $resultHandler),
+            new TrackEditRepeatGuard($compiler, new LanguageUtils(), $leftStates ?? new TrackEditLeftStatesFactory()->repository, $snapshotService, $resultHandler),
             $logger,
             $resultHandler,
         );

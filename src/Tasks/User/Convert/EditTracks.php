@@ -42,6 +42,7 @@ use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
 use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackEditDisposition;
+use App\Tasks\TrackEdit\TrackEditRepeatGuard;
 
 /**
  * Reorders, drops, retags and re-flags tracks in mkv and mp4 files.
@@ -155,6 +156,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         private readonly TaskPlanRegistry $taskPlanRegistry,
         private readonly TrackEditApplier $trackEditApplier,
         private readonly MediaInfoService $mediainfoService,
+        private readonly TrackEditRepeatGuard $repeatGuard,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -193,6 +195,14 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             $skip = $entry->presetSkip === null ? self::neverSettles($entry->unsettledPresets) : self::presetSkip($entry->presetSkip);
 
             return ItemResult::skippedReason($skip)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // A launch a moment after another of the same presets was planned before the other run
+        // left the file, so the file is checked again here, and one the other run left is skipped
+        // as the launch would have skipped it, rather than fail because its tracks are no longer
+        // the ones the plan was made from.
+        if ($entry->repeatCheck !== null && $this->repeatGuard->leftSincePlan($entry->repeatCheck, $record, $entry, time())) {
+            return ItemResult::skippedReason(self::neverSettles($entry->repeatCheck->presets))->withCategory(LogCategory::forClass(self::class));
         }
 
         $dryRun = $this->runOptions->isDryRun();
