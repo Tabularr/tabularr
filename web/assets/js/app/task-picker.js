@@ -215,7 +215,7 @@ function renderPinnedTasksStrip() {
             const refused = taskRefusalReason(def) !== "" ? " aria-disabled=\"true\"" : "";
             return `<button class="btn btn--sm pinned-task-btn" type="button"
                         data-task-key="${escapeHtml(id)}"
-                        title="${label}"${refused}
+                        data-tooltip="${label}"${refused}
                         data-action="task-picker.launch-pinned">
                         <i class="fa-solid ${escapeHtml(icon)} button-icon" aria-hidden="true"></i>${label}
                     </button>`;
@@ -1300,14 +1300,14 @@ function buildTileHtml(d, pinnedSet, options = {}) {
     // file change.
     const refusal = options.refusal ?? taskRefusalReason(d);
     const handleHtml = options.pinRow
-        ? `<button class="shared-builder-drag-handle" type="button" draggable="true" title="Drag to reorder"
+        ? `<button class="shared-builder-drag-handle" type="button" draggable="true" data-tooltip="Drag to reorder"
                 aria-label="Move ${label}. Drag, or press Alt and an arrow key." data-action="task-picker.focus-pin-handle">⣿</button>`
         : "";
     // The pin button carries its own action inside a tile that carries one. The dispatcher
     // matches the nearest ancestor holding the attribute, so a click on the pin reaches the
     // pin alone, which is what the tile's `event.stopPropagation()` used to buy.
     return `<div class="task-picker-tile${refusal === "" ? "" : " is-disabled"}" data-task-key="${id}"${options.pinRow ? " data-pin-row" : ""}
-                  ${refusal === "" ? 'data-action="task-picker.select-task"' : `title="${escapeHtml(refusal)}"`}>
+                  ${refusal === "" ? 'data-action="task-picker.select-task"' : `data-tooltip="${escapeHtml(refusal)}"`}>
         ${handleHtml}
         <div class="task-picker-tile-icon"><i class="fa-solid ${escapeHtml(icon)}" aria-hidden="true"></i></div>
         <div class="task-picker-tile-body">
@@ -1315,7 +1315,7 @@ function buildTileHtml(d, pinnedSet, options = {}) {
             <span class="task-picker-tile-desc">${desc}</span>
             ${connectionHtml}
         </div>
-        <button class="btn btn--icon task-picker-pin-btn${isPinned ? " btn--active" : ""}" type="button" title="${isPinned ? "Unpin" : "Pin"} task"
+        <button class="btn btn--icon task-picker-pin-btn${isPinned ? " btn--active" : ""}" type="button" data-tooltip="${isPinned ? "Unpin" : "Pin"} task"
                 data-task-key="${id}" data-action="task-picker.toggle-pin">
             <i class="${iconClasses("pin")}" aria-hidden="true"></i>
         </button>

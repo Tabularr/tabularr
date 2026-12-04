@@ -203,7 +203,7 @@ function renderAction(button, rows) {
         part.textContent = `${formatCount(able)}/${formatCount(rows.length)}`;
     }
     if (rows.length === 0) {
-        button.title = "Select subtitles first";
+        button.dataset.tooltip = "Select subtitles first";
         return;
     }
     const lines = refused.slice(0, TOOLTIP_REFUSALS)
@@ -214,7 +214,7 @@ function renderAction(button, rows) {
     const lead = able === 0
         ? `None of the selected subtitles can be ${button.dataset.verb || "changed"}.`
         : refused.length > 0 ? `${countText(refused.length, "subtitle", "subtitles")} will be left out.` : "";
-    button.title = [lead, ...lines].filter((line) => line !== "").join("\n");
+    button.dataset.tooltip = [lead, ...lines].filter((line) => line !== "").join("\n");
 }
 
 // The preview column.

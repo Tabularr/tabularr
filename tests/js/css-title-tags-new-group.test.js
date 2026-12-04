@@ -29,7 +29,7 @@ describe("the New Group button of the Title Tags list", () => {
 
     it("is a quiet icon button named New Group for its tooltip and for a screen reader", () => {
         expect(button).toContain('class="btn btn--icon btn--xs btn--quiet ttag-nav-add"');
-        expect(button).toContain('title="New Group"');
+        expect(button).toContain('data-tooltip="New Group"');
         expect(button).toContain('aria-label="New Group"');
     });
 

@@ -1,5 +1,6 @@
 import {iconHtml} from "app/icons";
 import {getTempFilterRules, describeTempFilterRule} from "app/temp-filter";
+import {valueTitleHtml} from "app/value-title";
 
 /**
  * The one renderer for the active-filter chips, whose markup is `.path-nav-chip--filter`.
@@ -59,14 +60,14 @@ export function buildFilterChipHtml(chip) {
 
     const editable = Boolean(chip.editAction);
     return `<div class="path-nav-chip path-nav-chip--filter${editable ? " path-nav-chip--filter-editable" : ""}"`
-        + ` title="${esc(full)}">`
+        + `${valueTitleHtml(full)}>`
         + label
         + (editable
             ? `<button type="button" class="path-nav-chip-edit-filter" data-action="${esc(String(chip.editAction))}"`
-              + ` title="Edit filter" aria-label="Edit filter ${esc(full)}">${iconHtml("edit-item")}</button>`
+              + ` data-tooltip="Edit filter" aria-label="Edit filter ${esc(full)}">${iconHtml("edit-item")}</button>`
             : "")
         + `<button type="button" class="path-nav-chip-clear-filter" data-action="${esc(chip.clearAction)}"`
-        + ` title="Clear filter" aria-label="Clear filter ${esc(full)}">${iconHtml("remove-item")}</button>`
+        + ` data-tooltip="Clear filter" aria-label="Clear filter ${esc(full)}">${iconHtml("remove-item")}</button>`
         + "</div>";
 }
 

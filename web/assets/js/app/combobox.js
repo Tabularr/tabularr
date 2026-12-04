@@ -54,6 +54,7 @@ import {openMenu} from "app/menu-controller";
 import {presetDescriptionShown} from "app/preset-description";
 import {iconClasses} from "app/icons";
 import {fixedContainingBlockRect, opensTowardStart} from "app/popover-anchor";
+import {setValueTitle, valueTitleHtml} from "app/value-title";
 
 /** Chooses the direction and height within the visible space beside a combobox. */
 export function comboboxPlacement(contentHeight, cssHeight, top, bottom, viewportHeight, headerBottom = 0) {
@@ -545,9 +546,9 @@ export function createComboBox(config) {
     menu.className = "menu combobox-menu";
     menu.setAttribute("popover", "manual");
     menu.setAttribute("role", "listbox");
-    // An empty title stops the menu inheriting a title set on the container, which would
-    // otherwise show as the tooltip of every option.
-    menu.setAttribute("title", "");
+    // An empty tooltip stops the menu inheriting the tooltip of the element that holds the
+    // combobox, which app/tooltip would otherwise show over every option.
+    menu.setAttribute("data-tooltip", "");
     menu.hidden = true;
 
     const hasFooter = Boolean(footerButton || footerToggle);
@@ -589,7 +590,7 @@ export function createComboBox(config) {
     // getValue() or the hidden input. The browser flips the box on a click, and the menu
     // stays open because the click never reaches an option.
     if (footerToggle) {
-        const titleAttr = footerToggle.title ? ` title="${escapeHtml(footerToggle.title)}"` : "";
+        const titleAttr = footerToggle.title ? ` data-tooltip="${escapeHtml(footerToggle.title)}"` : "";
         menu.insertAdjacentHTML(
             "beforeend",
             '<div class="menu-sep" role="presentation" aria-hidden="true"></div>'
@@ -613,7 +614,7 @@ export function createComboBox(config) {
     const submenu = document.createElement("div");
     submenu.className = "menu combobox-menu combobox-submenu";
     submenu.setAttribute("role", "listbox");
-    submenu.setAttribute("title", "");
+    submenu.setAttribute("data-tooltip", "");
     submenu.hidden = true;
     submenu.setAttribute("popover", "manual");
 
@@ -819,23 +820,20 @@ export function createComboBox(config) {
         // faded text at the end of the row, and a screen reader reads it after the label. A long
         // hint gives way to the label and ends in an ellipsis, so its tooltip holds all of it.
         const optionHintHtml = opt.hint
-            ? `<span class="menu-item-meta menu-item-meta--value" title="${escapeHtml(opt.hint)}" data-option-hint>${escapeHtml(opt.hint)}</span>`
+            ? `<span class="menu-item-meta menu-item-meta--value"${valueTitleHtml(opt.hint)} data-option-hint>${escapeHtml(opt.hint)}</span>`
             : "";
         const optionBadgeHtml = opt.badge
             ? badgeHtml(opt.badge, {small: true, tone: opt.badgeTone, extra: "combobox-option__badge"})
             : "";
 
         const iconHtml = typeof opt.icon === "string"
-            ? `<i class="${escapeHtml(opt.icon)} menu-item-icon"${opt.iconTitle ? ` title="${escapeHtml(opt.iconTitle)}"` : ""} aria-hidden="true"></i>`
+            ? `<i class="${escapeHtml(opt.icon)} menu-item-icon"${opt.iconTitle ? ` data-tooltip="${escapeHtml(opt.iconTitle)}"` : ""} aria-hidden="true"></i>`
             : opt.icon
                 ? logoHtml(opt.icon.logo, {className: "menu-item-icon", title: opt.icon.title || opt.iconTitle || ""})
                 : "";
 
         // The native title tooltip on the real <button>. The empty-field hints use it to
         // say why an option is dimmed.
-        const titleAttr = opt.title
-            ? ` title="${escapeHtml(opt.title)}"`
-            : "";
 
         const arrowHtml = isParent
             ? '<i class="' + iconClasses("submenu-arrow") + ' menu-item-arrow" aria-hidden="true"></i>'
@@ -847,9 +845,10 @@ export function createComboBox(config) {
         // A preset's description follows the preset descriptions setting, and where the setting
         // hides it, it is the option's hover text, so a person can still read it.
         const descriptionShown = Boolean(opt.description) && presetDescriptionShown(opt.presetDescription);
-        const descriptionTooltip = opt.description && !descriptionShown
-            ? ` data-tooltip="${escapeHtml(opt.description)}"`
-            : "";
+        // An option has one tooltip, which says why it is dimmed and then the description the
+        // setting hides.
+        const optionTooltip = [opt.title, descriptionShown ? "" : opt.description].filter(Boolean).join("\n");
+        const tooltipAttr = optionTooltip === "" ? "" : ` data-tooltip="${escapeHtml(optionTooltip)}"`;
         const described = descriptionShown ? " menu-item--described" : "";
         const descriptionHtml = descriptionShown
             ? `<span class="menu-item-description">${escapeHtml(String(opt.description))}</span>`
@@ -863,7 +862,7 @@ export function createComboBox(config) {
         const isDisabled = Boolean(opt.disabled) && !isParent;
         const disabledAttrs = isDisabled ? ' disabled aria-disabled="true"' : "";
 
-        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${titleAttr}${descriptionTooltip}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${escapeHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
+        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${escapeHtml(opt.label)}${descriptionHtml}</span>${optionHintHtml}${optionMarkHtml}${optionBadgeHtml}${arrowHtml}</button>`;
     }
 
     /**
@@ -993,7 +992,7 @@ export function createComboBox(config) {
         // The tooltip stays on the trigger's own text, because the menu inside the wrapper
         // would inherit a title set on the wrapper and show it over every option.
         const tooltip = currentButtonLabel?.tooltip || fullLabel;
-        summary.title = tooltip;
+        setValueTitle(summary, tooltip);
         if (currentButtonLabel) {
             input.setAttribute("aria-label", [title || ariaLabel, fullLabel].filter(Boolean).join(": "));
         } else if (ariaLabel) {
@@ -1011,10 +1010,13 @@ export function createComboBox(config) {
         // A selected label can be longer than the responsive track that contains it.
         // Keep the compact field, and expose the complete selection without making the
         // reader reopen the menu merely to identify what is already selected.
-        input.title = allowFreeText ? "" : (tooltip || input.value);
-        // An icon menu shows no text, so its tooltip names the menu before its selection.
+        // An icon menu shows no text, so its tooltip names the menu before its selection, and
+        // a text menu shows its selection whole in a title when its field clips it.
         if (wrapper.classList.contains("combobox--icon-menu") && ariaLabel) {
-            input.title = [ariaLabel, tooltip || input.value].filter(Boolean).join(": ");
+            setValueTitle(input, "");
+            input.dataset.tooltip = [ariaLabel, tooltip || input.value].filter(Boolean).join(": ");
+        } else {
+            setValueTitle(input, allowFreeText ? "" : (tooltip || input.value));
         }
         syncContentWidth();
         syncNarrowingMark();
@@ -2097,7 +2099,7 @@ export function createComboBox(config) {
          */
         setMark(next) {
             mark.textContent = next?.label ?? "";
-            mark.title = next?.title ?? "";
+            mark.dataset.tooltip = next?.title ?? "";
             mark.hidden = next === null;
             wrapper.classList.toggle("has-mark", next !== null);
             wrapper.classList.toggle("is-active", next !== null);

@@ -90,7 +90,7 @@ export function writeFilters(root, tree, view) {
 /** Collects displayed cell values and tooltips, including active flag names. @param {HTMLElement} row */
 function rowSearchText(row) {
     const cells = Array.from(row.querySelectorAll(".sm-nm, [data-col]"));
-    const values = cells.flatMap((cell) => [cell.textContent || "", ...Array.from(cell.querySelectorAll("[title]"), (node) => node.getAttribute("title") || "")]);
+    const values = cells.flatMap((cell) => [cell.textContent || "", ...Array.from(cell.querySelectorAll("[data-tooltip], [title]"), (node) => node.getAttribute("data-tooltip") || node.getAttribute("title") || "")]);
     return [row.dataset.origin, row.dataset.language, ...values].join(" ").replace(/\s+/g, " ").toLowerCase();
 }
 
@@ -226,7 +226,7 @@ function paintChip(chip, hidden) {
     chip.classList.toggle("is-filtered", hidden);
     chip.dataset.shownTitle ??= chip.title;
     const title = chip.dataset.shownTitle;
-    chip.title = hidden ? `${title === "" ? "" : title + "\n"}Hidden by the filters. Click to show it.` : title;
+    chip.dataset.tooltip = hidden ? `${title === "" ? "" : title + "\n"}Hidden by the filters. Click to show it.` : title;
     if (chip.classList.contains("menu-item")) {
         chip.setAttribute("role", hidden ? "menuitem" : "menuitemcheckbox");
         chip.removeAttribute("aria-checked");

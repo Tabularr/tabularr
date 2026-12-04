@@ -2257,7 +2257,7 @@ describe('the Library Paths step of a new media server', () => {
 
         await vi.waitFor(() => expect(boxes()).toHaveLength(3));
         expect(boxes().every((box) => !box.checked)).toBe(true);
-        expect(document.querySelector('[data-folder-state="unknown"]').title).toBe('Plex could not be reached.');
+        expect(document.querySelector('[data-folder-state="unknown"]').dataset.tooltip).toBe('Plex could not be reached.');
         expect(document.getElementById('connection-library-paths-status').textContent)
             .toBe('This server did not answer, so no folder is checked.');
         expect(/** @type {HTMLButtonElement} */ (document.getElementById('connection-library-paths-add')).disabled).toBe(true);

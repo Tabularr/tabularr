@@ -127,7 +127,7 @@ describe("the Columns picker", () => {
         open("audio.language");
         picker().querySelector('[data-columns-source="title"]').click();
         expect(box("title.title_tags").disabled).toBe(true);
-        expect(box("title.title_tags").closest(".columns-picker-field").title).toContain("no condition in common");
+        expect(box("title.title_tags").closest(".columns-picker-field").dataset.tooltip).toContain("no condition in common");
         expect(box("title.original_language").disabled).toBe(false);
     });
 
@@ -280,6 +280,6 @@ describe("the picker of one column", () => {
         toggleColumnPicker(button, {groups: offline, columns: columns("audio.language"), onChange, onClose});
         expect(choice("audio.language").disabled).toBe(false);
         expect(choice("audio.title").disabled).toBe(true);
-        expect(choice("audio.title").parentElement.title).toBe("Add a Plex connection to use this source.");
+        expect(choice("audio.title").parentElement.dataset.tooltip).toBe("Add a Plex connection to use this source.");
     });
 });

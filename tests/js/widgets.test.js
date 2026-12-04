@@ -334,7 +334,7 @@ describe('task chip strip room', () => {
 
         const chips = Array.from(document.querySelectorAll('.task-chip-wrap .task-chip'));
         expect(chips.map((chip) => chip.classList.contains('is-waiting'))).toEqual([false, true, true, true]);
-        expect(chips[1].title).toBe('Library Scan (Waiting)');
-        expect(chips[0].title).toBe('Library Scan (37%)');
+        expect(chips[1].dataset.tooltip).toBe('Library Scan (Waiting)');
+        expect(chips[0].dataset.tooltip).toBe('Library Scan (37%)');
     });
 });

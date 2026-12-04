@@ -131,7 +131,7 @@ export function libraryAccessToastAction() {
 export function libraryAccessMenuRowHtml() {
     return isLibraryReadOnly()
         ? '<div class="menu-sep"></div>'
-            + `<a class="menu-item" href="${escapeHtml(LIBRARY_ACCESS_URL)}" title="${escapeHtml(GLOBAL_READ_ONLY_REASON)}">`
+            + `<a class="menu-item" href="${escapeHtml(LIBRARY_ACCESS_URL)}" data-tooltip="${escapeHtml(GLOBAL_READ_ONLY_REASON)}">`
             + `${iconHtml("locked")} ${escapeHtml(LIBRARY_ACCESS_ACTION_LABEL)}</a>`
         : "";
 }

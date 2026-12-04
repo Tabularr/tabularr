@@ -81,7 +81,7 @@ export function templateRowsHtml(templates, options) {
         const badgeHtml = options.badgeHtml?.(template) ?? "";
         return `${categoryHtml}<div class="shared-builder-templates-choice${escapeHtml(modeClass)}">${checkHtml}`
             + `<button class="shared-builder-templates-item${escapeHtml(selectedClass)}" type="button" data-template-id="${id}"`
-            + ` ${options.previewActionHtml} title="${name}"${currentHtml}>`
+            + ` ${options.previewActionHtml} data-tooltip="${name}"${currentHtml}>`
             + `<span class="shared-builder-templates-item-name">${name}</span>${badgeHtml}</button></div>`;
     }).join("");
 }
