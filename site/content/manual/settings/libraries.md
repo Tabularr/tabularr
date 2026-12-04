@@ -17,6 +17,7 @@ covers:
   - task:a3596770
 help:
   - page:Settings.Libraries
+  - dialog:move-library-path#moving-a-path-to-another-library
 ---
 
 [Add a library](../../guides/your-library/add-a-library.md) walks through a first library, and [Scan and update](../../guides/your-library/scan-and-update.md) explains the scans.

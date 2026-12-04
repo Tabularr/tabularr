@@ -39,6 +39,7 @@ final class PathFieldsOfferAFolderPickerTest extends TestCase
         'wizard-path-variable' => 'The field holds the name of the environment variable a path arrives in, not a path.',
         'path-nav-input' => 'The path bar navigates by its own crumbs, recent paths and favorites.',
         'media-location-old' => 'Current Location opens holding the folder every library path shares.',
+        'move-path-path' => 'Move to Library shows the path it moves, which is read only, because a move keeps the path.',
         'media-location-new' => 'The whole-disk picker serves Add Library Path alone, and a new media location is typed.',
         'client_prefix[]' => 'A client root is a path on the viewing machine, which the server cannot list.',
         'server_path[]' => 'A path translation row pairs a server prefix with a client root it cannot browse.',

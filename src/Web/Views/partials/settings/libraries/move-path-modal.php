@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Web\Config\Icon;
+use App\Web\Help\HelpDialog;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 
@@ -10,13 +11,15 @@ use App\Web\Presenters\ModalChrome;
  * `app/settings-libraries` fills it with the path and a picker of the other libraries, read from
  * the list's library heads, so a work folder is never offered. The form posts to the move
  * endpoint, which answers with the master and detail partial into `#library-list`. The note says
- * what a move keeps, because it is not Change Location, which moves the files themselves. It
- * renders only markup, so it inherits nothing from the page.
+ * what a move keeps, because it is not Change Location, which moves the files themselves. The
+ * page passes `$helpTopics`, which the help button reads.
+ *
+ * @var array<string, mixed>|null $helpTopics
  */
 ?>
 <div id="move-path-modal" class="modal-backdrop" hidden>
     <div class="modal-content modal-size--sm" role="dialog" aria-modal="true" aria-labelledby="move-path-modal-title">
-        <div class="modal-header"><?= ModalChrome::title('Move to Library', Icon::MoveToLibrary, id: 'move-path-modal-title') ?><?= ModalChrome::close(attributes: ['id' => 'close-move-path-modal']) ?></div>
+        <div class="modal-header"><?= ModalChrome::title('Move to Library', Icon::MoveToLibrary, id: 'move-path-modal-title') ?><?= ModalChrome::help(HelpDialog::MoveLibraryPath, $helpTopics ?? null) ?><?= ModalChrome::close(attributes: ['id' => 'close-move-path-modal']) ?></div>
         <div class="modal-body">
             <form id="move-path-form" class="modal-form-grid" hx-post="/settings/libraries/path/move" hx-target="#library-list" hx-swap="innerHTML"
                   hx-indicator="#move-path-modal-spinner"
