@@ -43,6 +43,17 @@ final class ScanCostModelTest extends TestCase
     }
 
     /** A slice's files earn exactly the slice's reconcile time between them. */
+    /** A walk slower than its estimate slows media info's costs, and the slowdown outlasts a change of workers or detail. */
+    public function testASlowdownMultipliesMediaInfosCostsAndOutlastsOtherChanges(): void
+    {
+        $slowed = (new ScanCostModel(8))->withMediaInfoSlowdown(4.0);
+
+        self::assertEqualsWithDelta(0.0474 * 4, $slowed->mediaInfoFileSeconds(false), 1e-9);
+        self::assertEqualsWithDelta(0.0237 * 4, $slowed->withMediaInfoWorkers(16)->mediaInfoFileSeconds(false), 1e-9);
+        self::assertSame(4.0, $slowed->readingInDetail(true)->mediaInfoSlowdown());
+        self::assertSame(1.0, (new ScanCostModel(8))->withMediaInfoSlowdown(0.5)->mediaInfoSlowdown(), 'A slowdown under 1 reads as none.');
+    }
+
     public function testTheReconcileFileCostsAverageNewAndKnownFiles(): void
     {
         $model = new ScanCostModel();

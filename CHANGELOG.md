@@ -82,6 +82,22 @@ All notable changes to this project are documented here. The format follows
   word. Each now writes one Warning on the Events page for each such path, with the byte shown as
   `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
   file is not on disk before asking the disk, and logs the same Warning.
+- **Desktop — The folder picker of the desktop app is titled "Choose a folder".** The picker that
+  the folder button beside a path field opens, as in Add Library Path, was titled "Choose
+  directory", with no article and with a word the operating system's own picker does not use.
+- **UI — The video preview draws DVB subtitles, and the Bitmap Subtitles badge says why when
+  this browser cannot draw a track.** A DVB subtitle track drew nothing in the browser renderer,
+  because the renderer cannot read DVB from the Matroska stream Tabularr sent it. Tabularr now
+  sends a DVB track in the layout the renderer reads. When the renderer cannot read a track, or
+  the track holds no picture, the badge beside Bitmap Subtitles now gives the reason and suggests
+  *Burn in at 480p* or *Burn in at Full Quality*, where it said "Drawn by this browser". After a
+  seek back to a moment between two VobSub subtitles, the later subtitle no longer stays on screen.
+- **Library — The scan bar keeps to the time on a slow network share.** On a share slow enough
+  that the file walk took 4.5 times its estimate, the bar read 89% when the walk ended at a fifth
+  of the scan's time and then crept through the MediaInfo step. A walk that runs one and a half
+  times or more slower than its estimate now makes the MediaInfo step's estimate slower by the same
+  factor, up to four times, so the same scan read 64% when its walk ended.
+
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
   owes, the ones that waited longest first. A title it could not answer, such as one no source

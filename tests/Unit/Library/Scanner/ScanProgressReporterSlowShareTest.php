@@ -104,8 +104,57 @@ final class ScanProgressReporterSlowShareTest extends TestCase
         self::assertSame(100, $this->listener->last()[1]);
     }
 
+    /**
+     * The first scan the files-and-shares review timed on a lab guest, 300 new files on a Samba
+     * share with 20 ms added each way: the walk took 47.6 s and MediaInfo 176.8 s. The walk is
+     * priced at 10.7 s, so it ran 4.5 times slower than its estimate, and the reads that follow
+     * from the same share are priced at 4 times their cost, the most a walk may scale them by.
+     * Priced at their cost alone the bar read 88% on the guest and 77% in this replay when the
+     * walk ended at 21% of the scan's time, and scaled it reads 46%.
+     */
+    public function testAWalkSlowerThanItsEstimateScalesTheReadsAfterIt(): void
+    {
+        $total = $this->replay(176.8 / 300, [], 300, 47.6);
+
+        $atWalkEnd = $this->percentAt(47.6);
+        self::assertLessThanOrEqual(50, $atWalkEnd, sprintf('The bar read %d%% when the walk ended at %.0f%% of the time.', $atWalkEnd, 100 * 47.6 / $total));
+        $previous = 0;
+        foreach ($this->samples as [$elapsed, $percent]) {
+            self::assertGreaterThanOrEqual($previous, $percent, sprintf('The bar moved back at %.1f s.', $elapsed));
+            $previous = $percent;
+        }
+        self::assertSame(100, $this->listener->last()[1]);
+    }
+
+    /**
+     * A walk that keeps to its estimate, or one of 9 s, too short to say anything about the share,
+     * leaves the reads at their cost, so the bar at the walk's end is the walk's share of a scan
+     * whose reads take their cost, 43% and 37%, as it was before a walk scaled them.
+     */
+    public function testAWalkAtItsEstimateOrTooShortLeavesTheReadsAtTheirCost(): void
+    {
+        $this->replay(0.0474, [], 300, 300 * 0.0356);
+        $atItsEstimate = $this->percentAt(300 * 0.0356);
+        $this->replay(0.0474, [], 300, 9.0);
+        $short = $this->percentAt(9.0);
+
+        self::assertSame([43, 37], [$atItsEstimate, $short]);
+    }
+
+    /** The bar at the first sample at or after `$seconds`. */
+    private function percentAt(float $seconds): int
+    {
+        foreach ($this->samples as [$elapsed, $percent]) {
+            if ($elapsed > $seconds + 0.001) {
+                return $percent;
+            }
+        }
+
+        return $this->listener->last()[1];
+    }
+
     /** @param list<string> $connectionTypes */
-    private function replay(float $readSeconds, array $connectionTypes = []): float
+    private function replay(float $readSeconds, array $connectionTypes = [], int $files = self::FILES, float $walkSeconds = self::WALK_SECONDS): float
     {
         $this->clock = new SettableMonotonicClock();
         $startedAt = $this->clock->now;
@@ -120,17 +169,17 @@ final class ScanProgressReporterSlowShareTest extends TestCase
         );
 
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
-        $reporter->sizeWorkload(new ScanWorkload(newVideoFiles: self::FILES, newOtherTitles: 40));
-        for ($file = 1; $file <= self::FILES; $file++) {
-            $this->moveTo($startedAt + self::WALK_SECONDS * $file / self::FILES, $startedAt);
+        $reporter->sizeWorkload(new ScanWorkload(newVideoFiles: $files, newOtherTitles: 40));
+        for ($file = 1; $file <= $files; $file++) {
+            $this->moveTo($startedAt + $walkSeconds * $file / $files, $startedAt);
             $reporter->countFile(false);
-            $reporter->advance($file, self::FILES);
+            $reporter->advance($file, $files);
         }
         $reporter->endPhase();
 
         $group = $connectionTypes === [] ? [] : $reporter->plan()->enrichmentPhases();
         if ($group !== []) {
-            $this->readBesideTheConnections($reporter, $group, $readSeconds, $startedAt);
+            $this->readBesideTheConnections($reporter, $group, $readSeconds, $startedAt, $files);
         }
         foreach ($reporter->plan()->phases as $phase) {
             if ($phase === ScanPhase::reconcile() || in_array($phase, $group, true)) {
@@ -138,12 +187,12 @@ final class ScanProgressReporterSlowShareTest extends TestCase
             }
             $reporter->beginPhase($phase);
             if ($phase === ScanPhase::mediaInfo()) {
-                $reporter->sizeMediaInfo(0, self::FILES);
+                $reporter->sizeMediaInfo(0, $files);
                 $start = $this->clock->now;
-                for ($file = 1; $file <= self::FILES; $file++) {
+                for ($file = 1; $file <= $files; $file++) {
                     $this->moveTo($start + $readSeconds * $file, $startedAt);
                     $reporter->countFile(false);
-                    $reporter->advance($file, self::FILES);
+                    $reporter->advance($file, $files);
                 }
             } else {
                 $reporter->advance(1, 1);
@@ -160,15 +209,15 @@ final class ScanProgressReporterSlowShareTest extends TestCase
      *
      * @param list<ScanPhase> $group
      */
-    private function readBesideTheConnections(ScanProgressReporter $reporter, array $group, float $readSeconds, float $startedAt): void
+    private function readBesideTheConnections(ScanProgressReporter $reporter, array $group, float $readSeconds, float $startedAt, int $files): void
     {
         $reporter->beginConcurrentGroup($group, ScanPhase::mediaInfo(), 'starting');
-        $reporter->sizeMediaInfo(0, self::FILES);
+        $reporter->sizeMediaInfo(0, $files);
         $start = $this->clock->now;
-        for ($file = 1; $file <= self::FILES; $file++) {
+        for ($file = 1; $file <= $files; $file++) {
             $this->moveTo($start + $readSeconds * $file, $startedAt);
             $reporter->countFile(false);
-            $reporter->advance($file, self::FILES);
+            $reporter->advance($file, $files);
             if ($this->clock->now - $start >= 10.0) {
                 foreach ($group as $lane) {
                     if ($lane !== ScanPhase::mediaInfo()) {
