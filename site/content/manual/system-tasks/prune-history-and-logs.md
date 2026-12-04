@@ -29,17 +29,18 @@ Each step runs even when an earlier one fails, and the task then ends as failed 
 2. It deletes event history older than {setting:events.retention_days}.
 3. It deletes the requests Plex made of the [Tabularr Metadata Provider](../reference/tabularr-metadata-provider.md) more than seven days ago, which *Recent Requests* lists.
 4. It deletes the timing comparisons {page:NewSubtitles} made more than 30 days ago, because a subtitle file that a sync rewrote leaves its old comparison behind. A subtitle still on the page is compared again the next time the page shows it.
-5. It deletes old finished task records, as {setting:jobs.prune.enabled} and {setting:jobs.prune.age_days} say, and the file each deleted [Export Table View as CSV](/manual/export-tasks/export-table-view-as-csv) run saved.
-6. It compresses rotated logs and deletes the ones older than {setting:logging.retention_days}.
-7. It deletes expired sign-in attempts.
-8. It deletes the MediaInfo kept for replaced files once it is older than {setting:history.mediainfo_retention_days}, or all of it when that is 0.
-9. It deletes TMDB data fetched more than 180 days ago, for titles, seasons, and episodes alike, with their plots and crew, for every TMDB connection whether turned on or not, and works out those titles' details again without it. TMDB's terms allow its data to be kept for six months. A match you confirmed and an episode order you chose stay. A run stopped before it worked a title out again finishes that title on the next run. A title waiting in [Metadata Matches](/manual/media-table/metadata-matches) for more than 180 days loses its candidates and is searched again by the next scan, and *Matcher Calibration*'s recorded answers and runs older than 180 days are deleted too.
-10. It deletes TMDB's posters, backdrops, and photos kept more than 180 days, the cast and crew TMDB gave a title more than 180 days ago or whose TMDB data is gone, and the people only TMDB named.
-11. It deletes people no title or episode credits any more, once their record has gone unchanged for a day. A Plex sync that drops a cast list leaves its people behind. A Plex sync refreshes the record of each person it reads that has gone unchanged for half a day, so a sync running at that moment never loses a person it is about to credit.
-12. It deletes what it stored from NFO files that no library path reads any more, or that have been gone for 30 days. Its record of the files Tabularr wrote itself stays. A title such a file described takes its values from its other sources.
-13. It deletes summaries and encoder settings that no title, season, episode, or video track uses any more. Each one is stored only once, however many records share it.
-14. It refreshes the *Automatic* naming layout of each Sonarr and Radarr connection.
-15. It rebuilds the statistics the database uses to plan its lookups.
+5. It deletes the counts Tabularr stores for the top bar and the pages, such as the count of moved titles, that nothing has counted again for 30 days, such as the counts of a Lidarr connection no library uses any more. A count a page still shows is counted again the next time a page asks for it.
+6. It deletes old finished task records, as {setting:jobs.prune.enabled} and {setting:jobs.prune.age_days} say, and the file each deleted [Export Table View as CSV](/manual/export-tasks/export-table-view-as-csv) run saved.
+7. It compresses rotated logs and deletes the ones older than {setting:logging.retention_days}.
+8. It deletes expired sign-in attempts.
+9. It deletes the MediaInfo kept for replaced files once it is older than {setting:history.mediainfo_retention_days}, or all of it when that is 0.
+10. It deletes TMDB data fetched more than 180 days ago, for titles, seasons, and episodes alike, with their plots and crew, for every TMDB connection whether turned on or not, and works out those titles' details again without it. TMDB's terms allow its data to be kept for six months. A match you confirmed and an episode order you chose stay. A run stopped before it worked a title out again finishes that title on the next run. A title waiting in [Metadata Matches](/manual/media-table/metadata-matches) for more than 180 days loses its candidates and is searched again by the next scan, and *Matcher Calibration*'s recorded answers and runs older than 180 days are deleted too.
+11. It deletes TMDB's posters, backdrops, and photos kept more than 180 days, the cast and crew TMDB gave a title more than 180 days ago or whose TMDB data is gone, and the people only TMDB named.
+12. It deletes people no title or episode credits any more, once their record has gone unchanged for a day. A Plex sync that drops a cast list leaves its people behind. A Plex sync refreshes the record of each person it reads that has gone unchanged for half a day, so a sync running at that moment never loses a person it is about to credit.
+13. It deletes what it stored from NFO files that no library path reads any more, or that have been gone for 30 days. Its record of the files Tabularr wrote itself stays. A title such a file described takes its values from its other sources.
+14. It deletes summaries and encoder settings that no title, season, episode, or video track uses any more. Each one is stored only once, however many records share it.
+15. It refreshes the *Automatic* naming layout of each Sonarr and Radarr connection.
+16. It rebuilds the statistics the database uses to plan its lookups.
 
 ### Undo
 
