@@ -73,7 +73,7 @@ final class MpegTsPesUnwrapperTest extends TestCase
                 $out .= $head . chr(0x10 | ($counter++ & 0x0f)) . $piece;
                 continue;
             }
-            $stuffing = 183 - strlen($piece);
+            $stuffing = max(0, 183 - strlen($piece));
             $adaptation = $stuffing === 0 ? '' : "\x00" . str_repeat("\xff", $stuffing - 1);
             $out .= $head . chr(0x30 | ($counter++ & 0x0f)) . chr($stuffing) . $adaptation . $piece;
         }
