@@ -493,14 +493,14 @@ final class SettingsSaveController
 
             $this->logger->notice(sprintf(
                 'Refused to save %s="%s": the folder does not exist, and a configured '
-                . 'directory that is missing stops every task at boot.',
+                . 'folder that is missing stops every task at boot.',
                 $key,
                 $path,
             ), LogCategory::forClass(self::class));
 
             return sprintf(
                 'That folder does not exist: %s. Create it first with the "Create it" button '
-                . 'beside the field, or leave the setting empty. A configured directory that '
+                . 'beside the field, or leave the setting empty. A configured folder that '
                 . 'is missing stops every task, not only the ones that use it.',
                 $path,
             );
@@ -773,7 +773,7 @@ final class SettingsSaveController
             return null;
         }
 
-        return 'Custom Directory needs a Temp Directory. Choose a folder, or set Working File Location back to Beside the File.';
+        return 'Custom Folder needs a Temp Folder. Choose a folder, or set Working File Location back to Beside the File.';
     }
 
     /**

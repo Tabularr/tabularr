@@ -17,6 +17,8 @@ covers:
   - web/assets/js/app/client-paths.js
   - src/Library/Libraries/Location
   - src/Web/Controllers/MediaLocationController.php
+  - src/Core/Utils/NulByteSweep.php
+  - src/Core/Http/InputNulByteRefusals.php
 ---
 
 # Paths
@@ -95,14 +97,37 @@ No filesystem allows a NUL byte in a name, so a path that holds one names no fil
 `PathNormalizer::holdsNulByte()` is the one check, and `PathNormalizer::refuseNulByte()` turns it into
 a failed Result at Warning that names where the path came from and shows the byte as `\0`.
 
-| Where the path comes from | What happens |
+Tabularr refuses such a path where it takes a path or a file name in from outside, and never where
+it reads a stored one, so neither database holds one and no read of a stored path checks for it.
+`NulByteSweep::of()` leaves out every text with the byte in a value taken in, a list keeping its
+order and a map losing the key with it, and gives one refusal for each, which names where in the
+value the text was, as `files[0][path]`. A reader then treats the text as not sent, so one bad path
+is logged and skipped, and the rest of the request, the import, or the sync goes on.
+
+| Where a path comes in | What happens |
 |---|---|
+| A request's query, form, JSON body, or route | `Request` and `RequestBody` leave the text out where the request is taken in, so the raw readers, such as `getBodyParams()` and `getInputParam()`, never see it either. `InputNulByteRefusals` holds each refusal, and the web kernel logs them at the end of the request under its log ID. A form or a JSON body is walked only when its bytes hold `%00` or `\u0000`, because a posted selection can carry the IDs of a whole library |
+| JSON inside a request field, which is every Import from File: tag sets, presets, the tracks builder, task presets, and a settings file, the encrypted part of one included | `RequestJson` leaves the text out of what it decodes, as the request's own fields are, because JSON writes the byte as `\u0000`, which the request's sweep does not see. A caller that refuses the byte itself with a reason of its own passes `keepNulBytes: true`, as `RenameEditList` does for an edit whose insert holds one, because a field left out takes its default and would change what the value means, and `InputNulByteIntakeTest` lists every such caller |
+| A trigger, a webhook, or a call to `/api/v1` | A request like any other, through the two rows above |
+| `config.json` | `ConfigDocumentLoader` refuses the whole file as one it cannot read and names the setting, as for a file that is not JSON, because a setting left out takes its default, and a default database folder opens another database |
+| A command line's `--option` | A command line cannot carry the byte, but its JSON can, so `TaskOptionArgParser` leaves out an option whose value holds one once read, whatever its shape, and the task runner logs the refusal |
+| The answer of the online presets website | `OnlinePresetClient` leaves the text out, and the request that asked logs the refusal |
+| A library scan's walk, the folder watcher, and a file's MediaInfo | The system names no file with the byte, and an NFO's XML cannot hold one, so nothing is checked |
+| A database restore, from Settings → Backups, the recovery at startup, or an older version's restore offer | `BackupStaging::contentRefusal()` refuses the whole backup before it is swapped in, at Warning, and names each column that holds such a path and how many, because a restore cannot leave one row out. It reads the plain path columns of `MediaLocationMoveRepository::PATH_COLUMNS` in tabularr.db as bytes, and its JSON columns and the settings for `\u0000` |
 | A connection's answer, through `PathMapper` | `localCandidatesOf()` refuses it, `toLocalCandidates()` answers an empty list, and `toLocal()` answers null. The Servarr file sync and the media server file writer log the refusal and leave the file out. Every other mapper Tabularr builds for a connection gets `withRefusalLog()` where it is built, so `toLocalCandidates()` and `toLocal()` log each refused path once at Warning, and `PathMapperRefusalLogTest` fails on a new mapper that maps a remote path without one |
+
+`InputNulByteIntakeTest` fails on code that reads PHP's request input around `Request` and on a
+listed intake that stops checking, and CODING_STANDARDS "A NUL byte is refused where a path comes
+in" holds the rule for a new intake. A stored row from before these checks, or from a database
+edited by hand, still meets the guards below.
+
+| Where a stored path is read | What happens |
+|---|---|
 | A stored row asked about through `UnreachableRootGuard` | It gets a missing path's answer, false, and the refusal is logged once for each path |
 | A stored path that the player, streaming, or a download opens | `PlayableFileLocator` and `DownloadFileLocator` refuse it as not on disk before the disk is asked, and log the refusal, so no later log line carries the raw byte |
 | `DiskOps`, in a request or in the child that asks a share | Every question about it answers false |
 | `realpathAnyLength()`, `resolveReal()`, and `landingPath()` | False, as for a path that is not on disk |
-| A request's typed string read | Read as not sent, as `Request` reads any text with a NUL byte |
+| A request's typed string read, from a request built in code | Read as not sent, as `Request` reads any text with a NUL byte |
 
 ### Comparison keys
 

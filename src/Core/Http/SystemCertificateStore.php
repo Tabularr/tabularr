@@ -52,13 +52,41 @@ final class SystemCertificateStore
      * The value is the supervisor's `$trustedRootsCheckSeconds`, so the handle reads the file again
      * as often as the supervisor writes it.
      *
-     * Such a handle is also replaced with a new one once it is this old, because it keeps its
-     * connection to the server and resumes its TLS session, and neither is checked against the
-     * trusted roots again, so a server whose root was removed would stay trusted on it.
+     * Such a handle is also replaced with a new one once it is this old, and as soon as
+     * {@see trustedRootsStamp()} changes, because it keeps its connection to the server and
+     * resumes its TLS session, and neither is checked against the trusted roots again, so a server
+     * whose root was removed would stay trusted on it.
      */
     public const int CA_CACHE_SECONDS = 60;
 
     private function __construct() {}
+
+    /**
+     * What tells one writing of the file of trusted roots from the next: its size and the times it
+     * was modified and created, read from the disk and not from PHP's cache of file details. The
+     * supervisor writes the file only when what it holds changed, and moves a new file into its
+     * place, so the stamp changes when a root was added to Windows or removed from it, and a
+     * handle that compares it before each request replaces itself within moments of the write
+     * rather than at its next {@see CA_CACHE_SECONDS}. It is '' where the bundle is no such file,
+     * on every system but an installed Windows, so a handle there is replaced by its age alone.
+     *
+     * @param string|null $caInfo The bundle every handle trusts, and null is the ini's `curl.cainfo`.
+     */
+    public static function trustedRootsStamp(?string $caInfo = null): string
+    {
+        $file = $caInfo ?? (string) ini_get('curl.cainfo');
+        if (basename(str_replace('\\', '/', $file)) !== self::TRUSTED_ROOTS_FILE) {
+            return '';
+        }
+
+        clearstatcache(true, $file);
+        $stat = is_file($file) ? stat($file) : false;
+        if ($stat === false) {
+            return 'missing';
+        }
+
+        return $stat['size'] . ':' . $stat['mtime'] . ':' . $stat['ctime'];
+    }
 
     /**
      * The `CURLOPT_SSL_OPTIONS` bits for a handle on `$platform`. On Windows they are

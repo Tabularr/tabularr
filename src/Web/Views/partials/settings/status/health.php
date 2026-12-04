@@ -290,7 +290,7 @@ if ($actionNote !== '') {
                     Recorded in
                     <code><?= ViewEscape::escape($showHostPath($bootErrorPath)) ?></code><?php if ($bootErrorAt > 0 && $dateFormatter !== null): ?>,
                         last written <?= $dateFormatter->eventHtml($bootErrorAt) ?><?php endif; ?>.
-                    This file is outside the log directory, so it does not appear on the <?= AppLink::html(SettingsDestination::Logs, setting: 'logs.files', section: 'log-files') ?> page.
+                    This file is outside the log folder, so it does not appear on the <?= AppLink::html(SettingsDestination::Logs, setting: 'logs.files', section: 'log-files') ?> page.
                 </p>
                 <pre class="status-health-boot-log"><?php foreach ($bootErrorTail as $line): ?><?= ViewEscape::escape($line) . "\n" ?><?php endforeach; ?></pre>
                 <button type="button"

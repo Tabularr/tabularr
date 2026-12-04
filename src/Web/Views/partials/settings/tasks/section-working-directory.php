@@ -41,7 +41,7 @@ $tempDirHint = SettingsDefaultHint::of(
                 <strong>Working File Location</strong>
                 <span class="settings-row-desc"><?= OptionLines::html('A finished file is written here before it replaces the original.', [
                     'Beside the File' => 'writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place.',
-                    'Custom Directory' => 'is as fast only when it is on the same drive as the library.',
+                    'Custom Folder' => 'is as fast only when it is on the same drive as the library.',
                 ]) ?></span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
@@ -49,7 +49,7 @@ $tempDirHint = SettingsDefaultHint::of(
                         "name" => "temp_placement",
                         "options" => [
                                 ["value" => "beside", "label" => "Beside the File"],
-                                ["value" => "custom", "label" => "Custom Directory"],
+                                ["value" => "custom", "label" => "Custom Folder"],
                         ],
                         "value" => $placement,
                 ]) ?>"></div>
@@ -65,8 +65,8 @@ $tempDirHint = SettingsDefaultHint::of(
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <strong>Temp Directory</strong>
-                <span class="settings-row-desc">The folder Custom Directory writes each output to. Tabularr also keeps its own working files here, such as the tracks it extracts to read, whatever the location above. Blank keeps those in the folder shown, and is not allowed with Custom Directory.</span>
+                <strong>Temp Folder</strong>
+                <span class="settings-row-desc">The folder Custom Folder writes each output to. Tabularr also keeps its own working files here, such as the tracks it extracts to read, whatever the location above. Blank keeps those in the folder shown, and is not allowed with Custom Folder.</span>
             </div>
             <div class="settings-row-value">
                 <div class="dir-status-wrap">
@@ -80,7 +80,7 @@ $tempDirHint = SettingsDefaultHint::of(
                         </div>
                         <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                                 data-directory-picker hidden
-                                aria-label="Choose Temp Directory" data-tooltip="Choose directory">
+                                aria-label="Choose Temp Folder" data-tooltip="Choose a folder">
                             <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                         </button>
                     </div>

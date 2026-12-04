@@ -10,6 +10,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Database\SqliteConnection;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Utils\GzipFile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -63,6 +64,65 @@ final class BackupStagingTest extends TestCase
 
         self::assertTrue($staged->materialiseSource($backup, $staging)->isSuccess());
         self::assertFileExists($staging);
+    }
+
+    /**
+     * A restore cannot leave out one row, so a backup that holds a path with a NUL byte, which no
+     * file name can hold, is refused whole before it is swapped in, and the refusal names where the
+     * paths are. A JSON column counts the byte as JSON writes it, `\u0000`.
+     */
+    public function testABackupWithAPathThatHoldsANulByteIsRefused(): void
+    {
+        $staging = $this->stagedDatabase(["/media/a\0b.mkv", '/media/c.mkv'], '{"folder":"/m\u0000"}');
+        $staged = new BackupStaging(self::createStub(LoggerInterface::class), new PrivateDataFile());
+
+        $refusal = $staged->contentRefusal($this->dir . '/backup_v0.1.0_20261204_120000.db', $staging);
+
+        self::assertNotNull($refusal);
+        self::assertTrue($refusal->isFailure());
+        self::assertSame(LogLevel::Warning, $refusal->getLogLevel());
+        self::assertSame(
+            'backup_v0.1.0_20261204_120000.db holds 2 paths or settings with a NUL byte, which no file name can hold: 1 in media_files.file_path and 1 in app_settings.setting_value.'
+            . ' It was not restored, so choose another backup. Nothing was changed.',
+            $refusal->getMessage(),
+        );
+    }
+
+    /** The control: the same backup without the byte may be restored. */
+    public function testABackupWithNoNulByteIsNotRefused(): void
+    {
+        $staging = $this->stagedDatabase(['/media/a.mkv', '/media/c.mkv'], '{"folder":"/m"}');
+        $staged = new BackupStaging(self::createStub(LoggerInterface::class), new PrivateDataFile());
+
+        self::assertNull($staged->contentRefusal($this->dir . '/backup_v0.1.0_20261204_120000.db', $staging));
+    }
+
+    /**
+     * A staged copy that holds the tables the restore asks about, at a schema version, with the
+     * file paths and the one setting given, bound as text so a NUL byte is stored as it is.
+     *
+     * @param list<string> $paths
+     */
+    private function stagedDatabase(array $paths, string $setting): string
+    {
+        $path = $this->dir . '/tabularr.db.restore-staging';
+        $db = new SqliteConnection($path);
+        $db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, file_path TEXT)');
+        $db->exec('CREATE TABLE app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
+        $db->exec('PRAGMA user_version = 300');
+        foreach ($paths as $filePath) {
+            $statement = $db->prepare('INSERT INTO media_files (file_path) VALUES (:path)');
+            self::assertNotFalse($statement);
+            $statement->bindValue(':path', $filePath, SQLITE3_TEXT);
+            self::assertNotFalse($statement->execute());
+        }
+        $statement = $db->prepare("INSERT INTO app_settings (setting_key, setting_value) VALUES ('ui.folder', :value)");
+        self::assertNotFalse($statement);
+        $statement->bindValue(':value', $setting, SQLITE3_TEXT);
+        self::assertNotFalse($statement->execute());
+        $db->close();
+
+        return $path;
     }
 
     private function backupFile(bool $compressed): string

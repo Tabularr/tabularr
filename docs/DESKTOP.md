@@ -77,6 +77,7 @@ the window label `main`, and the Startup shortcuts `Tabularr Server.lnk` and `Ta
 | `desktop/src/quit.rs` | The answer the page gives when closing the last window would quit |
 | `desktop/src/session_end.rs` | Noticing that Windows is signing out or shutting down |
 | `desktop/src/tray.rs` | Starting `TabularrTray.exe` when a Server is left running, and the Linux window's own tray icon |
+| `desktop/src/jump_list.rs` | The New Window item of the taskbar button's menu on Windows, and the app ID the window process takes |
 | `desktop/src/service.rs` | Starting and stopping the Linux service through polkit |
 | `desktop/src/server_overlay.rs` | The not-running overlay on a page that loads none of the app's scripts |
 | `desktop/src/gtk_window.rs` | The Linux window's default icon, the Wayland title bar, and the stop question |
@@ -323,7 +324,8 @@ later.
 A launch that finds the Server up, or a close that leaves it up, starts the tray icon,
 `TabularrTray.exe` beside the shell. The shell has no tray of its own. The icon holds the
 `Local\TabularrTrayIcon` mutex, so a second start in the session ends at once. The tray's Open
-launches the shell with `--focus`, and its Start Server runs `start-app.ps1 -ServerOnly`. Its Stop
+launches the shell with `--focus`, its New Window launches it with no argument, and its Start
+Server runs `start-app.ps1 -ServerOnly`. Its Stop
 Server and Restart Server launch the shell with `--server-stopped` or `--server-restarting` when a
 window process is running in the session, and every window shows the overlay below.
 
@@ -479,12 +481,23 @@ Restart and Shut Down use, in `web/assets/js/app/system-menu.js`.
 
 ## Windows
 
-A second launch, from the Start menu, the desktop icon, or the tray's Open, which passes
-`--focus`, brings the open window forward, restoring it if it is minimized, and opens a window
-only when none is open. Linux and macOS answer a second launch the same way, and
-`what_a_later_launch_asks` in `main.rs` reads it on every system. Ctrl+N and a link that opens in
-a new window are how a second window opens. One process is required, because the process owns
-the close contract and two processes would each believe they held the last window.
+Every launch opens a new window, in the process that is already running: one from the Start
+menu, the desktop icon, Shift+click on the taskbar button, and New Window in the tray icon's menu
+or in the menu a right-click on the taskbar button opens. That is Windows' convention for a
+program with several windows, which Chrome, Edge, and File Explorer follow, and a plain click on
+the taskbar button only switches to the open window, which Windows does without starting the
+program. The tray's Open passes `--focus`, which brings the open window forward, restoring it if
+it is minimized, and opens a window only when none is open, because Open is the way back to a
+window closed to the tray. Linux and macOS bring the open window forward at every later launch,
+as their docks and app menus do, and `what_a_later_launch_asks` in `main.rs` reads a launch for
+both. One process is required, because the process owns the close contract and two processes
+would each believe they held the last window.
+
+- The window process takes the app ID `com.tabularr.tabularr.shell`, which the Start menu
+  shortcut declares, before its first window opens, so a window opened from the desktop icon
+  shares the taskbar button of one opened from the Start menu. It then writes the taskbar
+  button's jump list, whose one task, New Window, starts the shell with no argument. Windows
+  keeps the list under that ID, so a pinned button shows it while Tabularr is closed.
 
 - New windows take the lowest free label, `win-2` and up, so a reopened slot gets back the
   geometry `tauri-plugin-window-state` saved for it. A slot used for the first time opens
@@ -1108,6 +1121,10 @@ WebKitGTK is a `Recommends`, so a headless server leaves it out.
   Rust with the `rustup-init` of its own architecture from rustup's archive, and compares it with
   the SHA-256 the file pins for that architecture before it runs it, so a file that differs
   stops the build.
+- The image pins the Rust version, and the build refuses a warning in Tabularr's own crate,
+  because code that only Windows calls warns only there. Mark such code with
+  `#[cfg_attr(not(any(windows, test)), allow(dead_code))]`, or `not(windows)` when no test calls
+  it either. Dependencies keep their warnings.
 - `tabularr-ui` opens the window when the binary is executable, `ldconfig -p` lists
   `libwebkit2gtk-4.1.so.0`, `DISPLAY` or `WAYLAND_DISPLAY` is set, and `TABULARR_URL` is
   unset. Otherwise it opens the default browser.

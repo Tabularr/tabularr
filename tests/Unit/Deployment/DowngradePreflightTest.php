@@ -14,6 +14,9 @@ final class DowngradePreflightTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
+    /** The oldest database schema the target in these tests brings up to date. */
+    private const int MINIMUM_SCHEMA = 70;
+
     public function testNewerDatabaseSchemaBlocksDowngradeIncludingUncheckpointedWal(): void
     {
         $root = $this->createTemporaryDirectory('downgrade-preflight');
@@ -146,6 +149,59 @@ final class DowngradePreflightTest extends TestCase
         self::assertStringNotContainsString($offered, $report);
     }
 
+    /**
+     * A backup from a schema below the oldest one the target brings up to date is never offered,
+     * as the app skips it, so the report names the newest one the target can restore.
+     */
+    public function testABackupFromBelowTheOldestSchemaTheTargetUpdatesIsSkipped(): void
+    {
+        $root = $this->newerInstall();
+        mkdir($root . '/backups');
+        foreach ([
+            PreUpdateBackupName::stem('v0.2.0.200-beta', 72, (int) strtotime('2026-11-01 08:00:00 UTC')) . '.db',
+            PreUpdateBackupName::stem('v0.3.0.300-beta', 71, (int) strtotime('2026-12-04 10:15:00 UTC')) . '.db',
+        ] as $name) {
+            file_put_contents($root . '/backups/' . $name, 'backup');
+        }
+
+        [$code, $report] = $this->report($root, 76, 3, 72);
+
+        self::assertSame(3, $code);
+        self::assertStringContainsString('the backup made on 2026-11-01 08:00 UTC before the update to v0.2.0.200-beta changed the database.', $report);
+    }
+
+    /**
+     * A backup an update made still waits in the working folder beside the database while the
+     * backup folder is on another disk, and the app offers it from there, so the report does too.
+     */
+    public function testABackupWaitingBesideTheDatabaseIsOffered(): void
+    {
+        $root = $this->newerInstall();
+        mkdir($root . '/databases/.backup-working');
+        file_put_contents(
+            $root . '/databases/.backup-working/' . PreUpdateBackupName::stem('v0.3.0.300-beta', 76, (int) strtotime('2026-12-04 10:15:00 UTC')) . '.db.gz',
+            'backup',
+        );
+
+        [$code, $report] = $this->report($root, 76, 3);
+        [$configCode, $configReport] = $this->report($root, 77, 2);
+
+        self::assertSame([3, 3], [$code, $configCode]);
+        foreach ([$report, $configReport] as $answer) {
+            self::assertStringContainsString('the backup made on 2026-12-04 10:15 UTC before the update to v0.3.0.300-beta changed the database.', $answer);
+        }
+    }
+
+    /** The check runs without the app's autoloader, so it reads backup names with a copy of the app's own pattern. */
+    public function testTheCheckReadsBackupNamesWithThePatternOfTheApp(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/bin/check-downgrade.php');
+        $pattern = (new \ReflectionClassConstant(PreUpdateBackupName::class, 'PATTERN'))->getValue();
+        self::assertIsString($pattern);
+
+        self::assertStringContainsString("preg_match('" . $pattern . "', basename(\$path), \$parts)", $script);
+    }
+
     /** Setup shows the report's lines as lines, so the file name keeps the line of its own. */
     public function testSetupKeepsTheLinesOfTheReport(): void
     {
@@ -194,6 +250,12 @@ end;", $start);
         self::assertStringContainsString('src\Core\Database\Migration\SchemaMigrator.php', $build);
         self::assertStringContainsString('src\Config\ConfigSchema.php', $build);
         self::assertStringContainsString('/DDbSchemaVersion=$databaseSchemaVersion', $build);
+        self::assertStringContainsString('MIN_SUPPORTED_VERSION', $build);
+        self::assertStringContainsString('/DDbMinimumSchemaVersion=$databaseMinimumSchemaVersion', $build);
+        $setup = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/windows/installer/tabularr.iss');
+        self::assertStringContainsString("' -TargetMinimumDatabaseSchema {#DbMinimumSchemaVersion}'", $setup);
+        $runner = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/windows/installer/check-downgrade.ps1');
+        self::assertStringContainsString('$Checker $DataDir $TargetDatabaseSchema $TargetMinimumDatabaseSchema $TargetConfigSchema $TargetVersion', $runner);
         self::assertStringContainsString('/DConfigSchemaVersion=$configSchemaVersion', $build);
     }
 
@@ -212,10 +274,10 @@ end;", $start);
     }
 
     /** @return array{int, string} The exit code and what the check printed. */
-    private function report(string $root, int $databaseSchema, int $configSchema): array
+    private function report(string $root, int $databaseSchema, int $configSchema, int $minimumSchema = self::MINIMUM_SCHEMA): array
     {
         $process = proc_open(
-            [PHP_BINARY, dirname(__DIR__, 3) . '/bin/check-downgrade.php', $root, (string) $databaseSchema, (string) $configSchema, '0.2.0.1-beta'],
+            [PHP_BINARY, dirname(__DIR__, 3) . '/bin/check-downgrade.php', $root, (string) $databaseSchema, (string) $minimumSchema, (string) $configSchema, '0.2.0.1-beta'],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );
@@ -232,7 +294,7 @@ end;", $start);
     {
         $script = dirname(__DIR__, 3) . '/bin/check-downgrade.php';
         $process = proc_open(
-            [PHP_BINARY, $script, $root, (string) $databaseSchema, (string) $configSchema, '0.1.0.1-beta'],
+            [PHP_BINARY, $script, $root, (string) $databaseSchema, (string) self::MINIMUM_SCHEMA, (string) $configSchema, '0.1.0.1-beta'],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );

@@ -208,7 +208,7 @@ class FileRestoreService
                 $version->trashedPath === null
                     ? 'No copy of this version is left, so it cannot be restored.'
                     : 'The original file is no longer available. It is not at its '
-                    . 'recorded trash location and was not found in the trash directory.',
+                    . 'recorded trash location and was not found in the trash folder.',
                 LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
         }

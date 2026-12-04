@@ -6,6 +6,7 @@ namespace Tests\Unit\Config\Cli;
 
 use App\Config\Cli\OptionValueShape;
 use App\Config\Cli\TaskOptionArgParser;
+use App\Core\Models\LogLevel;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -35,6 +36,23 @@ final class TaskOptionArgParserTest extends TestCase
     {
         $this->assertSame(['a' => 1], $this->parser->parse('a=1'));
         $this->assertSame(['a' => 1, 'b' => 2], $this->parser->parse(['a=1', 'b=2']));
+    }
+
+    /**
+     * A command line cannot carry a NUL byte, but JSON writes one as `\u0000`, so an option whose
+     * value holds one once it is read is left out whole and refused, and the other options stay.
+     */
+    public function testAnOptionWhoseJsonHoldsANulByteIsLeftOutAndRefused(): void
+    {
+        $raw = ['paths=["/media/a","/media/b\u0000"]', 'force_remux=true', 'target="/m\u0000"', 'upgrades_json=[{"path":"/x\u0000"}]'];
+        $shapes = ['paths' => OptionValueShape::List, 'upgrades_json' => OptionValueShape::Text];
+
+        self::assertSame(['force_remux' => true], $this->parser->parse($raw, $shapes));
+        $refusals = $this->parser->nulByteRefusals($raw);
+        self::assertCount(3, $refusals);
+        self::assertSame(LogLevel::Warning, $refusals[0]->getLogLevel());
+        self::assertStringStartsWith('The value of --option paths at `1`, /media/b\0, holds a NUL byte', $refusals[0]->getMessage());
+        self::assertSame([], $this->parser->nulByteRefusals(['paths=["/media/a"]', 'x=1']));
     }
 
     public function testAbsentFlagYieldsNoOptions(): void

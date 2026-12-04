@@ -113,7 +113,7 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
 
     #[SkipReason(when: 'The file is already at the path the import would give it.')]
-    private const string ALREADY_THERE = 'File is already in the destination directory';
+    private const string ALREADY_THERE = 'File is already in the destination folder';
 
     #[SkipReason(when: 'The file was deleted or moved after the run was queued.', blocked: true)]
     private const string SOURCE_MISSING = 'Source file is missing on disk';

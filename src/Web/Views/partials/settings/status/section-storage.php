@@ -95,21 +95,21 @@ $storageActionsHtml = '<button data-setting-key="status.measure" data-setting-se
                 <?php else: ?>
                     <div class="stat-tile__value"><?= $directorySizes === null ? 'Never' : '—' ?></div>
                 <?php endif; ?>
-                <div class="stat-tile__label">Directories measured</div>
+                <div class="stat-tile__label">Folders measured</div>
                 <div class="stat-tile__caption"><?= OptionName::html('Measure Now') ?> refreshes.</div>
             </div>
         </div>
 
         <?php if ($directories === []): ?>
             <?php // "Measure Now" is the button above, named rather than pointed at, because the reader wants the measurement.?>
-            <p class="data-table-caption">Not measured yet. The <?= OptionName::html('Clean Up Tabularr Data') ?> task measures the data directories on its schedule, and <?= OptionName::html('Measure Now') ?> measures them at once.</p>
+            <p class="data-table-caption">Not measured yet. The <?= OptionName::html('Clean Up Tabularr Data') ?> task measures the data folders on its schedule, and <?= OptionName::html('Measure Now') ?> measures them at once.</p>
         <?php else: ?>
             <table class="data-table data-table--share data-table--lg data-table--one-line data-table--inset">
                 <thead>
                 <tr>
-                    <th class="data-table__fit">Directory</th>
+                    <th class="data-table__fit">Folder</th>
                     <th>Path</th>
-                    <th class="settings-col-wide status-dir-bar" aria-label="Share of the largest directory"></th>
+                    <th class="settings-col-wide status-dir-bar" aria-label="Share of the largest folder"></th>
                     <th class="data-table__num">Size</th>
                     <th class="data-table__num settings-col-standard">Files</th>
                 </tr>

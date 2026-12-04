@@ -217,7 +217,7 @@ final class CopyFilesTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame([ItemResolution::Skipped, 'content',
-            'Skipped: File is already in the destination directory.'], [
+            'Skipped: File is already in the destination folder.'], [
                 $result->getValue()->resolution, file_get_contents($src), $result->getMessage(),
             ]);
     }
@@ -332,7 +332,7 @@ final class CopyFilesTest extends TestCase
         $summary = match ($case) {
             'unplanned' => 'No plan entry for this file',
             'missing' => 'Source file is missing on disk',
-            'same' => 'File is already in the destination directory',
+            'same' => 'File is already in the destination folder',
             'occupied' => 'A file with the same name already exists at the destination',
             'dry' => 'Would copy to dest',
             'outside' => 'Copied to outside',

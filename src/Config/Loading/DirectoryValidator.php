@@ -199,7 +199,7 @@ final class DirectoryValidator
         if (TempPlacement::fromSetting($config->fileSettingString('temp_placement')) === TempPlacement::Custom
             && trim($config->fileSettingString('temp_dir')) === '') {
             BootError::log(
-                'temp_placement is set to "custom" but temp_dir is empty. Set a directory in '
+                'temp_placement is set to "custom" but temp_dir is empty. Set a folder in '
                 . SettingsPath::Tasks->value . ', or set temp_placement back to "beside".',
                 $scriptName,
             );
@@ -223,7 +223,7 @@ final class DirectoryValidator
                 continue;
             }
             if (isset($notMounted[$dir])) {
-                BootError::log(sprintf('%s directory did not mount: %s. %s', $label, $dir, $notMounted[$dir]), $scriptName, 'WARNING');
+                BootError::log(sprintf('%s folder did not mount: %s. %s', $label, $dir, $notMounted[$dir]), $scriptName, 'WARNING');
                 continue;
             }
             // A missing trash directory is a warning. It sits on the media filesystem, which
@@ -234,7 +234,7 @@ final class DirectoryValidator
             // the probe, which records the refusal, because the fix is a permission.
             if (!is_dir($dir) && !PathReachability::refusesAccess($dir)) {
                 $isTrash = $label === 'Trash';
-                BootError::log(sprintf('%s directory does not exist: %s', $label, $dir), $scriptName, $isTrash ? 'WARNING' : 'ERROR');
+                BootError::log(sprintf('%s folder does not exist: %s', $label, $dir), $scriptName, $isTrash ? 'WARNING' : 'ERROR');
                 $hasFatal = $hasFatal || !$isTrash;
                 continue;
             }
@@ -249,9 +249,9 @@ final class DirectoryValidator
             if ($probe->status === WriteProbeStatus::NotOwned) {
                 BootError::log(
                     sprintf(
-                        '%s directory gives the files Tabularr creates to another account: %s. %s,'
+                        '%s folder gives the files Tabularr creates to another account: %s. %s,'
                         . ' so PHP refuses the sign-in sessions kept there and they are kept in the'
-                        . ' system temp directory instead. Export the share with anonuid and anongid'
+                        . ' system temp folder instead. Export the share with anonuid and anongid'
                         . ' set to the account Tabularr runs as, or use a local data root, then restart.',
                         $label,
                         $dir,
@@ -268,7 +268,7 @@ final class DirectoryValidator
             // fault may have made unwritable.
             BootError::log(
                 sprintf(
-                    '%s directory is not writable: %s%s',
+                    '%s folder is not writable: %s%s',
                     $label,
                     $dir,
                     $probe->detail === '' ? '' : '. ' . $probe->detail,
@@ -341,10 +341,10 @@ final class DirectoryValidator
                 $this->silenceWarning = '';
             }
 
-            return Result::fileNotFoundFailure('One or more required directories or library paths are missing.')->withCategory(LogCategory::forClass(self::class));
+            return Result::fileNotFoundFailure('One or more required folders or library paths are missing.')->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::success('Directories validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Folders validated.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -470,7 +470,7 @@ final class DirectoryValidator
                 continue;
             }
             if (!@mkdir($dir, 0775, true) && !is_dir($dir)) {
-                BootError::log(sprintf('Failed to create directory: %s', $dir), $scriptName, 'WARNING');
+                BootError::log(sprintf('Failed to create folder: %s', $dir), $scriptName, 'WARNING');
             }
         }
     }

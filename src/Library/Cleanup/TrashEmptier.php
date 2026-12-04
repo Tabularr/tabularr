@@ -155,7 +155,7 @@ class TrashEmptier
         }
         foreach ($answers as $answer) {
             if ($answer->isGone()) {
-                $this->logger->notice('A trash directory is gone and no library or setting names it. Its copies are recorded as missing.', LogCategory::forClass(self::class));
+                $this->logger->notice('A trash folder is gone and no library or setting names it. Its copies are recorded as missing.', LogCategory::forClass(self::class));
                 break;
             }
         }

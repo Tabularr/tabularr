@@ -75,7 +75,7 @@ $mappingBox = static function (SuggestedPath $path, string $key, bool $checked) 
         . ' hx-vals="' . ViewEscape::jsonAttribute(['new' => '1']) . '" hx-target="next .setup-path__check" hx-swap="innerHTML"'
         . ($checked ? '' : ' disabled') . ' data-setup-map>'
         . '<button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden data-directory-scope="library-path"'
-        . ' aria-label="Choose Folder" data-tooltip="Choose folder">' . Icon::BrowseFolder->html() . '</button>'
+        . ' aria-label="Choose Folder" data-tooltip="Choose a folder">' . Icon::BrowseFolder->html() . '</button>'
         . '</span>'
         . '<span class="setup-path__check"></span>'
         . '</span></li>';

@@ -37,7 +37,7 @@ $logFilesActionsHtml = $viewerAvailable
     <?= $sectionHead('log-files', $logFilesActionsHtml) ?>
     <div class="card card--flush" data-settings-form-exclude>
         <?php if (!$logDirConfigured): ?>
-            <p class="data-table-caption">No log directory is configured. Set a data directory, or <code>global_config.log_dir</code> in config.json, and restart.</p>
+            <p class="data-table-caption">No log folder is configured. Set a data folder, or <code>global_config.log_dir</code> in config.json, and restart.</p>
         <?php elseif ($logFileTotal === 0): ?>
             <p class="data-table-caption">No log files found in <code data-visual-nondeterministic="text"><?= ViewEscape::escape($showHostPath($logDir)) ?></code>.</p>
         <?php else: ?>

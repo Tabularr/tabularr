@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {afterEach, describe, expect, it} from "vitest";
-import {browserTempRootFor, pruneTreeDirectories, treeTempDirFor} from "../Visual/fixture-temp.mjs";
+import {browserTempRootFor, fixtureSlotDirFor, fixtureTempRootFor, pruneTreeDirectories, treeTempDirFor} from "../Visual/fixture-temp.mjs";
 
 /**
  * The visual suite keeps its browser profiles under the system temp directory, one folder per
@@ -28,6 +28,33 @@ describe("browser profile placement", () => {
         const folder = treeTempDirFor(browserTempRootFor(os.tmpdir()), 9015);
 
         expect(path.relative(checkout, folder).startsWith("..")).toBe(true);
+    });
+});
+
+/**
+ * Each worker slot's fixture data root and server log live under the system temp too, in the
+ * tree's own folder, because every run seeds them again and nothing reads them afterward but a
+ * person after a failed run.
+ */
+describe("fixture data root placement", () => {
+    it("puts every tree's fixture data roots in one folder under the system temp", () => {
+        const temp = path.join("S:", "Windows", "Temp");
+
+        expect(fixtureTempRootFor(temp)).toBe(path.join(temp, "tabularr-visual-fixture"));
+    });
+
+    it("gives each worker slot of a tree its own folder", () => {
+        const tree = treeTempDirFor(fixtureTempRootFor(path.join("S:", "Windows", "Temp")), 9015);
+
+        expect(fixtureSlotDirFor(tree, 0)).toBe(path.join(tree, "slot-0"));
+        expect(fixtureSlotDirFor(tree, 11)).toBe(path.join(tree, "slot-11"));
+    });
+
+    it("keeps the fixture data roots out of the checkout that runs the suite", () => {
+        const checkout = path.resolve(import.meta.dirname, "..", "..");
+        const slot = fixtureSlotDirFor(treeTempDirFor(fixtureTempRootFor(os.tmpdir()), 9015), 3);
+
+        expect(path.relative(checkout, slot).startsWith("..")).toBe(true);
     });
 });
 

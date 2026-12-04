@@ -37,7 +37,7 @@ final class UnreadableScanPathRepositoryTest extends TestCase
     {
         $this->tempDir = $this->createTemporaryDirectory('unreadable-paths') . '/unreadable-paths';
         if (!mkdir($this->tempDir, 0777, true) && !is_dir($this->tempDir)) {
-            self::fail('Could not create the temporary database directory.');
+            self::fail('Could not create the temporary database folder.');
         }
 
         $this->runtimeDatabase = new RuntimeDatabase(self::createStub(LoggerInterface::class), $this->tempDir);

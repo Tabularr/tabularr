@@ -116,7 +116,7 @@ class SupportExportService
     {
         $dir = $this->getExportDir();
         if (!is_dir($dir) && !@mkdir($dir, 0777, true) && !is_dir($dir)) {
-            return Result::fileSystemFailure('Failed to create the support export directory: ' . $dir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create the support export folder: ' . $dir)->withCategory(LogCategory::forClass(self::class));
         }
 
         // Collect working files an earlier run was killed before it could remove. Nothing

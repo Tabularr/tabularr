@@ -156,7 +156,7 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
         // edit config.json alone can make.
         self::assertSame(1, $this->queryCount(
             $this->xpath($html),
-            '//div[contains(@class,"settings-readonly")]/input[@readonly and @aria-label="Database directory" and not(@name)]',
+            '//div[contains(@class,"settings-readonly")]/input[@readonly and @aria-label="Database folder" and not(@name)]',
         ));
         // Each maintenance action is a row with its button in the value column, and the
         // three that remove records are the danger recipe.
@@ -389,7 +389,7 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
             ],
             'tasks'       => [
                 ['automatic' => []],
-                ['Default Run Options', 'File Use Checks', 'Working Directory', 'Health Alerts', 'Scheduler', 'Workers', 'Task History'],
+                ['Default Run Options', 'File Use Checks', 'Working Folder', 'Health Alerts', 'Scheduler', 'Workers', 'Task History'],
             ],
             'trash'       => [
                 ['trashDir' => 'C:/data/trash'],
@@ -498,7 +498,7 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
             'trashDir' => 'C:/data/trash',
         ]);
         foreach ([
-            'Trash Directory',
+            'Trash Folder',
             'Trash Retention',
             'Warn Above Size',
             'Measure Now',
@@ -524,7 +524,7 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
         // so it can be copied and never posts.
         self::assertSame(1, $this->queryCount(
             $this->xpath($logs),
-            '//div[contains(@class,"settings-readonly")]/input[@readonly and @aria-label="Log directory" and not(@name)]',
+            '//div[contains(@class,"settings-readonly")]/input[@readonly and @aria-label="Log folder" and not(@name)]',
         ));
     }
 

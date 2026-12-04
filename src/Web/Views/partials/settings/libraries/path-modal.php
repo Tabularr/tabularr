@@ -124,7 +124,7 @@ $titleDepthCombo = [
                                    hx-params="path,orig_path" hx-target="#path-input-status" hx-swap="innerHTML">
                             <button type="button" class="btn btn--icon control-join__end" data-directory-picker hidden
                                     data-directory-scope="library-path"
-                                    aria-label="Choose Library Path" data-tooltip="Choose folder">
+                                    aria-label="Choose Library Path" data-tooltip="Choose a folder">
                                 <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                             </button>
                         </div>

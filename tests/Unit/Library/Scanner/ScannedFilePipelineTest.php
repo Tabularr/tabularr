@@ -2681,7 +2681,7 @@ final class ScannedFilePipelineTest extends TestCase
 
         $this->reconcile([], LiveFileSnapshot::empty());
 
-        self::assertContains('6 directories could not be read: ' . implode(', ', $locked) . ', /mnt/tank/media/Show', $notices);
+        self::assertContains('6 folders could not be read: ' . implode(', ', $locked) . ', /mnt/tank/media/Show', $notices);
         self::assertContains(
             '1 folder listed under two spellings, each indexed under the first: "/mnt/tank/media/show" and "/mnt/tank/media/Show"',
             $notices,
@@ -2872,7 +2872,7 @@ final class ScannedFilePipelineTest extends TestCase
 
         $linkLine = 'Cannot open the link ' . $link . ', because what it links to is gone or cannot be read.'
             . ' The files indexed through it are kept until it opens again.';
-        $keptLine = 'Kept 1 indexed file(s) under a directory this scan could not read.'
+        $keptLine = 'Kept 1 indexed file(s) under a folder this scan could not read.'
             . ' Unreadable is not deleted, so nothing beneath it was marked missing.';
         self::assertSame($alreadyReported ? [] : [$linkLine, $keptLine], $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
         if ($alreadyReported) {

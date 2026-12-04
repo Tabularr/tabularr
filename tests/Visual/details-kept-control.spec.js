@@ -37,9 +37,8 @@ async function expectStill(control, summary) {
  * connection that is turned off, which reaches no service, and puts config.json back afterward,
  * so the tests that run after it on this worker see the fixture as it was.
  */
-async function withTmdbConnection(testInfo, body) {
-    const slot = testInfo.parallelIndex;
-    const config = path.resolve(testInfo.project.testDir, "..", "..", "var", `visual-regression${slot === 0 ? "" : `-${slot}`}`, "config.json");
+async function withTmdbConnection(visualFixtureDir, body) {
+    const config = path.join(visualFixtureDir, "config.json");
     const original = fs.readFileSync(config, "utf8");
     const settings = JSON.parse(original);
     settings.connections = {
@@ -55,8 +54,8 @@ async function withTmdbConnection(testInfo, body) {
 }
 
 for (const [width, height] of [[1920, 1080], [1366, 768]]) {
-    test(`Setup's Details to Keep control stays in place while What Detailed Adds opens at ${width}`, async ({page}, testInfo) => {
-        await withTmdbConnection(testInfo, async () => {
+    test(`Setup's Details to Keep control stays in place while What Detailed Adds opens at ${width}`, async ({page, visualFixtureDir}, testInfo) => {
+        await withTmdbConnection(visualFixtureDir, async () => {
             await page.setViewportSize({width, height});
             await preparePage(page, "/setup/connections", themeOf(testInfo));
             const row = page.locator(".setup-row--sub").filter({has: page.locator('[name="details_kept[themoviedb]"]')});

@@ -569,7 +569,7 @@ include __DIR__ . '/../partials/tags/tag-modal.php';
                 <?php /* data-tooltip rather than title: app/path-nav.js rewrites this on every
                      path change, to say what Up will actually do from where the reader is. */ ?>
                 <button type="button" class="path-nav-btn" id="path-nav-up"
-                        data-tooltip="Up one level" aria-label="Go up one directory level">
+                        data-tooltip="Up one level" aria-label="Go up one folder level">
                     <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
                 </button>
                 <button type="button" class="path-nav-btn" id="path-nav-refresh"

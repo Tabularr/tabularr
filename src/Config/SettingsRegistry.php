@@ -272,8 +272,9 @@ final class SettingsRegistry
         // site's name as the link.
         'ui.external_ids_compact_in_detail' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
         // The media panel's band options, which its sliders menu writes. `full` is the 122 px
-        // band and `slim` the 44 px line. Location is `short`, the title folder and the folder
-        // under it, `full`, the whole folder path, or `off`.
+        // band and `slim` the 44 px line, for the library, detail, and selection views alike.
+        // Location is `short`, the title folder and the folder under it, `full`, the whole
+        // folder path, or `off`.
         'ui.media_panel_band' => ['type' => 'string', 'category' => 'ui', 'default' => 'full', 'store' => self::STORE_DB],
         'ui.media_panel_ratings' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
         'ui.media_panel_title_tags' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
@@ -3336,7 +3337,7 @@ final class SettingsRegistry
     /**
      * The most times its cost media info is priced at after a walk slower than its estimate. A lab
      * guest's Samba share with 20 ms added each way walked 300 new files 4.5 times slower than
-     * their estimate and read their media info 3.1 times slower than its cost. A read slower still
+     * their estimate and read their media info 3.1 times slower than its Standard cost. A read slower still
      * is priced at its own pace once it has shown one, but an estimate too high holds the bar back
      * until the step ends, so the walk's factor is not taken past this.
      */

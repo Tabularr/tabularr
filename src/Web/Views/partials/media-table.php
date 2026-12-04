@@ -144,7 +144,7 @@ $totalFiles = Cast::toInt($meta['total_files'] ?? $meta['total_rows'] ?? 0);
 // the count in its place when the grid's next request brings it.
 $counted = ($meta['counted'] ?? true) !== false;
 $summaryHtml = $view === 'tree'
-    ? 'Directory Tree'
+    ? 'Folder Tree'
     : ($showsTitles ? PostersSummary::html(Cast::toInt($meta['total_rows'] ?? 0), $totalFiles, Cast::toInt($meta['untitled_files'] ?? 0), $filterNarrows, $state)
         : (!$counted ? '<span data-footer-count="pending">Tabularr is counting the files.</span>'
             : 'Showing <strong data-footer-files="total">' . ViewEscape::escape(CountFormatter::format($totalFiles)) . '</strong>'

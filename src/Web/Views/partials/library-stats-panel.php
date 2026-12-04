@@ -34,7 +34,10 @@ use App\Web\Templating\AssetVersionStamp;
  * figures and a shelf of the newest titles. A poster on the shelf opens a card about its
  * title on hover, which app/library-band fetches into the peek. Explore Library opens the
  * drawer under the header, a nav of sections whose every value is a filter on the table.
- * Overview and History chart the library's growth from the payload's dated buckets.
+ * Overview and History chart the library's growth from the payload's dated buckets. With the
+ * Slim band height, library-stats-panel.css draws the header as one 44 px line, the height of the
+ * slim detail band, with the name, the figures, the recent count, and Explore Library, and leaves
+ * out the scope and the shelf.
  *
  * Variables injected by the controller:
  *

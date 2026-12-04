@@ -76,7 +76,7 @@
             "description": ""
         },
         "database.directory": {
-            "label": "Database Directory",
+            "label": "Database Folder",
             "page": "Settings.Database",
             "description": "The database files are stored here. This folder is set in config.json, and a change takes effect after Tabularr restarts."
         },
@@ -111,7 +111,7 @@
             "description": "Removes titles that hold no file, because every file under them moved to another path or a Library Scan placed it in another title. A title holding tags or choices you made is kept unless you check it in the list."
         },
         "db_backup_dir": {
-            "label": "Backup Directory",
+            "label": "Backup Folder",
             "page": "Settings.Backups",
             "description": "Database backups are written here. Blank uses the backups folder under the data root."
         },
@@ -191,7 +191,7 @@
             "description": "Keeps the tracks and key fields of a replaced file for this many days, so its versions can be compared after the original leaves the trash. 0 keeps none."
         },
         "install.data_dir": {
-            "label": "Data Directory",
+            "label": "Data Folder",
             "page": "Settings.General",
             "description": "This folder holds the config file, and the databases, logs, and backups that no other setting places in another folder. The TABULARR_DATA_DIR environment variable sets it before Tabularr starts."
         },
@@ -521,14 +521,14 @@
             "description": "Log archives, and log files nothing has written to, are deleted once older than this. 0 keeps them forever."
         },
         "logs.directory": {
-            "label": "Log Directory",
+            "label": "Log Folder",
             "page": "Settings.Logs",
             "description": "The log files are written here. This folder is set in config.json, and a change takes effect after Tabularr restarts."
         },
         "logs.files": {
             "label": "Log Files",
             "page": "Settings.Logs",
-            "description": "Every log in the directory, grouped by what wrote it."
+            "description": "Every log in the folder, grouped by what wrote it."
         },
         "logs.support_export": {
             "label": "Support Export",
@@ -1013,7 +1013,7 @@
         "tasks.trash.size_warning_gb": {
             "label": "Warn Above Size",
             "page": "Settings.Trash",
-            "description": "A warning appears on the Settings → Status page and in the top bar once the trash directory passes this size. 0 turns the warning off."
+            "description": "A warning appears on the Settings → Status page and in the top bar once the trash folder passes this size. 0 turns the warning off."
         },
         "tasks.version_tag.enabled": {
             "label": "Update Filename Version Tag",
@@ -1046,14 +1046,14 @@
             "description": "Allowed lets a task run on a folder outside every library, and that folder becomes a work folder. Drive roots, system folders, the trash, and Tabularr's own folders stay refused."
         },
         "temp_dir": {
-            "label": "Temp Directory",
+            "label": "Temp Folder",
             "page": "Settings.Tasks",
-            "description": "The folder Custom Directory writes each output to. Tabularr also keeps its own working files here, such as the tracks it extracts to read, whatever the location above. Blank keeps those in the folder shown, and is not allowed with Custom Directory."
+            "description": "The folder Custom Folder writes each output to. Tabularr also keeps its own working files here, such as the tracks it extracts to read, whatever the location above. Blank keeps those in the folder shown, and is not allowed with Custom Folder."
         },
         "temp_placement": {
             "label": "Working File Location",
             "page": "Settings.Tasks",
-            "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Directory is as fast only when it is on the same drive as the library."
+            "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Folder is as fast only when it is on the same drive as the library."
         },
         "tools.ffmpeg_path": {
             "label": "FFmpeg",
@@ -1086,7 +1086,7 @@
             "description": "MKV track flags, titles, and languages are edited in place without remuxing."
         },
         "transcode_dir": {
-            "label": "Transcode Directory",
+            "label": "Transcode Folder",
             "page": "Settings.MediaTable",
             "description": "Tabularr writes the videos it converts for playback in the browser to this folder. Blank uses the transcode folder under the data root."
         },
@@ -1111,7 +1111,7 @@
             "description": "The size warning and the Settings → Status page read the last measurement. Measure Now refreshes it without deleting anything."
         },
         "trash_dir": {
-            "label": "Trash Directory",
+            "label": "Trash Folder",
             "page": "Settings.Trash",
             "description": "Files moved to the trash go here. Blank keeps them in a hidden .trash folder at the top of each library folder, or beside a file outside every library."
         },
@@ -1223,7 +1223,7 @@
         "ui.media_panel_band": {
             "label": "Band Height",
             "page": "Settings.MediaTable",
-            "description": "Full draws the band 122 px tall, with tabs that open the sheet, and Slim draws it as one line 44 px tall."
+            "description": "Full draws the band 122 px tall, with tabs that open the sheet, and Slim draws it as one line 44 px tall, whether it shows the library, a file, or a selection, so the table stays where it is when you click a row or clear the selection. On the slim line, the Explore Library button still opens the library's drawer under it."
         },
         "ui.media_panel_connections": {
             "label": "Connection Links",
@@ -1589,7 +1589,7 @@
         },
         "24498c2a": {
             "label": "Copy Files",
-            "description": "Selected files are copied into a destination directory.",
+            "description": "Selected files are copied into a destination folder.",
             "icon": "fa-copy"
         },
         "247a092a": {
@@ -1619,7 +1619,7 @@
         },
         "34c8eda0": {
             "label": "Install External Tools",
-            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data directory. This runs on Windows only.",
+            "description": "A pinned FFmpeg, MediaInfo, or MKVToolNix build is downloaded from its official source and installed in Tabularr's data folder. This runs on Windows only.",
             "icon": "fa-screwdriver-wrench"
         },
         "397a792f": {
@@ -1769,7 +1769,7 @@
         },
         "61183c70": {
             "label": "Move Files",
-            "description": "Selected files are moved into a destination directory.",
+            "description": "Selected files are moved into a destination folder.",
             "icon": "fa-scissors"
         },
         "67c2f357": {
@@ -1919,7 +1919,7 @@
         },
         "aa11a5b7": {
             "label": "Clean Up Tabularr Data",
-            "description": "Data directory cleanup caps raw runtime logs, removes abandoned worker temp directories and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures directory sizes for Settings → Status.",
+            "description": "Data folder cleanup caps raw runtime logs, removes abandoned worker temp folders and HLS sessions, expires idle sessions, cached artwork, and icons, and deletes artifacts of retired components. It deletes the unfinished output of tasks that died from the .tmp folders beside library files, applies trash retention, which is off by default, records the drive each trash copy is on, and measures folder sizes for Settings → Status.",
             "icon": "fa-broom"
         },
         "aaaae92c": {
@@ -2014,7 +2014,7 @@
         },
         "cb0081ea": {
             "label": "Move to Trash",
-            "description": "Files are moved to the trash folder inside their library, or to the Trash Directory set on the Settings → Trash page.",
+            "description": "Files are moved to the trash folder inside their library, or to the Trash Folder set on the Settings → Trash page.",
             "icon": "fa-trash"
         },
         "cdcdeb71": {
@@ -2473,7 +2473,7 @@
             "label": "Delete Tag"
         },
         "directory-picker": {
-            "label": "Choose a Directory"
+            "label": "Choose a Folder"
         },
         "dismiss-task-alert": {
             "label": "Dismiss Task Alert"
@@ -3223,15 +3223,15 @@
         "Check Subtitle Content",
         "Check from",
         "Checked",
-        "Choose Backup Directory",
+        "Choose Backup Folder",
         "Choose Folder",
         "Choose Library List Folder",
         "Choose Library Path",
         "Choose Task",
-        "Choose Temp Directory",
+        "Choose Temp Folder",
         "Choose This Folder",
-        "Choose Transcode Directory",
-        "Choose Trash Directory",
+        "Choose Transcode Folder",
+        "Choose Trash Folder",
         "Choose folder",
         "Claim",
         "Clean Options",
@@ -3341,7 +3341,7 @@
         "Forget Files",
         "Forward",
         "Get Started",
-        "Go up one directory level",
+        "Go up one folder level",
         "Hide All",
         "Hide for This Series",
         "Hide on This Title",
@@ -3655,13 +3655,13 @@
         "Back to the library": "fa-xmark",
         "Band options": "fa-sliders",
         "Browse folders": "fa-folder-open",
-        "Choose Backup Directory": "fa-folder-open",
+        "Choose Backup Folder": "fa-folder-open",
         "Choose Folder": "fa-folder-open",
         "Choose Library List Folder": "fa-folder-open",
         "Choose Library Path": "fa-folder-open",
-        "Choose Temp Directory": "fa-folder-open",
-        "Choose Transcode Directory": "fa-folder-open",
-        "Choose Trash Directory": "fa-folder-open",
+        "Choose Temp Folder": "fa-folder-open",
+        "Choose Transcode Folder": "fa-folder-open",
+        "Choose Trash Folder": "fa-folder-open",
         "Choose folder": "fa-folder-open",
         "Clear the selection": "fa-xmark",
         "Collapse all": "fa-square-minus",
@@ -3678,7 +3678,7 @@
         "Flat View": "fa-list",
         "Folder View": "fa-layer-group",
         "Forward": "fa-arrow-right",
-        "Go up one directory level": "fa-arrow-up",
+        "Go up one folder level": "fa-arrow-up",
         "Hide the list": "fa-angles-left",
         "Hide the preview": "fa-angles-right",
         "Keep the original and remove the output": "fa-xmark",

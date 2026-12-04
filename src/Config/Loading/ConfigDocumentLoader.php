@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
+use App\Core\Utils\NulByteSweep;
 use App\Core\Utils\PathNormalizer;
 
 /**
@@ -95,6 +96,17 @@ final class ConfigDocumentLoader
         if (!is_array($document)) {
             return Result::invalidJsonFailure(self::unreadable($configJsonPath, 'it holds no JSON object'))->withCategory(LogCategory::forClass(self::class));
         }
+        // A setting with a NUL byte refuses the whole file, where a request or an import leaves
+        // such a text out, because a setting left out takes its default, and a default database
+        // folder would open another database. The file is edited by hand or restored, so a person
+        // corrects it once, as for a file that is not JSON.
+        $sweep = NulByteSweep::of($document, 'A setting in ' . PathNormalizer::forDisplay($configJsonPath));
+        if (!$sweep->isClean()) {
+            return Result::invalidJsonFailure(
+                self::unreadable($configJsonPath, 'the setting `' . ($sweep->places[0] ?? '') . '` holds a NUL byte, which no setting can hold'),
+                LogLevel::Warning,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
 
         /** @var array<string, mixed> $document */
         return Result::successWithArray($document, '', LogLevel::Debug);
@@ -129,7 +141,7 @@ final class ConfigDocumentLoader
         // created owner-only, since the root goes on to hold the databases and the logs.
         $configDir = dirname($configJsonPath);
         if (!is_dir($configDir) && !@mkdir($configDir, self::PRIVATE_DIR_MODE, true) && !is_dir($configDir)) {
-            return Result::fileSystemFailure('Failed to create config directory: ' . $configDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create config folder: ' . $configDir)->withCategory(LogCategory::forClass(self::class));
         }
 
         $reserved = self::reservePrivateFile($configJsonPath);

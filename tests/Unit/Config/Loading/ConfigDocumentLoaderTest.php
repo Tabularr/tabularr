@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Config\Loading;
 
 use App\Config\Loading\ConfigDocumentLoader;
+use App\Core\Models\LogLevel;
 use App\Core\Utils\PathNormalizer;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -111,6 +112,26 @@ final class ConfigDocumentLoaderTest extends TestCase
 
         self::assertTrue($result->isInvalidJsonFailure());
         self::assertStringContainsString('Tabularr cannot read its settings file, ' . PathNormalizer::forDisplay($path) . ': ' . JsonErrorText::of('{ this is not json ]') . '.', (string) $result->getMessage());
+    }
+
+    /**
+     * A setting that holds a NUL byte, which JSON writes as `\u0000`, refuses the file as one that
+     * cannot be read and names the setting, because a value left out could move the databases to
+     * the default folder, and a person corrects a hand-edited file once.
+     */
+    public function testASettingWithANulByteRefusesTheFileAndNamesTheSetting(): void
+    {
+        $path = $this->writeFile('setting-with-the-byte.json', '{"global_config":{"db_dir":"/var/lib/tabularr\u0000x"},"libraries":[]}');
+
+        $result = $this->loader->load($path);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(LogLevel::Warning, $result->getLogLevel());
+        self::assertSame(
+            'Tabularr cannot read its settings file, ' . PathNormalizer::forDisplay($path) . ': the setting `global_config[db_dir]` holds a NUL byte, which no setting can hold.'
+            . ' Correct the file, or put a backup of it back, and start Tabularr again.',
+            $result->getMessage(),
+        );
     }
 
     public function testJsonThatDecodesToAScalarIsAnInvalidJsonFailure(): void
@@ -373,7 +394,7 @@ final class ConfigDocumentLoaderTest extends TestCase
 
         self::assertTrue($result->isFileSystemFailure());
         self::assertSame('keep', file_get_contents($blocker));
-        self::assertStringContainsString('Failed to create config directory', $result->getMessage());
+        self::assertStringContainsString('Failed to create config folder', $result->getMessage());
     }
 
 }

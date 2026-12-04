@@ -9,14 +9,14 @@ declare(strict_types=1);
 
 $appRoot = realpath($argv[1] ?? dirname(__DIR__));
 if ($appRoot === false) {
-    fwrite(STDERR, "Task cleanup: Tabularr's program directory does not exist.\n");
+    fwrite(STDERR, "Task cleanup: Tabularr's program folder does not exist.\n");
     exit(1);
 }
 $appRoot = str_replace('\\', '/', $appRoot);
 foreach (['User', 'System'] as $folder) {
     $taskRoot = $appRoot . '/src/Tasks/' . $folder;
     if (str_replace('\\', '/', (string) realpath($taskRoot)) !== $taskRoot) {
-        fwrite(STDERR, "Task cleanup: the task directory is missing or resolves outside Tabularr's program directory.\n");
+        fwrite(STDERR, "Task cleanup: the task folder is missing or resolves outside Tabularr's program folder.\n");
         exit(1);
     }
 }

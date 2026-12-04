@@ -79,6 +79,7 @@ These rules hold for every change.
   - [Schema naming](#schema-naming)
   - [Database row models — `final readonly` + `fromRow()`](#database-row-models--final-readonly--fromrow)
 - [Paths — `PathNormalizer` is the single normalizer](#paths--pathnormalizer-is-the-single-normalizer)
+  - [A NUL byte is refused where a path comes in](#a-nul-byte-is-refused-where-a-path-comes-in)
 - [Media identity is durable — never auto-delete it](#media-identity-is-durable--never-auto-delete-it)
 - [A library scan fills what it finds — refreshes belong to Scan & Update](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update)
 - [Dependency Injection (PHP-DI)](#dependency-injection-php-di)
@@ -530,6 +531,28 @@ both separators and canonical storage uses `/`. Never a compiled-in mount consta
 Enforced: `SinglePathNormalizerRule` reserves `normalize(string $path)` and rejects the
 canonical trim and slash expression, with or without the whitespace `trim()`, wherever it
 appears: an aliased helper, a closure, a view partial, and top-level code alike.
+
+### A NUL byte is refused where a path comes in
+
+A path with a NUL byte names no file, and PHP throws for one, so Tabularr refuses it where it
+takes a path or a file name in from outside and never where it reads a stored one. Neither
+database then holds such a path, and no read needs a check, a trigger, or a constraint of its
+own. A request is swept in `Request` and `RequestBody`, the JSON inside one in `RequestJson`, a
+connection's paths in `PathMapper`, and a settings file, a command line's `--option`, and the
+online presets each where they are read. `NulByteSweep::of()` leaves out each text that holds
+the byte, which a reader then treats as not sent, and gives each refusal as
+`PathNormalizer::refuseNulByte()`'s failed Result at Warning, which names where the text came
+from, so one bad path is logged and the rest goes on. A new intake of text from outside, such
+as an import read from a file or the answer of a program that is not a connection, sweeps what
+it decodes in the same way and joins the list in `InputNulByteIntakeTest`.
+[PATHS.md](./PATHS.md#names-with-a-nul-byte) lists every intake and what it does.
+
+Enforced: `InputNulByteIntakeTest` fails on code that reads PHP's request input around
+`Request`, and on a listed intake that stops checking. `RequestInputMustUseRequestJsonRule`
+keeps every decode of request JSON in `RequestJson`, and `PathMapperRefusalLogTest` keeps every
+mapper's refusals logged. No rule finds a new intake of a file or of another program's answer,
+because its decode looks like the read of a stored value, so this section is where a developer
+adding one learns the rule.
 
 ---
 
@@ -1334,7 +1357,7 @@ with the description carrying "Relative shows 3 hours ago; Absolute shows
 2026-05-31 14:22:00".
 
 A field label is a noun phrase of two to four words in title case, such as
-`Backup Directory` or `Retention Count`. It is not a question, not a sentence, and carries
+`Backup Folder` or `Retention Count`. It is not a question, not a sentence, and carries
 no trailing colon.
 
 A checkbox that turns on an action is labeled with that action as a verb phrase of at most
@@ -1459,9 +1482,23 @@ website holds each path in a page's Markdown as it renders it. A view's link thr
 Enforced: `SettingsPathOnOneLineTest` refuses a "Settings →" written anywhere else in the app's
 PHP, JavaScript, and Rust, and in the website's code and templates.
 
-There is one name per thing across the whole UI: library, title, file, task, connection,
-scan, trash. Never write "media", "item", or "entry" for a file, never "service" for a
-connection, and never "job" for a task in user-facing text.
+There is one name per thing across the whole UI: library, title, file, folder, task,
+connection, scan, trash. Never write "media", "item", or "entry" for a file, never "directory"
+for a folder, never "service" for a connection, and never "job" for a task in user-facing text.
+
+A folder is a folder in every text a person reads, as Windows, macOS, and the library pages say
+it: a setting's label such as `Trash Folder`, a description, a tooltip such as "Choose a folder",
+an `aria-label`, a message, an Events row and its log line, the command line's output, the
+manual, and the guides. A name that a program reads keeps the word, because changing it would
+break a configuration, a script, or a saved link: a setting key such as `trash_dir`, a key of
+config.json such as `global_config.db_dir`, an environment variable, an API field, a URL or an
+anchor such as `#working-directory`, a class, a file, a log context key, and a value the command
+line takes. A manual page that shows such a name keeps it in a code span and says folder in the
+sentence around it. A search keyword keeps the word too, so a person who types directory still
+finds the setting.
+Enforced: `UserTextSaysFolderTest` fails on the word in the views, the PHP strings, the scripts,
+the website, the installers' scripts, and the desktop shell, and lists each use that stays beside
+its reason.
 
 Text a person reads calls Tabularr by its name, never "the app", "this app", or "the
 application". "Allow this app to write" is "Allow Tabularr to write", and "the app restarts" is

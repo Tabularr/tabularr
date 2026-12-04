@@ -206,7 +206,7 @@ final class DatabaseDirectoryPreflight
     private static function renamedDatabaseText(string $directory, string $fileName): string
     {
         return sprintf(
-            'The database directory%1$s holds %2$s, the database\'s old file name, and no %3$s. '
+            'The database folder%1$s holds %2$s, the database\'s old file name, and no %3$s. '
             . 'Stop Tabularr, rename %2$s to %3$s, rename its -wal and -shm files the same way if '
             . 'they are there, and start Tabularr again. Without the rename Tabularr would open a '
             . 'new, empty database.',
@@ -263,7 +263,7 @@ final class DatabaseDirectoryPreflight
         return sprintf(
             'The export also gives the files this account creates to uid %d, and Tabularr runs as uid %d,'
             . ' so PHP refuses the sign-in sessions kept on it. Tabularr keeps them in the system temp'
-            . ' directory instead, where they end at each restart, and ' . SettingsPath::Status->value . ' says so. Export'
+            . ' folder instead, where they end at each restart, and ' . SettingsPath::Status->value . ' says so. Export'
             . ' the share with anonuid=%d,anongid=%d to keep them on the share.',
             $owner,
             $uid,

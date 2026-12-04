@@ -85,7 +85,7 @@ class DirectoryWriteProbe
         }
         if ($root === '' || !is_dir($root)) {
             return WriteProbeResult::missing(
-                'The directory does not exist.',
+                'The folder does not exist.',
                 self::elapsedMs($startedAt),
             );
         }

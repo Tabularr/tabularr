@@ -442,6 +442,12 @@ database.
   be internally inconsistent, and that damage surfaces later as wrong answers. The check
   reads the whole file, tens of seconds on a 5.9 GB library, which is worth it for a rare and
   deliberate operation.
+- It has to hold no path with a NUL byte, which no file name can hold, because Tabularr refuses
+  such a path wherever it takes one in, and a restore cannot leave one row out. The plain path
+  columns of `MediaLocationMoveRepository::PATH_COLUMNS` in tabularr.db are read as bytes, and its
+  JSON columns and `app_settings` for `\u0000`, as [PATHS.md](./PATHS.md#names-with-a-nul-byte)
+  says. The refusal names each column and how many it holds. The read took about 10.5 seconds on a
+  copy of 1,076,730 files.
 - Its `-wal` comes too. A hand copy taken while the app was up has its recent hours in the
   sidecar. A `<backup>.db-wal` is copied to `<staging>-wal` and checkpointed in, and both
   sidecars are then removed. This is the mirror image of the stale-WAL fault, and the
@@ -460,8 +466,10 @@ and the file stay. Backups in an earlier backup folder are such files.
 
 The newest backup whose name says an update made it, `pre_update_`, takes no place among the
 backups kept and is never deleted, until the next update makes another, because it is the backup an
-older version offers to restore. The Backups page marks its row Kept and says why. An older one
-counts like any other backup.
+older version offers to restore. It is the newest by the date in its name, as the offer reads it,
+not by its row's date, because a backup made with a name given by hand has a row dated when it
+was made. The Backups page marks its row Kept and says why. An older one counts like any other
+backup.
 
 ### The backup list describes the files
 
@@ -842,20 +850,25 @@ A restore runs under `DatabaseRecoveryLock` and looks at the files again first, 
 2. when `config.json` is newer, reads the settings file the backup carries from its own newest
    `system_backups` row, and refuses a backup that carries none this version reads;
 3. ends the runs that waited in the backup and raises its ID sequences above the newer database's;
-4. moves `runtime.db` and then `tabularr.db` aside to `.set-aside-` names, or neither, and puts
-   the backup in place, so a restore stopped between the two moves leaves the newer `tabularr.db`
-   where it was and the next start offers the backup again;
+4. puts the backup in place through `SqliteFileSwap::swapIntoPlace()` with a journal that names
+   the `.set-aside-` names of `tabularr.db` and `runtime.db`, so `runtime.db` moves aside after the
+   journal is written, the backup takes `tabularr.db`'s place, and the newer `tabularr.db` goes to
+   its name, kept rather than deleted, as a parked restore keeps the database it could not copy;
 5. when `config.json` is newer, moves it aside too and writes the backup's settings file in its
    place, exactly as it was, so the next start converts it. A settings file this version reads
    stays, because it holds the libraries and connections as they are now.
 
 Nothing is deleted, and `runtime.db` starts empty, because a newer version's runtime tables may not
-be this version's. A restore stopped after `tabularr.db` moved aside and before the backup took
-its place leaves no database, so the next start shows the recovery page for a missing database,
-which offers the same backup and builds nothing, and the newer file stays under its `.set-aside-`
-name. One stopped before the settings file was put back leaves the settings file newer, so the
-start offers the backup again, and restoring it a second time finishes the job and keeps both
-databases it moved aside. `RestoreOfferInterruptedTest` builds each of those states.
+be this version's. A restore stopped at any rename of the swap, by a power cut or a killed
+process, is settled by the next start from the journal: one stopped before the backup took
+`tabularr.db`'s place is taken back, with both newer databases where they were, and the start
+offers the backup again, and one stopped after it is finished, with both newer databases at the
+names the journal gave them. No start finds the database missing. One stopped before the settings
+file was put back leaves the settings file newer, so the start offers the backup again, and
+restoring it a second time finishes the job and keeps both databases it moved aside.
+`RestoreOfferInterruptedTest` stops a restore in a process of its own after each rename, and
+builds the state an earlier version's restore could leave, with the newer database moved aside
+and no journal, where the start shows the recovery page for a missing database.
 
 The migration state is cleared, the restore leaves the report the next start
 shows, and that start converts the backup behind the progress page.

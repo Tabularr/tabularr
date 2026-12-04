@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Web\Http;
 
 use App\Config\SettingsRegistry;
+use App\Core\Http\InputNulByteRefusals;
 use App\Core\Net\SecretPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NulByteSweep;
 
 class Request
 {
@@ -95,14 +97,38 @@ class Request
             $headers['Host'] = $serverHost;
         }
 
+        $described = strtoupper($method) . ' ' . SecretPath::masked($path);
+        $query = self::swept($query, 'A query parameter of the request ' . $described);
+
         return new self(
             $method,
             $path,
             $query,
             $headers,
-            self::bodyOf($server, $post, $readBody, $phpPostLimit ?? self::phpPostLimit(ini_get('post_max_size'))),
+            self::bodyOf($server, $post, $readBody, $phpPostLimit ?? self::phpPostLimit(ini_get('post_max_size')), 'A field of the request ' . $described),
             repeatedQueryNames: self::repeatedNames(Cast::toString($server['REQUEST_URI'] ?? '')),
         );
+    }
+
+    /**
+     * The fields with every text that holds a NUL byte left out, as {@see NulByteSweep} leaves
+     * them out, with the refusals held for the kernel to log. A request from outside is swept
+     * here and in {@see RequestBody} where it is taken in, so the raw readers, such as
+     * {@see getBodyParams()} and {@see getInputParam()}, never hand on such a text either.
+     *
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     */
+    private static function swept(array $fields, string $whose): array
+    {
+        $sweep = NulByteSweep::of($fields, $whose);
+        if ($sweep->isClean()) {
+            return $fields;
+        }
+        InputNulByteRefusals::hold($sweep);
+
+        /** @var array<string, mixed> */
+        return is_array($sweep->value) ? $sweep->value : [];
     }
 
     /**
@@ -130,14 +156,15 @@ class Request
      * @param array<string, mixed> $server
      * @param array<string, mixed> $post
      * @param \Closure(int): (string|false) $readBody
+     * @param string $whose What a refusal of a field with a NUL byte names, as {@see NulByteSweep::of()} takes it.
      */
-    private static function bodyOf(array $server, array $post, \Closure $readBody, int $phpPostLimit): RequestBody
+    private static function bodyOf(array $server, array $post, \Closure $readBody, int $phpPostLimit, string $whose): RequestBody
     {
         $declared = self::declaredLength($server);
         // PHP parsed the form before any of this code ran, bounded by `post_max_size` and
         // `max_input_vars`. A chunked one declares no length, so its values say what it weighs.
         if ($post !== []) {
-            return RequestBody::ofFields($post, min($declared > 0 ? $declared : self::valueBytes($post), SettingsRegistry::REQUEST_BODY_MAX_BYTES));
+            return RequestBody::ofFields(self::swept($post, $whose), min($declared > 0 ? $declared : self::valueBytes($post), SettingsRegistry::REQUEST_BODY_MAX_BYTES));
         }
         $contentType = Cast::toString($server['CONTENT_TYPE'] ?? '');
         // PHP drops a form past `post_max_size` whole, so it arrives with no fields.
@@ -160,7 +187,7 @@ class Request
 
         return strlen($raw) > SettingsRegistry::REQUEST_BODY_MAX_BYTES
             ? RequestBody::oversized()
-            : RequestBody::undecoded($raw, $contentType);
+            : RequestBody::undecoded($raw, $contentType, $whose);
     }
 
     /**
@@ -482,9 +509,16 @@ class Request
         return $this->routeParams;
     }
 
-    /** @param array<string, mixed> $routeParams */
+    /**
+     * This request with the parameters the router read from its address, each text that holds a
+     * NUL byte left out as a query parameter's is.
+     *
+     * @param array<string, mixed> $routeParams
+     */
     public function withRouteParams(array $routeParams): self
     {
+        $routeParams = self::swept($routeParams, 'A route parameter of the request ' . $this->method . ' ' . $this->path);
+
         return new self($this->method, $this->path, $this->query, $this->headers, $this->body, $routeParams, $this->requestId, $this->repeatedQueryNames);
     }
 
