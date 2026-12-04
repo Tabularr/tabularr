@@ -94,10 +94,19 @@
     outline-offset: 2px;
 }
 
-/* The settings search highlights the control it lands on, and Edit Subtitles opened by Review on
-   New Subtitles highlights every step that fixes one of the subtitle's alerts the same way. */
-.btn:is(.is-search-target, .is-alert-step) {
+/* The settings search highlights the control it lands on. */
+.btn.is-search-target {
     box-shadow: 0 0 0 var(--space-3) var(--accent-bg);
+}
+
+/* Edit Subtitles opened by Review on New Subtitles marks every step that fixes one of the
+   subtitle's alerts in the highlight, an edge and a wash with no glow, because it is the
+   reader's own subtitle that asks for those steps. */
+.btn.is-alert-step {
+    --ctl-border: var(--accent-highlight);
+    --ctl-border-hover: var(--accent-highlight);
+    --ctl-bg: var(--accent-highlight-bg-emphasis);
+    --ctl-bg-hover: var(--accent-highlight-bg-emphasis);
 }
 
 /* An inert button has nothing to act on, such as the Task Dashboard's Undo Rename button

@@ -113,9 +113,9 @@
 }
 
 /* A step of Edit Subtitles that fixes one of the alerts of the subtitle Review opened, in the
-   wash the highlight of a button draws around it, because a row of a menu has no room for a ring. */
+   wash of the highlight that marks such a step's button. */
 .menu-item.is-alert-step {
-    background: var(--accent-bg);
+    background: var(--accent-highlight-bg-emphasis);
 }
 
 .menu-item.is-selected {

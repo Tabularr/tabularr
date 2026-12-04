@@ -127,7 +127,7 @@ final class SubtitleFixChecksTest extends TestCase
             (new SubtitleContentFinding(SubtitleContentCheck::LongLines, 1, 'A long line.'))->sentence(),
         );
         self::assertSame(
-            '2 cues hold a text error, such as a character that a wrong encoding broke or an escape code, as in "Tom &amp; Jerry". Fix in Edit Subtitles repairs them when Repair Text Errors is on.',
+            '2 cues hold a text error, such as a character that a wrong encoding broke, an escape code, or the timing line of another cue, as in "Tom &amp; Jerry". Fix in Edit Subtitles repairs them when Repair Text Errors and Subtitle Cleaning are on.',
             (new SubtitleContentFinding(SubtitleContentCheck::TextErrors, 2, 'Tom &amp; Jerry'))->sentence(),
         );
         self::assertSame(
