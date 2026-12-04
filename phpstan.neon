@@ -113,6 +113,7 @@ parameters:
         # And for the table load benchmark: TableBenchTest require_once's this, so the cases,
         # verdicts and comparison `tools/table-bench.php` reports are the ones under test.
         - tools/table-bench-core.php
+        - tools/speed-run-core.php
         # And for the task key lock: TaskKeysLockTest require_once's this, so the lock it
         # checks the registry against is read and written by the code `tools/new-task-key.php` runs.
         - tools/task-keys-lock.php

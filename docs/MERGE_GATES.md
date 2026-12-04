@@ -27,7 +27,9 @@ The repository has two trunks, and neither takes a commit or a merge made by han
 A branch for `master` starts from `master`, so it carries nothing of `develop` that users do not
 have yet. After it lands, merge `master` into a branch of `develop` and land that branch the same
 day, so `develop` holds the fix too. [VERSIONING.md](VERSIONING.md#release-procedure) says how a
-release moves `master`.
+release moves `master`, and before its tag the release is timed against the release before with
+`tools/speed-run.php`, because a landing holds the query plans and statement counts of the requests
+a person waits on and no timing, which moves with the machine's load.
 
 ## The commands
 

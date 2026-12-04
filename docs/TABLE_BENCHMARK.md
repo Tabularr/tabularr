@@ -313,6 +313,40 @@ TABULARR_DATA_DIR=/var/lib/tabularr /opt/tabularr/runtime/frankenphp/frankenphp 
 Copy the `bench/` directory off the guest before it is thrown away, since the baseline run lives
 there. The snapshot itself is in the guest's temp directory and is made again on the next guest.
 
+## The timed speed run
+
+`tools/speed-run.php` times what a person waits on through a running Tabularr, where the table
+load benchmark times the table's repository in one process. It asks the Media page in Flat and
+Folder view, the first blocks of both views and the second block of the Folder view, the top bar's
+two parts, the Metadata Matches overview and its menu, the page of the first title the table lists,
+and a search, each six times by default. The first time of each is its cold time and the median of
+the rest its warm time. It then runs a plain library scan with the command it is given and times it.
+
+It saves the figures as `speed-run-<UTC time>.json` in the folder it is given, compares them with
+the newest run already saved there, and names each request whose cold or warm time got more than a
+fifth longer, by more than 5 ms. Its exit code is 1 when it names one, 0 when it names none, and 3
+when it could not run.
+
+```bash
+php tools/speed-run.php run --url=http://127.0.0.1:7676 --runs-dir=/home/lab/speed-runs \
+    --restart="sudo systemctl restart tabularr && sync && echo 3 | sudo tee /proc/sys/vm/drop_caches" \
+    --scan="sudo -u tabularr TABULARR_DATA_DIR=/var/lib/tabularr /opt/tabularr/runtime/frankenphp/frankenphp php-cli /opt/tabularr/bin/library-scan.php --run-all true" \
+    --label="0.2.0-beta"
+php tools/speed-run.php compare earlier.json later.json
+```
+
+It runs before each release, as step 7 of the release procedure in
+[VERSIONING.md](VERSIONING.md#release-procedure) says, on a lab guest that holds the large-library
+stand-in: a copy of a production database with every key blanked and each live file laid out at
+its own path as a sparse file of its recorded size and modified time, so a plain scan finds the
+library as the copy recorded it. The guest is sized like a small server, four cores and 6 GB, and
+runs nothing else. The figures move with the guest's load, which is why the run is outside the
+gate. Keep each release's figures in the same folder, off the guest, so the next release compares
+with them. A request with no figure in the earlier run is listed and not compared.
+
+The gate holds what a timing cannot: the query plans, the statement counts, and the kept counts
+that docs/CODING_STANDARDS.md "Speed checks" lists.
+
 ## Handing a run to an agent
 
 This instruction is enough for an agent that has the repository and this document:

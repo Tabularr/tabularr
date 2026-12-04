@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * The pure half of `tools/speed-run.php`: a run's figures from its timed samples, and the requests
+ * that got slower than the run before it.
+ *
+ * Every method takes arrays and returns arrays, so `SpeedRunTest` runs the code the command runs
+ * without a server. docs/TABLE_BENCHMARK.md "The timed speed run" is the guide.
+ */
+
+/** Turns each request's samples into its cold and warm time. */
+final class SpeedRunFigures
+{
+    /**
+     * The first sample of each request is its cold time, because it is the first request after a
+     * restart and a dropped disk cache, and the median of the rest is its warm time.
+     *
+     * @param array<string, list<float>> $samples
+     * @return array<string, array{cold_ms: float, warm_ms: float, samples: int}>
+     */
+    public static function of(array $samples): array
+    {
+        $figures = [];
+        foreach ($samples as $request => $times) {
+            if ($times === []) {
+                continue;
+            }
+            $warm = array_slice($times, 1);
+            sort($warm);
+            $count = count($warm);
+            $median = $count === 0 ? 0.0 : ($count % 2 === 1 ? $warm[intdiv($count, 2)] : ($warm[$count / 2 - 1] + $warm[$count / 2]) / 2);
+            $figures[$request] = ['cold_ms' => round($times[0], 1), 'warm_ms' => round($median, 1), 'samples' => count($times)];
+        }
+
+        return $figures;
+    }
+}
+
+/** Compares a run with the run saved before it. */
+final class SpeedRunCompare
+{
+    /** A request is named when it takes more than this share longer than before. */
+    public const float SLOWER_SHARE = 0.20;
+
+    /** A change smaller than this many milliseconds is noise, whatever share of the time it is. */
+    public const float NOISE_MS = 5.0;
+
+    /**
+     * The requests of `$after` whose cold or warm time is more than a fifth longer than in
+     * `$before`, by more than the noise. A request only one of the two runs timed is not compared.
+     *
+     * @param array<string, array{cold_ms: float, warm_ms: float}> $before
+     * @param array<string, array{cold_ms: float, warm_ms: float}> $after
+     * @return list<array{request: string, when: string, before_ms: float, after_ms: float, change: float}>
+     */
+    public static function slower(array $before, array $after): array
+    {
+        $slower = [];
+        foreach ($after as $request => $figures) {
+            if (!isset($before[$request])) {
+                continue;
+            }
+            foreach (['cold', 'warm'] as $when) {
+                $was = (float) $before[$request][$when . '_ms'];
+                $now = (float) $figures[$when . '_ms'];
+                if ($was <= 0.0 || $now - $was <= self::NOISE_MS || $now <= $was * (1 + self::SLOWER_SHARE)) {
+                    continue;
+                }
+                $slower[] = ['request' => (string) $request, 'when' => $when, 'before_ms' => $was, 'after_ms' => $now, 'change' => round($now / $was - 1, 2)];
+            }
+        }
+
+        return $slower;
+    }
+
+    /**
+     * The newest saved run before `$current`, by the time in its name, or null when there is none.
+     *
+     * @param list<string> $files
+     */
+    public static function previous(array $files, string $current): ?string
+    {
+        $runs = array_values(array_filter($files, static fn(string $file): bool => preg_match('/^speed-run-\d{8}T\d{6}Z\.json$/', $file) === 1 && strcmp($file, $current) < 0));
+        sort($runs);
+
+        return $runs === [] ? null : $runs[count($runs) - 1];
+    }
+}
