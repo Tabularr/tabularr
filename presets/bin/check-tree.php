@@ -79,6 +79,7 @@ for ($i = 0; isset($sources[$i]); $i++) {
         $link = html_entity_decode($link, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         match (true) {
             str_starts_with($link, SiteUrls::MAIN . '/')                                                   => $main[substr($link, strlen(SiteUrls::MAIN))] = true,
+            $link === SiteUrls::GITHUB                                                                     => null,
             preg_match('~^/(?:assets|preview-assets)/|^/favicon~', $link) === 1                            => $files[$link] = true,
             str_starts_with($link, '/') && !str_starts_with($link, '//') && !isset($links[$link])          => $links[$link] = $sources[$i],
             str_starts_with($link, '/') && !str_starts_with($link, '//')                                   => null,
