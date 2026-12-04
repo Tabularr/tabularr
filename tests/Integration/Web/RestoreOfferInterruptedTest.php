@@ -171,7 +171,7 @@ final class RestoreOfferInterruptedTest extends TestCase
         self::assertSame(1, preg_match('/name="form_token" value="([0-9a-f]+)"/', $page->getBody(), $match), 'The page carries a form token.');
 
         return new Request('POST', RestoreOfferGate::ACTION_PATH, [], ['Content-Type' => 'application/x-www-form-urlencoded'], [
-            'form_token' => $match[1],
+            'form_token' => $match[1] ?? '',
             'backup'     => self::BACKUP,
             'understood' => '1',
         ]);

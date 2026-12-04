@@ -31,8 +31,9 @@ All notable changes to this project are documented here. The format follows
   deleting them, and asks a browser on another computer for the recovery code from the data folder.
   The newest backup made before an update is now kept outside *Retention Count* until the next
   update makes another, and Settings → Backups marks it *Kept*. Windows Setup no longer refuses to
-  install an older version over newer data. It says whether such a backup is there and what is lost,
-  and asks. This works when you go back to 0.2.0 or any later version.
+  install an older version over newer data. It says whether such a backup is there, names it by when
+  it was made and by which update, gives its file name on a line of its own, says what is lost, and
+  asks. This works when you go back to 0.2.0 or any later version.
 - **Deploy — A release of bug fixes is a patch release.** A version whose last number moves, such as
   0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
   so you can go back from it by installing the version before it. A new feature or a change to the
@@ -52,6 +53,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backup — Tabularr no longer stays on *Database from a newer release* once the database reads
+  again.** When the record of the last database update said a newer version wrote the database
+  while the database itself was one this version reads, every page answered that the database comes
+  from a newer release until Tabularr was restarted. The next request now finds the record wrong,
+  clears it, and opens the database.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
   makes a title of each folder one level deeper, the new titles take the old title's matches. A
