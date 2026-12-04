@@ -257,14 +257,22 @@ function openImagePreviewModal(mediaFileId, filename) {
 
 /**
  * The container a bitmap track is streamed in, and the file name the browser renderer reads it
- * by. FFmpeg's sup muxer takes only PGS, so VobSub and every other bitmap codec come as
- * Matroska, which libbitsub reads as VobSub when the name ends in `.mks`.
+ * by, because libbitsub picks its reader by the name. FFmpeg's sup muxer takes only PGS. libbitsub
+ * reads DVB only from MPEG PES packets, so a DVB track comes as those under a `.dvb` name, and
+ * VobSub and every other bitmap codec come as Matroska, which libbitsub reads as VobSub when the
+ * name ends in `.mks`.
  *
  * @param {string} format the track's MediaInfo format, in capitals
- * @returns {{format: "sup"|"mks", fileName: string}}
+ * @returns {{format: "sup"|"pes"|"mks", fileName: string}}
  */
 function bitmapStreamFor(format) {
-    return format === "PGS" ? {format: "sup", fileName: "track.sup"} : {format: "mks", fileName: "track.mks"};
+    if (format === "PGS") {
+        return {format: "sup", fileName: "track.sup"};
+    }
+    if (format.startsWith("DVB")) {
+        return {format: "pes", fileName: "track.dvb"};
+    }
+    return {format: "mks", fileName: "track.mks"};
 }
 
 /**

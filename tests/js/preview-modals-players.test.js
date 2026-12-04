@@ -249,13 +249,14 @@ describe('the Media page player', () => {
 
     /**
      * FFmpeg's sup muxer takes only PGS, so a VobSub track asked for as sup arrives empty and
-     * draws nothing. Every other bitmap codec comes as Matroska, under a name that tells
-     * libbitsub to read it as such.
+     * draws nothing. libbitsub reads DVB only from MPEG PES packets, so a DVB track comes as
+     * those, and every other bitmap codec comes as Matroska. Each comes under a name that
+     * tells libbitsub which reader to use.
      */
     it.each([
         ['PGS', 'sup', 'track.sup'],
         ['VobSub', 'mks', 'track.mks'],
-        ['DVB Subtitle', 'mks', 'track.mks'],
+        ['DVB Subtitle', 'pes', 'track.dvb'],
     ])('asks for a %s track as %s', async (format, wanted, fileName) => {
         answer({...VIDEO_INFO, text_tracks: [{index: 0, label: 'English', language: 'en', format, is_bitmap: true}]});
 
