@@ -9,6 +9,7 @@ use App\Config\ConfigSchema;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Core\Background\BackgroundSupervisor;
 use App\Core\Database\DatabaseOpenedRecord;
+use App\Core\Database\Migration\MigrationRunnerStartClaim;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
@@ -18,6 +19,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Services\RestoreOfferGate;
 use App\Web\WebKernel;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
@@ -28,9 +30,11 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * A restore from the restore offer that stopped partway, as a power cut or a killed process
  * leaves it, and the start that follows, through the real kernel.
  *
- * The restore moves the newer `tabularr.db` aside, then `runtime.db`, then puts the backup in
- * place, then the settings file. Each state between two of those steps is built by hand here, and
- * the next start must open something it reads or say what happened, and keep the newer files.
+ * The restore writes the swap's journal, moves the newer `runtime.db` aside, puts the backup in
+ * `tabularr.db`'s place and keeps the newer one aside, and then puts the settings file back. A
+ * restore stopped after each of those renames runs in a process of its own here, and the next
+ * start must finish it or take it back, keep the newer files, and never find the database missing.
+ * The states an older restore could leave are built by hand.
  */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
@@ -79,6 +83,53 @@ final class RestoreOfferInterruptedTest extends TestCase
         AppDataRoot::resetForTests();
     }
 
+    /** @return iterable<string, array{int, bool}> The renames before the stop, and whether the restore landed. */
+    public static function stops(): iterable
+    {
+        yield 'after the journal was written' => [1, false];
+        yield 'after runtime.db moved aside' => [2, false];
+        yield 'after the backup took the place of tabularr.db' => [3, true];
+        yield 'after the newer tabularr.db moved to its set-aside name' => [4, true];
+    }
+
+    /**
+     * A restore killed after any rename of its swap is finished by the next start, which brings the
+     * backup up to this version with both newer databases kept aside, or taken back, with both in
+     * their places and the offer shown again. No start finds the database missing.
+     */
+    #[DataProvider('stops')]
+    public function testARestoreStoppedAfterAnyRenameIsFinishedOrTakenBack(int $renames, bool $landed): void
+    {
+        $this->writeConfig();
+        $this->restoreInAProcessThatStops($renames);
+
+        // A runner counts as started, so the start shows the update without running one that outlives the test.
+        file_put_contents($this->root . '/runtime/' . MigrationRunnerStartClaim::FILE_NAME, (string) time());
+        $page = (new WebKernel(new Bootstrap()))->handle(new Request('GET', '/'));
+
+        $text = $this->text($page);
+        self::assertStringNotContainsString('The database is missing', $text);
+        self::assertSame([], glob($this->root . '/db/tabularr.db.swap-*') ?: [], 'Nothing of the swap is left.');
+        self::assertFileDoesNotExist(SqliteFileSwap::journalPath($this->root . '/db/tabularr.db'));
+        $keptDatabases = glob($this->root . '/db/tabularr.db.set-aside-*') ?: [];
+        $keptRuntimes = glob($this->root . '/db/runtime.db.set-aside-*') ?: [];
+        if ($landed) {
+            self::assertStringContainsString('Updating the Database', $text, 'The start brings the restored backup up to this version.');
+            self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'), 'The backup is in place.');
+            self::assertCount(1, $keptDatabases);
+            self::assertSame(SchemaMigrator::SCHEMA_VERSION + 1, $this->schemaOf($keptDatabases[0]), 'The newer database is kept.');
+            self::assertCount(1, $keptRuntimes, 'The newer runtime database is kept.');
+            self::assertSame(['job_logs'], $this->tablesOf($keptRuntimes[0]));
+
+            return;
+        }
+        self::assertSame(503, $page->getStatusCode());
+        self::assertStringContainsString('This Data Comes from a Newer Version', $text);
+        self::assertSame(SchemaMigrator::SCHEMA_VERSION + 1, $this->schemaOf($this->root . '/db/tabularr.db'), 'The newer database is back.');
+        self::assertSame(['job_logs'], $this->tablesOf($this->root . '/db/runtime.db'), 'The newer runtime database is back.');
+        self::assertSame([], [...$keptDatabases, ...$keptRuntimes]);
+    }
+
     /**
      * Stopped after `runtime.db` moved aside, the first move. The newer `tabularr.db` is still in
      * place, so the next start offers the backup again, and the restore finishes.
@@ -101,10 +152,10 @@ final class RestoreOfferInterruptedTest extends TestCase
     }
 
     /**
-     * Stopped after the newer database moved aside and before the backup took its place, which
-     * the two renames leave no time for but a power cut can still hit. The start then explains
-     * that the database is missing and offers the backup, builds nothing in its place, and keeps
-     * the newer file.
+     * The newer database moved aside with no swap that would put the backup in its place, as a
+     * person moving the file, or a restore from the offer of an earlier version stopped between
+     * its two renames, leaves it. The start then explains that the database is missing and offers
+     * the backup, builds nothing in its place, and keeps the newer file.
      */
     public function testAStopBetweenTheMoveAndTheSwapIsExplainedAndBuildsNothing(): void
     {
@@ -164,6 +215,52 @@ final class RestoreOfferInterruptedTest extends TestCase
 
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));
         self::assertSame(81, $this->schemaOf($this->root . '/db/tabularr.db'));
+    }
+
+    /**
+     * Confirms the offer in a process that ends, as a killed one does, right after the swap's
+     * `$renames`-th rename of a file in the database folder.
+     */
+    private function restoreInAProcessThatStops(int $renames): void
+    {
+        $repository = dirname(__DIR__, 3);
+        $code = 'require ' . var_export($repository . '/vendor/autoload.php', true) . ';'
+            . ' require ' . var_export($repository . '/tests/Support/Database/SqliteSwapFaults.php', true) . ';'
+            . ' putenv(' . var_export(BackgroundSupervisor::DISABLED_ENV . '=1', true) . ');'
+            . ' putenv(' . var_export(AppDataRoot::ENV_VAR . '=' . $this->root, true) . ');'
+            . ' \\App\\Core\\Logging\\BootError::setStderrSink(static function (string $line): void {});'
+            . ' $_SERVER[\'REMOTE_ADDR\'] = \'127.0.0.1\';'
+            . ' $kernel = new \\App\\Web\\WebKernel(new \\App\\Kernel\\Bootstrap());'
+            . ' $page = $kernel->handle(new \\App\\Web\\Http\\Request(\'GET\', \'/\'));'
+            . ' preg_match(\'/name="form_token" value="([0-9a-f]+)"/\', $page->getBody(), $match);'
+            . ' $folder = ' . var_export($this->root . '/db/', true) . '; $left = ' . $renames . ';'
+            . ' \\Tests\\Support\\Database\\SqliteSwapFaults::$afterRename = static function (string $from, string $to) use ($folder, &$left): void {'
+            . ' if (str_starts_with(str_replace(\'\\\\\', \'/\', $to), $folder) && --$left === 0) { exit(9); } };'
+            . ' $kernel->handle(new \\App\\Web\\Http\\Request(\'POST\', ' . var_export(RestoreOfferGate::ACTION_PATH, true) . ', [],'
+            . ' [\'Content-Type\' => \'application/x-www-form-urlencoded\'],'
+            . ' [\'form_token\' => $match[1] ?? \'\', \'backup\' => ' . var_export(self::BACKUP, true) . ', \'understood\' => \'1\']));';
+        $process = proc_open([PHP_BINARY, '-r', $code], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        self::assertIsResource($process);
+        $output = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        self::assertSame(9, proc_close($process), 'The restore had fewer renames than the case expects. ' . $output);
+    }
+
+    /** @return list<string> */
+    private function tablesOf(string $path): array
+    {
+        $db = new SqliteConnection($path, SQLITE3_OPEN_READONLY);
+        $tables = [];
+        $rows = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name");
+        while ($rows !== false && is_array($row = $rows->fetchArray(SQLITE3_ASSOC))) {
+            if (is_string($row['name'] ?? null)) {
+                $tables[] = $row['name'];
+            }
+        }
+        $db->close();
+
+        return $tables;
     }
 
     private function confirm(Response $page): Request
