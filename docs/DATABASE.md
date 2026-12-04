@@ -282,6 +282,11 @@ in the step, because without a statistics row of the new index SQLite reads Comp
 second record of each title from the table. A step that drops the generated `fetched` column
 drops this index first.
 
+V294 adds `episode_order` to `mediaserver_libraries`, the default episode order of a Plex library
+of series as Plex names it, such as `tmdbAiring` or `aired`, which the Episode Matching card names
+for a series that sets no order of its own. A read of the libraries that gets no answer for it
+keeps the value an earlier read stored, and the column stays empty until the first read.
+
 ### Change journal
 
 `Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
