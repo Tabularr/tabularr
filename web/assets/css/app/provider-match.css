@@ -371,8 +371,8 @@
 }
 
 /* While a button of a card runs, htmx marks the card busy and disables the button, which shows
-   its spinner and stays pressed in. The card's other groups of buttons and its order names wait
-   dimmed until the answer arrives, and none of them takes a click meanwhile. */
+   its spinner. Every group of the card's buttons and its order names wait dimmed until the answer
+   arrives, the spinner in the pressed one still turning, and none of them takes a click meanwhile. */
 .pm-busy {
     display: none;
 }
@@ -381,14 +381,9 @@
     display: inline-block;
 }
 
-.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-way__act),
-.pm-row.htmx-request .pm-seasons__pick--menu {
-    pointer-events: none;
-}
-
-.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-way__act):not(:has(:disabled)),
-.pm-row.htmx-request .pm-seasons__pick--menu {
+.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-way__act, .pm-seasons__pick--menu) {
     opacity: var(--ctl-disabled-opacity);
+    pointer-events: none;
 }
 
 .pm-seasons td.is-none {
