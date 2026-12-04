@@ -79,6 +79,7 @@ These rules hold for every change.
   - [Schema naming](#schema-naming)
   - [Database row models — `final readonly` + `fromRow()`](#database-row-models--final-readonly--fromrow)
 - [Paths — `PathNormalizer` is the single normalizer](#paths--pathnormalizer-is-the-single-normalizer)
+  - [A NUL byte is refused where a path comes in](#a-nul-byte-is-refused-where-a-path-comes-in)
 - [Media identity is durable — never auto-delete it](#media-identity-is-durable--never-auto-delete-it)
 - [A library scan fills what it finds — refreshes belong to Scan & Update](#a-library-scan-fills-what-it-finds--refreshes-belong-to-scan--update)
 - [Dependency Injection (PHP-DI)](#dependency-injection-php-di)
