@@ -45,7 +45,9 @@ $releases = $view->releases;
 <?php foreach ($platform->files as $i => $file): ?>
             <div class="download-file"><small><?= Html::e($file->name) ?><br><?= Html::e($file->detail === '' ? $file->sizeLabel() : $file->detail . ', ' . $file->sizeLabel()) ?></small><a class="btn<?php if ($i === 0): ?> primary<?php endif; ?>" href="<?= Html::e($file->url) ?>">Download</a></div>
 <?php endforeach; ?>
-<?php if ($platform->files === []): ?>
+<?php if ($platform->files === [] && $platform->image !== ''): ?>
+            <div class="download-file"><small><?= Html::e($platform->image) ?><br>64-bit Intel, AMD, or ARM</small></div>
+<?php elseif ($platform->files === []): ?>
             <div class="download-file"><small>Published with the<br>first public release</small></div>
 <?php endif; ?>
         </div>

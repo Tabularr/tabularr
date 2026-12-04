@@ -48,7 +48,8 @@ final class SiteUpdateFeedTest extends TestCase
             return;
         }
 
-        self::assertSame(0, AppVersion::compare($release->version, $releases->version));
+        // The feed names the build, 0.1.0.20490-beta, and the page the release, 0.1.0-beta.
+        self::assertSame($releases->version, preg_replace('/^(\d+\.\d+\.\d+)\.\d+/', '$1', $release->version), 'The feed and the page name other versions.');
         foreach ($releases->platforms as $platform) {
             $kind = self::PLATFORMS[$platform->id] ?? null;
             if ($kind === null) {

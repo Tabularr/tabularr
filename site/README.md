@@ -538,7 +538,7 @@ package both use.
 download page and the home page's download band show. A platform lists its files once they are
 published, each with its size, SHA-256, and URL, and a platform with no file shows its steps
 without a download button. Docker's steps name `{image}` and show once `image` names the
-published image. `repository` is the address of the package repository and stays empty until the
+published image, whose address the card then shows where a download button would be. `repository` is the address of the package repository and stays empty until the
 host serves it. Setting it shows the steps and the page text marked `<!-- repository -->`, on the
 site and in the app's help. `presets` is the preset website's address, which puts Presets in both
 menus and at the end of the search. `feedback` is the feedback website's address, which `/feedback`
