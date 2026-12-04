@@ -49,18 +49,22 @@ class TrackPropertyRecorder
 
     /**
      * The file's track properties, keyed as {@see MkvPropEditProcessor::trackKey()} keys a track,
-     * which is its UID, or its position in the file when it has none.
+     * which is its UID, or its position in the file when it has none. A track whose position is a
+     * key of `$keyedAs` keeps that key even when it has a UID now, because mkvpropedit gives every
+     * track a UID when it edits a file whose tracks had none, and the record of the edit names a
+     * track as the snapshot before it did.
      *
+     * @param array<array-key, mixed> $keyedAs A snapshot taken before an edit, or none.
      * @return Result<array<array-key, array<string, bool|string|null>>>
      */
-    public function read(string $path): Result
+    public function read(string $path, array $keyedAs = []): Result
     {
         $metadata = $this->mkvMergeProvider->readFresh($path)->log($this->resultHandler, __METHOD__);
         if ($metadata->isFailure()) {
             return Result::commandFailure('Could not read the track properties')->withCause($metadata);
         }
 
-        return Result::successWithArray(self::snapshot($metadata->getValue()));
+        return Result::successWithArray(self::snapshot($metadata->getValue(), $keyedAs));
     }
 
     /**
@@ -72,7 +76,7 @@ class TrackPropertyRecorder
     public function recordEdit(TaskRunFile $item, array $before): void
     {
         $path = $item->getEffectivePath();
-        $after = $this->read($path);
+        $after = $this->read($path, $before);
         $stat = $this->fileStat($path);
         if ($after->isFailure() || $stat === null) {
             $this->logger->warning('The tracks were edited, but File History cannot write them back: ' . $path, LogCategory::forClass(self::class));
@@ -101,12 +105,14 @@ class TrackPropertyRecorder
      * The snapshot of an `mkvmerge -J` document, each track by its UID, or by `#N` for the Nth track
      * when it has none, and the segment's title under {@see TrackPropertyRevert::SEGMENT}. mkvmerge
      * numbers a Matroska file's tracks from 0 in the order the file lists them, so the Nth track is
-     * the one mkvmerge numbers N - 1. It is pure.
+     * the one mkvmerge numbers N - 1. A track whose `#N` is a key of `$keyedAs` is kept under it
+     * whether or not it has a UID. It is pure.
      *
      * @param array<array-key, mixed> $metadata
+     * @param array<array-key, mixed> $keyedAs
      * @return array<array-key, array<string, bool|string|null>>
      */
-    public static function snapshot(array $metadata): array
+    public static function snapshot(array $metadata, array $keyedAs = []): array
     {
         $container = is_array($metadata['container'] ?? null) ? $metadata['container'] : [];
         $segment = is_array($container['properties'] ?? null) ? $container['properties'] : [];
@@ -120,7 +126,8 @@ class TrackPropertyRecorder
             if ($uid === '' && $id === null) {
                 continue;
             }
-            $key = MkvPropEditProcessor::trackKey($uid, ($id ?? 0) + 1);
+            $position = MkvPropEditProcessor::trackKey(null, ($id ?? 0) + 1);
+            $key = $id !== null && array_key_exists($position, $keyedAs) ? $position : MkvPropEditProcessor::trackKey($uid, ($id ?? 0) + 1);
             $fields = [];
             foreach (self::PROPERTIES as $field => $property) {
                 $value = $properties[$property] ?? null;

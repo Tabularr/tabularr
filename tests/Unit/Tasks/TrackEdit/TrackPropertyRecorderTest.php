@@ -116,6 +116,37 @@ final class TrackPropertyRecorderTest extends TestCase
         ], $item->getItemDataValue(TrackPropertyRevert::ITEM_KEY));
     }
 
+    /**
+     * mkvpropedit gives every track a UID when it edits a file whose tracks had none, so the record
+     * of the edit names each track the way the snapshot before it did, by its position, and holds
+     * only the changes the edit made.
+     */
+    public function testAnEditOfAFileWhoseTracksHadNoUidIsRecordedByPosition(): void
+    {
+        $path = $this->tempFile('12345');
+        $provider = self::createStub(MkvMergeProvider::class);
+        $provider->method('readFresh')->willReturn(Result::successWithArray(['tracks' => [
+            ['id' => 0, 'properties' => ['uid' => 901, 'language' => 'und']],
+            ['id' => 1, 'properties' => ['uid' => 902, 'language' => 'eng', 'default_track' => false]],
+            ['id' => 2, 'properties' => ['uid' => 903, 'language' => 'jpn', 'default_track' => true, 'flag_hearing_impaired' => true]],
+        ]]));
+        $item = new TaskRunFile($path);
+        $before = TrackPropertyRecorder::snapshot(['tracks' => [
+            ['id' => 0, 'properties' => ['language' => 'und']],
+            ['id' => 1, 'properties' => ['language' => 'eng', 'default_track' => true]],
+            ['id' => 2, 'properties' => ['language' => 'jpn', 'default_track' => false]],
+        ]]);
+
+        $this->recorder($provider)->recordEdit($item, $before);
+
+        $record = $item->getItemDataValue(TrackPropertyRevert::ITEM_KEY);
+        self::assertIsArray($record);
+        self::assertSame([
+            ['uid' => '#2', 'changes' => ['default' => ['before' => true, 'after' => false]]],
+            ['uid' => '#3', 'changes' => ['default' => ['before' => false, 'after' => true], 'hearing_impaired' => ['before' => false, 'after' => true]]],
+        ], $record['tracks']);
+    }
+
     public function testAFileThatCannotBeReadBackKeepsItsEditWithNoRecord(): void
     {
         $provider = self::createStub(MkvMergeProvider::class);
