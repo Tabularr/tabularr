@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V292MatchesFetchedIndex;
+use App\Core\Database\Migration\Steps\V293MatchesFetchedIndex;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,15 +17,15 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V292MatchesFetchedIndex.php
+ * Mirrors: src/Core/Database/Migration/Steps/V293MatchesFetchedIndex.php
  *
- * V292 gives a database of V291 the index of the fetched provider records that the counts of
+ * V293 gives a database of V292 the index of the fetched provider records that the counts of
  * Metadata Matches read, as a fresh database has it, and keeps every row. A database whose
  * statistics cover the table gets a statistics row of the index, one without statistics stays
  * without, and a second run makes the index again no more. The counts read the index alone on a
  * database without statistics, which is what a fresh install has.
  */
-final class V292MatchesFetchedIndexTest extends TestCase
+final class V293MatchesFetchedIndexTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -53,7 +53,7 @@ final class V292MatchesFetchedIndexTest extends TestCase
 
     public function testTheStepNamesItsOwnIndex(): void
     {
-        $file = (new \ReflectionClass(V292MatchesFetchedIndex::class))->getFileName();
+        $file = (new \ReflectionClass(V293MatchesFetchedIndex::class))->getFileName();
         self::assertIsString($file);
         $source = (string) file_get_contents($file);
 
@@ -61,7 +61,7 @@ final class V292MatchesFetchedIndexTest extends TestCase
         self::assertStringContainsString('private const string INDEX', $source);
     }
 
-    public function testTheStepGivesADatabaseOfV291TheIndexAFreshOneHasAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV292TheIndexAFreshOneHasAndKeepsEveryRow(): void
     {
         $fresh = $this->index();
         self::assertNotNull($fresh, 'A fresh database has the index.');
@@ -69,8 +69,8 @@ final class V292MatchesFetchedIndexTest extends TestCase
         $this->exec('DROP INDEX ' . self::INDEX);
         self::assertNull($this->index());
         $rows = $this->rows();
-        $step = new V292MatchesFetchedIndex();
-        self::assertSame(292, $step->targetVersion());
+        $step = new V293MatchesFetchedIndex();
+        self::assertSame(293, $step->targetVersion());
 
         self::assertTrue($this->apply($step));
         self::assertSame($fresh, $this->index());
@@ -91,7 +91,7 @@ final class V292MatchesFetchedIndexTest extends TestCase
         $this->exec('ANALYZE metadataprovider_titles');
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_stat1 WHERE idx = '" . self::INDEX . "'"));
 
-        self::assertTrue($this->apply(new V292MatchesFetchedIndex()));
+        self::assertTrue($this->apply(new V293MatchesFetchedIndex()));
         self::assertSame(1, $this->db->querySingle("SELECT COUNT(*) FROM sqlite_stat1 WHERE idx = '" . self::INDEX . "'"));
         self::assertGreaterThan(1, $this->statisticsRows(), 'The other indexes of the table are analyzed again too.');
     }
@@ -121,7 +121,7 @@ final class V292MatchesFetchedIndexTest extends TestCase
         return RowCast::int($this->db->querySingle("SELECT COUNT(*) FROM sqlite_stat1 WHERE tbl = 'metadataprovider_titles'"));
     }
 
-    private function apply(V292MatchesFetchedIndex $step): bool
+    private function apply(V293MatchesFetchedIndex $step): bool
     {
         $logger = self::createStub(LoggerInterface::class);
 

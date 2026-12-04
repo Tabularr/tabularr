@@ -80,12 +80,12 @@ class TempDirectorySweeper
 
         $tempDir = rtrim($this->config->getTempDir(), '/\\');
         if ($tempDir === '' || !is_dir($tempDir)) {
-            return Result::successWithInt(0, 'No temp directory to sweep: ' . $tempDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'No temp folder to sweep: ' . $tempDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $entries = @FolderListing::scan($tempDir);
         if ($entries === false) {
-            return Result::successWithInt(0, 'Could not read the temp directory: ' . $tempDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'Could not read the temp folder: ' . $tempDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $cutoff = time() - SettingsRegistry::TEMP_SWEEP_MIN_AGE_SECONDS;
@@ -115,12 +115,12 @@ class TempDirectorySweeper
 
             $removedFiles += $this->directoryTools->deleteTree($path)['files'];
             $removedDirs++;
-            $this->logger->debug('Removed abandoned temp directory: ' . $path, LogCategory::forClass(self::class));
+            $this->logger->debug('Removed abandoned temp folder: ' . $path, LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($removedDirs + $removedFiles + $registrySwept, sprintf(
-            'Removed %d abandoned temp directory(ies), %d scratch file(s) and %d abandoned '
-            . 'output temp file(s); %d directory(ies) still belong to a live process.',
+            'Removed %d abandoned temp folder(s), %d scratch file(s) and %d abandoned '
+            . 'output temp file(s); %d folder(s) still belong to a live process.',
             $removedDirs,
             $removedFiles,
             $registrySwept,

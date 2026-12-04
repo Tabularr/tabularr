@@ -86,6 +86,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
 
         $hidden = $this->folderState();
@@ -136,6 +137,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
                 self::createStub(FolderSetMaterializer::class),
                 self::createStub(\App\Web\Query\FolderStructureKeeper::class),
                 new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+                self::createStub(\App\Web\Query\KeptFolderViews::class),
             );
             $state = $this->folderState();
             $state->filterRules = $rules;
@@ -186,6 +188,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
                 self::createStub(FolderSetMaterializer::class),
                 self::createStub(\App\Web\Query\FolderStructureKeeper::class),
                 new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+                self::createStub(\App\Web\Query\KeptFolderViews::class),
             );
             $state = $this->folderState();
             $state->filterRules = $rules;
@@ -243,6 +246,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
         $state = $this->folderState();
         $state->filterRules = [['source' => 'general', 'field' => 'duration', 'operator' => 'is_not_null', 'values' => []]];
@@ -368,6 +372,7 @@ final class FolderInterleavedPaginatorTest extends TestCase
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         ), $log];
     }
 

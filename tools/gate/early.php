@@ -10,6 +10,10 @@ declare(strict_types=1);
  * same each time, so what it said of the target branch decides at once, and without that it is asked
  * alone. When nothing is confirmed, the processes that were ended start again, and the end of the run
  * asks every failure that has no answer.
+ *
+ * A landing lets its first phase finish after a confirmed failure, so its rejection names every failure
+ * of that phase. The processes that were ended start again, no other failure is asked, and the run ends
+ * once every unit of tier `GateUnit::FIRST` is done.
  */
 final class GateEarly
 {
@@ -33,6 +37,8 @@ final class GateEarly
     private int $judged = 0;
     private int $endings = 0;
     private float $looked = 0.0;
+    /** Whether a failure is confirmed, and the run waits only for its first phase to end. */
+    private bool $finishing = false;
 
     /**
      * @param GateRunner $beside runs what is asked again beside the rest
@@ -41,6 +47,7 @@ final class GateEarly
      * @param (Closure(): void)|null $restore puts the tree as the run found it, after processes were ended
      * @param Closure(GateFailure): bool $isOwn says whether a test that fails only beside the rest is one the run ends with
      * @param Closure(GateFailure): ?bool $onRecord says of a tool's failure whether it is the branch's, or null when only asking tells
+     * @param bool $finishesFirstPhase whether a confirmed failure lets the first phase run to its end, as a landing's does
      */
     public function __construct(
         private readonly GateCheck $check,
@@ -50,11 +57,15 @@ final class GateEarly
         private readonly ?Closure $restore,
         private readonly Closure $onRecord,
         private readonly Closure $isOwn,
+        private readonly bool $finishesFirstPhase = false,
     ) {}
 
     /** Looks at what a run has reported, and says whether it ends here. */
     public function look(GateRunner $runner, GateOutcome $outcome): bool
     {
+        if ($this->finishing) {
+            return !self::firstRemains($runner);
+        }
         if ($this->endings >= self::ENDINGS) {
             return false;
         }
@@ -77,9 +88,7 @@ final class GateEarly
             }
             $outcome->failures[] = $failure;
             if ($isTheBranchs) {
-                $outcome->ended = $failure;
-
-                return true;
+                return $this->end($failure, $runner, $outcome, false);
             }
         }
         $this->beside->step();
@@ -187,17 +196,15 @@ final class GateEarly
         $this->restore?->__invoke();
         $failure->alone = $this->check->askAlone($failure);
         if ($failure->alone === GateAnswer::Failed && ($this->isTheBranchs)($failure)) {
-            $outcome->ended = $failure;
             $outcome->failures[] = $failure;
 
-            return true;
+            return $this->end($failure, $runner, $outcome, true);
         }
         if ($failure->alone === GateAnswer::Passed && $failure->files !== [] && ($this->isOwn)($failure)) {
             $failure->message = 'It failed ' . (self::BESIDE + 1) . " times beside the other tests and passed alone. The branch adds or edits its file.\n" . $message;
-            $outcome->ended = $failure;
             $outcome->failures[] = $failure;
 
-            return true;
+            return $this->end($failure, $runner, $outcome, true);
         }
         match ($failure->alone) {
             GateAnswer::Passed => $outcome->flaky[] = $failure,
@@ -208,5 +215,36 @@ final class GateEarly
         $this->restore?->__invoke();
 
         return false;
+    }
+
+    /**
+     * Takes a confirmed failure as the one the run ends at, and says whether it ends now.
+     *
+     * While a unit of the first phase has not run to its end, a landing lets the processes that were
+     * ended start again and asks nothing more, so the end of that phase names every failure in it.
+     *
+     * @param bool $halted whether the processes were ended to ask it, which put the target branch's commit in the tree
+     */
+    private function end(GateFailure $failure, GateRunner $runner, GateOutcome $outcome, bool $halted): bool
+    {
+        $outcome->ended = $failure;
+        if (!$this->finishesFirstPhase || !self::firstRemains($runner)) {
+            return true;
+        }
+        $this->finishing = true;
+        $this->beside->stop();
+        $this->asked = [];
+        $this->waiting = [];
+        if ($halted) {
+            $this->restore?->__invoke();
+        }
+
+        return false;
+    }
+
+    /** Whether a unit of the first phase waits or runs. */
+    private static function firstRemains(GateRunner $runner): bool
+    {
+        return array_any([...$runner->waiting(), ...$runner->running()], static fn(GateUnit $unit): bool => $unit->tier === GateUnit::FIRST);
     }
 }

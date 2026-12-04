@@ -18,7 +18,7 @@
     box-sizing: border-box;
     height: var(--ctl-height-sm);
     padding: 0 var(--space-6);
-    border: 1px solid var(--border);
+    border: 1px solid var(--edge);
     border-radius: var(--ctl-radius);
     background: var(--bg-elevated);
     color: var(--text);

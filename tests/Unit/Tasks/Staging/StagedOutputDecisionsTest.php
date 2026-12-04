@@ -278,12 +278,12 @@ final class StagedOutputDecisionsTest extends TestCase
         $repository->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
         $repository->expects($this->never())->method('delete');
         $trash = self::createStub(TrashPathProvider::class);
-        $trash->method('unavailableReason')->willReturn('The trash directory does not exist: /mnt/trash.');
+        $trash->method('unavailableReason')->willReturn('The trash folder does not exist: /mnt/trash.');
 
         $result = $this->decisions($repository, trash: $trash)->reject([1], false, true);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('The trash directory does not exist: /mnt/trash.', $result->getMessage());
+        self::assertStringContainsString('The trash folder does not exist: /mnt/trash.', $result->getMessage());
         foreach ($row->files as $file) {
             self::assertFileExists($file->tempPath);
         }

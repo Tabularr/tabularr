@@ -170,6 +170,7 @@ final class GateCheck
      * @param (Closure(GateFailure): bool)|null $isOwn whether a test that fails three times beside the rest, and passes alone, ends the run
      * @param (Closure(GateFailure): ?bool)|null $onRecord says of a tool's failure whether it is the branch's, when that is known without asking
      * @param list<GateUnit>|null $tools the tools to run in place of a landing's, on files a session changed
+     * @param bool $finishesFirstPhase whether a confirmed failure lets the first phase run to its end, so the run names every failure of it
      */
     public function run(
         array $changes,
@@ -181,6 +182,7 @@ final class GateCheck
         ?Closure $onRecord = null,
         ?Closure $isOwn = null,
         ?array $tools = null,
+        bool $finishesFirstPhase = false,
     ): GateOutcome {
         $outcome = new GateOutcome();
         $began = microtime(true);
@@ -251,6 +253,7 @@ final class GateCheck
             $restore,
             $onRecord ?? static fn(GateFailure $failure): ?bool => null,
             $isOwn ?? static fn(GateFailure $failure): bool => false,
+            $finishesFirstPhase,
         );
         try {
             $runner->run($early === null ? null : static fn(): bool => $early->look($runner, $outcome));

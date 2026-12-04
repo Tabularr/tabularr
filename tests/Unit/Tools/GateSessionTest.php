@@ -73,6 +73,37 @@ final class GateSessionTest extends TestCase
      * view passed a form the landing refused. A test that names the folder and walks nothing, and
      * one that names a folder at the top of the tree, are not chosen this way.
      */
+    /**
+     * A test that lists every table of a database checks a rule against the whole schema, such as
+     * the names of tables or the confirm of a new database, so a change to the schema runs it with
+     * the guards even when more tests than the limit name what changed.
+     */
+    public function testATestThatListsEveryTableRunsWithTheGuardsWhenTheSchemaChanges(): void
+    {
+        $lists = "<?php \$db->query(\"SELECT name FROM runtime.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'\");";
+        $oneTable = "<?php \$db->querySingle(\"SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'jobs'\");";
+        $schema = ['src/Core/Database/Migration/Steps/V300Something.php'];
+
+        self::assertTrue(\GateSession::listsEveryTable($schema, $lists));
+        self::assertTrue(\GateSession::listsEveryTable(['src/Core/Database/Schema/CurrentSchema.php'], $lists));
+        self::assertFalse(\GateSession::listsEveryTable($schema, $oneTable), 'A query of one table checks no rule over the schema.');
+        self::assertFalse(\GateSession::listsEveryTable(['src/Web/Query/FolderGroupQueryBuilder.php'], $lists), 'No schema changed.');
+
+        $this->commit([
+            'tests/Unit/NamingTest.php' => $lists,
+            'tests/Unit/OneTableTest.php' => $oneTable,
+        ], 'tests');
+        $this->git('checkout', '-q', '-b', 'mine');
+        $this->commit(['src/Core/Database/Migration/Steps/V300Something.php' => "<?php\n"], 'a step');
+
+        $result = $this->gate('check');
+
+        self::assertSame(0, $result['exit'], $result['out']);
+        $ran = array_map(static fn(string $path): string => substr(basename($path, 'Test.php'), 5), glob($this->root . '/runs-*') ?: []);
+        self::assertContains('Naming', $ran, $result['out']);
+        self::assertNotContains('OneTable', $ran, $result['out']);
+    }
+
     public function testATestThatReadsTheFolderOfAChangedFileRunsWithTheGuards(): void
     {
         $this->commit([

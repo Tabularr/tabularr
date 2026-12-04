@@ -1,6 +1,6 @@
 ---
 title: Clean Up Tabularr Data
-description: Clean Up Tabularr Data deletes what Tabularr no longer needs from its data directories, applies trash retention, and measures the directory sizes.
+description: Clean Up Tabularr Data deletes what Tabularr no longer needs from its data folders, applies trash retention, and measures the folder sizes.
 order: 26
 covers:
   - task:aa11a5b7

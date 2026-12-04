@@ -268,8 +268,8 @@ final class StartupBannerBuilderTest extends TestCase
             $this->findLine($lines, 'Config File:'),
         );
         self::assertStringContainsString(
-            'Log Directory: ' . self::ABSENT_ROOT . '/logs',
-            $this->findLine($lines, 'Log Directory:'),
+            'Log Folder: ' . self::ABSENT_ROOT . '/logs',
+            $this->findLine($lines, 'Log Folder:'),
         );
 
         $db->close();
@@ -397,7 +397,7 @@ final class StartupBannerBuilderTest extends TestCase
         $labels = [
             'Version', 'Runtime', 'PHP', 'Platform', 'Processor', 'Total Memory',
             'Available Memory', 'Process', 'Log Timezone', 'Data Root', 'Config File',
-            'Log Directory', 'Database', 'Schema', 'Background Services',
+            'Log Folder', 'Database', 'Schema', 'Background Services',
         ];
 
         // Every label appears exactly once, after the 5 header lines, in order.

@@ -8,6 +8,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $DataDir,
     [Parameter(Mandatory = $true)] [string] $Checker,
     [Parameter(Mandatory = $true)] [int] $TargetDatabaseSchema,
+    [Parameter(Mandatory = $true)] [int] $TargetMinimumDatabaseSchema,
     [Parameter(Mandatory = $true)] [int] $TargetConfigSchema,
     [Parameter(Mandatory = $true)] [string] $TargetVersion,
     [Parameter(Mandatory = $true)] [string] $Report
@@ -22,7 +23,7 @@ try {
     }
 
     $env:PHPRC = Split-Path -Parent $phpIni
-    $result = @(& $frankenPhp php-cli $Checker $DataDir $TargetDatabaseSchema $TargetConfigSchema $TargetVersion)
+    $result = @(& $frankenPhp php-cli $Checker $DataDir $TargetDatabaseSchema $TargetMinimumDatabaseSchema $TargetConfigSchema $TargetVersion)
     $code = $LASTEXITCODE
     if (-not $code) { $code = 0 }
     Set-Content -LiteralPath $Report -Value ($result -join [Environment]::NewLine) -Encoding UTF8

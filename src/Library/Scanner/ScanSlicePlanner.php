@@ -251,7 +251,7 @@ final class ScanSlicePlanner
 
         $entries = @FolderListing::scan($directory);
         if ($entries === false) {
-            $this->logger->warning('Could not read directory while planning slices: ' . $directory, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read folder while planning slices: ' . $directory, LogCategory::forClass(self::class));
             return $empty;
         }
 

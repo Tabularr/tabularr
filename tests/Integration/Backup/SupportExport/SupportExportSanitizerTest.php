@@ -66,6 +66,11 @@ final class SupportExportSanitizerTest extends TestCase
         // A trigger's reference to the API token it accepts. The id points at an
         // `api_tokens` row, whose token the export rewrites, and is no token itself.
         'triggers.token_id' => 'A row id of api_tokens, not a credential.',
+        // The change journal's mark of which database it belongs to: lower(hex(randomblob(16)))
+        // made with the journal and again by each restore, which a kept Folder view compares
+        // against the copy it keeps, so it authenticates nothing.
+        'media_change_marks.token' => 'A random mark of the change journal, not a credential.',
+        'cache_folder_views.journal_token' => 'The change journal mark a kept Folder view was built under, not a credential.',
         // The FTS5 shadow tables use `key`/`value`-shaped storage internally.
         'fts5_search_entries_config.k' => 'FTS5 internal.',
         'fts5_search_people_config.k'  => 'FTS5 internal.',

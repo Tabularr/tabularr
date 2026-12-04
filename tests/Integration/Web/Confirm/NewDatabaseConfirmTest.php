@@ -39,6 +39,8 @@ final class NewDatabaseConfirmTest extends ControllerDatabaseTest
         'library_path_media_servers' => 'written from config.json at the next start',
         'library_paths' => 'written from config.json at the next start',
         'login_attempts' => 'the sign-in limit counts from zero',
+        'media_change_marks' => 'the marks of the change journal, whose new token builds every kept Folder view again',
+        'media_changes' => 'a journal of changed files, which only the kept Folder views read',
         'process_leases' => 'held only while a process runs',
         'system_backups' => 'the backup folder is indexed again',
     ];

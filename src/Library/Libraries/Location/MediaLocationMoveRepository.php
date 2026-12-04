@@ -28,8 +28,12 @@ use App\Core\Utils\RowCast;
  */
 class MediaLocationMoveRepository
 {
-    /** The plain path columns the move rewrites, as `[table, column]`. */
-    private const array PATH_COLUMNS = [
+    /**
+     * The plain path columns the move rewrites, as `[table, column]`, a table of runtime.db named
+     * with its `runtime.` prefix. {@see \App\Backup\BackupStaging} refuses a backup that holds a
+     * path with a NUL byte in any of those of tabularr.db.
+     */
+    public const array PATH_COLUMNS = [
         ['media_files', 'file_path'],
         ['media_titles', 'title_path'],
         ['nfo_files', 'file_path'],
@@ -63,8 +67,9 @@ class MediaLocationMoveRepository
      * JSON columns whose string values may name a media path, as `[table, key column, json column]`.
      * A schedule's options hold the same task options a preset does, such as a destination
      * folder, and the three tag columns hold filter rules, as a saved filter does.
+     * {@see \App\Backup\BackupStaging} reads them too.
      */
-    private const array JSON_COLUMNS = [
+    public const array JSON_COLUMNS = [
         ['schedules', 'id', 'target_paths_json'],
         ['schedules', 'id', 'options_json'],
         ['task_presets', 'id', 'options_json'],

@@ -43,7 +43,7 @@ enum TempPlacement: string
     {
         return match ($this) {
             self::Beside => 'Beside the File',
-            self::Custom => 'A Custom Directory',
+            self::Custom => 'A Custom Folder',
         };
     }
 }

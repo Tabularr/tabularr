@@ -234,6 +234,11 @@ History and Logs deletes a row that no count was stored under for
 `SettingsRegistry::SHARED_COUNT_KEEP_DAYS`, 30 days, such as one of a connection no library names any
 more, and a key a page still asks for is counted and stored again.
 
+`cache_folder_views`, `cache_folder_view_dirs`, and `cache_folder_view_members` in `runtime.db` hold the Folder
+views kept across a scan's writes, which CACHING.md "Kept Folder views" describes. `RuntimeSchema`
+creates them, and R94 adds them to an existing `runtime.db`. They are safe to empty, because a view
+that is not kept is counted the usual way.
+
 ### Change counts
 
 `Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main
@@ -268,7 +273,7 @@ total size, a Duplicate Group Size filter, and the rollups of titles and volumes
 commits to other tables. A scan that finds a file changed writes its size and time in the same
 update as the rest of the file, so it moves the count once, as before.
 
-V292 adds `idx_metadataprovider_titles_fetched`, a partial index of the fetched rows of
+V293 adds `idx_metadataprovider_titles_fetched`, a partial index of the fetched rows of
 `metadataprovider_titles` with their connection, title, provider ID, and TheTVDB and TMDB IDs,
 which the counts of Title Matching and Compare Providers read in place of a row of the table for
 each title. It leads with the connection, so a statement that names a title and a connection keeps
@@ -276,6 +281,26 @@ the table's unique index, and a database whose statistics cover the table has it
 in the step, because without a statistics row of the new index SQLite reads Compare Providers'
 second record of each title from the table. A step that drops the generated `fetched` column
 drops this index first.
+
+### Change journal
+
+`Schema\MediaChangeJournal` keeps `media_changes` in the main database, where triggers write
+the ID of each file, media item, and title whose row changes in a column a Folder view's filter can
+read, numbered by an AUTOINCREMENT sequence. A trigger writes a row only when an update gives one
+of those columns a new value, and a delete writes the ID it removes. A new file writes no row,
+because a reader takes every `media_files` ID above the highest it saw, and so a scan's inserts take
+no statement journal for a trigger. V292 creates the table and its triggers, and a fresh database
+gets them from `CurrentSchema`. The journal stays in the main database because a trigger cannot
+write to another one.
+
+`KeptFolderViews` reads the journal and prunes it, as CACHING.md "Kept Folder views" says, and
+`media_change_marks` holds the highest number pruned, so a kept view that is behind it
+knows rows it needed are gone, and a random token. A restore brings back other files with no
+journal row for any of them, so `RestoreSettlement` gives the restored file a new token, a backup
+from before V292 gets its own when the update creates the journal, and a kept view whose token
+differs is built again. SQLite refuses to drop a column a trigger names, so a schema step
+that drops a journaled column drops that table's journal triggers first and creates them again
+without the column. Renaming a column rewrites the triggers by itself.
 
 ## A replaced file
 

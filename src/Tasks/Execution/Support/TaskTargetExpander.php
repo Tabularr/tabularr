@@ -128,7 +128,7 @@ final class TaskTargetExpander
         $entries = $this->readDirectory($dir);
         if ($entries === false) {
             $this->logger->warning(
-                'Could not inspect the directory for optional sidecars: ' . $dir . '.',
+                'Could not inspect the folder for optional sidecars: ' . $dir . '.',
                 LogCategory::forClass(self::class),
             );
             return [];
@@ -145,7 +145,7 @@ final class TaskTargetExpander
         foreach ($entries as $entry) {
             if (!is_string($entry)) {
                 $this->logger->warning(
-                    'Ignored a malformed directory entry while looking for sidecars beside ' . $filePath . '.',
+                    'Ignored a malformed folder entry while looking for sidecars beside ' . $filePath . '.',
                     LogCategory::forClass(self::class),
                 );
                 continue;

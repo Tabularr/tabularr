@@ -404,9 +404,9 @@ asks for one, and a style on them reads the server path, which a filter compares
 the same files whichever form the cell shows. `FilterConditionExecutionTest` holds a style and a
 filter on each path and name field to one answer for every operator.
 
-Folder Name, Folder Path, and Root Directory are worked out from the file path and the file name by
+Folder Name, Folder Path, and Root Folder are worked out from the file path and the file name by
 `FilePathParts`, which `MediaColumnReferenceCatalog::fieldValueSql()` applies to the cell, a filter,
-and a sort alike. Root Directory is the first folder with what comes before it, `/Movies`,
+and a sort alike. Root Folder is the first folder with what comes before it, `/Movies`,
 `C:/Movies`, or `//nas/share/Movies`, which the SQL function `PATH_ROOT` answers, and it is empty
 for a file in the top folder of the path, the drive, or the share. A filter on one reads every
 file, as one on File Path does. On a large library a

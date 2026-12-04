@@ -36,7 +36,7 @@ $transcodeDirDefault = Cast::toString($transcodeDirDefault ?? '');
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <strong>Transcode Directory</strong>
+                <strong>Transcode Folder</strong>
                 <span class="settings-row-desc">Tabularr writes the videos it converts for playback in the browser to this folder. Blank uses the transcode folder under the data root.</span>
             </div>
             <div class="settings-row-value">
@@ -57,7 +57,7 @@ $transcodeDirDefault = Cast::toString($transcodeDirDefault ?? '');
                         </div>
                         <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                                 data-directory-picker hidden
-                                aria-label="Choose Transcode Directory" title="Choose directory">
+                                aria-label="Choose Transcode Folder" title="Choose a folder">
                             <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                         </button>
                     </div>

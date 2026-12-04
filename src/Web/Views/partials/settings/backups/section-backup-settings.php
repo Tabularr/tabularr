@@ -33,7 +33,7 @@ $backupDirHint = SettingsDefaultHint::of(
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <strong>Backup Directory</strong>
+                <strong>Backup Folder</strong>
                 <span class="settings-row-desc">Database backups are written here. Blank uses the backups folder under the data root.</span>
             </div>
             <div class="settings-row-value">
@@ -48,7 +48,7 @@ $backupDirHint = SettingsDefaultHint::of(
                         </div>
                         <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                                 data-directory-picker hidden
-                                aria-label="Choose Backup Directory" title="Choose directory">
+                                aria-label="Choose Backup Folder" title="Choose a folder">
                             <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                         </button>
                     </div>

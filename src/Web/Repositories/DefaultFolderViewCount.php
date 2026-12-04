@@ -48,7 +48,7 @@ final class DefaultFolderViewCount implements RunEndCount
         if ($kept->isFailure() || !$kept->getValue()) {
             return;
         }
-        $counted = $this->paginator->countView($state)->log($this->resultHandler, __METHOD__);
+        $counted = $this->paginator->countView($state, true)->log($this->resultHandler, __METHOD__);
         if ($counted->isSuccess()) {
             $totals = $counted->getValue();
             $this->logger->debug(sprintf(

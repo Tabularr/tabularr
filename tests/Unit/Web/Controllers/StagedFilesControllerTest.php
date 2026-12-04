@@ -229,7 +229,7 @@ final class StagedFilesControllerTest extends TestCase
             $response,
             500,
             'staged_reject_failed',
-            'Rejected 0 of 1. The rest stay in Staged Files: source.mkv: The staged output is outside the output temp directory: ' . $outside,
+            'Rejected 0 of 1. The rest stay in Staged Files: source.mkv: The staged output is outside the output temp folder: ' . $outside,
         );
         self::assertSame(['keep', 'original'], [file_get_contents($outside), file_get_contents($row->sourcePath)]);
     }

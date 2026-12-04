@@ -67,16 +67,16 @@ class TrashLocations
         $configured = $this->configuredRoot();
         if ($configured !== '') {
             if (!is_dir($configured)) {
-                return Result::fileSystemFailure('The trash directory does not exist: ' . $configured
+                return Result::fileSystemFailure('The trash folder does not exist: ' . $configured
                     . '. Nothing can be moved to the trash until it is back. Reconnect the drive, '
-                    . 'or set a different trash directory under ' . SettingsPath::Trash->value . '.')->withCategory(LogCategory::forClass(self::class));
+                    . 'or set a different trash folder under ' . SettingsPath::Trash->value . '.')->withCategory(LogCategory::forClass(self::class));
             }
             $detail = $this->writeAccess->notWritableDetail($configured);
             if ($detail !== null) {
                 return Result::fileSystemFailure(sprintf(
-                    'The trash directory cannot be written: %s%s Nothing can be moved to the trash '
+                    'The trash folder cannot be written: %s%s Nothing can be moved to the trash '
                     . 'until that is fixed. Check ownership and permissions on it, or set a '
-                    . 'different trash directory under ' . SettingsPath::Trash->value . '.',
+                    . 'different trash folder under ' . SettingsPath::Trash->value . '.',
                     $configured,
                     $detail === '' ? '.' : ': ' . $detail . '.',
                 ))->withCategory(LogCategory::forClass(self::class));
@@ -94,7 +94,7 @@ class TrashLocations
         $detail = $this->writeAccess->notWritableDetail($root);
         if ($detail !== null) {
             return Result::fileSystemFailure('The trash folder in ' . $root . ' cannot be written: ' . $detail
-                . '. Fix the ownership and permissions, or set a trash directory under ' . SettingsPath::Trash->value . '.')
+                . '. Fix the ownership and permissions, or set a trash folder under ' . SettingsPath::Trash->value . '.')
                 ->withCategory(LogCategory::forClass(self::class));
         }
 

@@ -44,7 +44,7 @@ The checks cover, among others:
 - A trigger that keeps refusing calls from its app, such as Sonarr with a token that was deleted. [Triggers](triggers.md#activity) says which refused calls count.
 - A notification target that keeps failing, and a script task or script target whose file changed.
 - A scan that stopped instead of marking too many of your files missing. The item names the folders and the numbers, and stays until a scan reads those folders without stopping. {setting:library.bulk_delete_guard_percent} on {page:Settings.Scanning} decides how many is too many.
-- A Temp, Trash, or *Transcode Directory* that is a library's own folder or contains one, set before *Settings* started refusing that. Tabularr keeps working with it.
+- A Temp, Trash, or *Transcode Folder* that is a library's own folder or contains one, set before *Settings* started refusing that. Tabularr keeps working with it.
 - Libraries on hold, because `config.json` would remove too many of your files when Tabularr starts. The same setting decides how many is too many. The item names the libraries and offers *Keep Held Libraries* and *Remove Held Libraries*, which [Backups](backups.md#libraries-on-hold) explains.
 - On Windows, a media tool Tabularr installed that is older than the version this build of Tabularr would install. The item's link opens {page:Settings.Tools}, where you update it.
 - Damage SQLite reported in a database file. A read that failed can't say whether the damage is in `tabularr.db` or in `runtime.db`, so the item names both until {task:a5f0a296} checks each file and names the damaged one. For `tabularr.db` it then says to restore a recent backup. For `runtime.db`, which a backup doesn't hold, it says to restart Tabularr, which sets the damaged file aside and starts a new one, as [Optimize Databases](../system-tasks/optimize-databases.md) explains.
@@ -61,7 +61,7 @@ Some items can be dismissed, and a dismissed item comes back if the problem happ
 | Database | The size of the main database file |
 | Latest Backup | When the newest backup on {page:Settings.Backups} was taken |
 | Trash | The size of the trash at its last measurement |
-| Directories Measured | When the folder sizes were last measured |
+| Folders Measured | When the folder sizes were last measured |
 
 Folder sizes aren't live. {task:aa11a5b7} measures them on its daily schedule, and *Measure Now* runs {task:82ba9f5d} right away without deleting anything.
 

@@ -13,7 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v291 to v292: an index of the fetched rows of `metadataprovider_titles`, which the counts of
+ * v292 to v293: an index of the fetched rows of `metadataprovider_titles`, which the counts of
  * Metadata Matches read in place of the rows themselves.
  *
  * Title Matching counts the titles each provider holds a fetched row for, and Compare Providers
@@ -37,7 +37,7 @@ use App\Core\Models\Result;
  * The step changes no row. One transaction covers it, so a failure changes nothing, and a second
  * run finds the index and does not make it again.
  */
-final class V292MatchesFetchedIndex implements MigrationStep
+final class V293MatchesFetchedIndex implements MigrationStep
 {
     /**
      * The index this step makes, copied from
@@ -49,7 +49,7 @@ final class V292MatchesFetchedIndex implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 292;
+        return 293;
     }
 
     public function describe(): string

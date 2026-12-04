@@ -105,7 +105,7 @@ final class SupportLogsExportSystemTaskTest extends TestCase
         } finally {
             restore_error_handler();
         }
-        $reason = 'Failed to create the support export directory: ' . $directory;
+        $reason = 'Failed to create the support export folder: ' . $directory;
 
         self::assertTrue($result->isRuntimeFailure());
         self::assertSame([$reason, 'SupportLogsExportSystemTask'], [$result->getMessage(), $result->getCategory()]);

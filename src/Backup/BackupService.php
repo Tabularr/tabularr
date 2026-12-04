@@ -551,7 +551,7 @@ class BackupService
     {
         $query = $db->query('SELECT id, backup_path FROM system_backups');
         if ($query === false) {
-            $this->logger->warning('Could not read indexed backup paths; skipping directory adoption.', LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read indexed backup paths; skipping folder adoption.', LogCategory::forClass(self::class));
             return null;
         }
 
@@ -653,7 +653,7 @@ class BackupService
         $db = $this->mainDatabase->getDb();
         $backupDir = $this->getBackupDir();
         if (!is_dir($backupDir) && !@mkdir($backupDir, 0777, true) && !is_dir($backupDir)) {
-            return Result::fileSystemFailure('Failed to create backup directory: ' . $backupDir . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create backup folder: ' . $backupDir . ': ' . PhpErrorMessage::last('the system gave no reason'))->withCategory(LogCategory::forClass(self::class));
         }
 
         // Refused before the copy rather than during it. A backup of a real library is
@@ -662,9 +662,9 @@ class BackupService
         $notWritable = $this->directoryWriteAccess->notWritableDetail($backupDir);
         if ($notWritable !== null) {
             return Result::fileSystemFailure(sprintf(
-                'The backup directory cannot be written: %s%s No backup can be created until '
+                'The backup folder cannot be written: %s%s No backup can be created until '
                 . 'that is fixed. Check ownership and permissions on it, or set a different '
-                . 'backup directory in ' . SettingsPath::Backups->value . '.',
+                . 'backup folder in ' . SettingsPath::Backups->value . '.',
                 $backupDir,
                 $notWritable === '' ? '.' : ': ' . $notWritable . '.',
             ))->withCategory(LogCategory::forClass(self::class));
@@ -866,7 +866,7 @@ class BackupService
         if ($placed->isFailure()) {
             $this->cleanupFailedBackup($db, $backupId);
 
-            return Result::fileSystemFailure('The backup could not be moved into the backup directory ' . $backupDir . '. ' . ReaderMessage::of($placed))
+            return Result::fileSystemFailure('The backup could not be moved into the backup folder ' . $backupDir . '. ' . ReaderMessage::of($placed))
                 ->withCause($placed)->withCategory(LogCategory::forClass(self::class));
         }
         $backupPath = $placed->getValue();
@@ -2003,7 +2003,8 @@ class BackupService
 
         $toDelete = [];
         $kept = 0;
-        $newestUpdateBackupSeen = false;
+        /** @var list<SystemBackup> $counted The rows that take a place among the N, newest first. */
+        $counted = [];
         // Every file a row that stays names. Two rows can name one file, as a restored
         // database's rows can, and the file goes only with the last of them.
         /** @var array<string, true> $staying */
@@ -2036,12 +2037,16 @@ class BackupService
                 $this->logger->verbose('Retention does not count backup #' . $backup->id . ', because Restore would refuse it: ' . $refusal . ': ' . $backup->backupPath, LogCategory::forClass(self::class));
                 continue;
             }
-            // The newest backup an update made before it changed the database is the one an older
-            // version offers to restore, so it stays outside the count until the next update's
-            // backup replaces it, and then counts like any other backup.
-            if (!$newestUpdateBackupSeen && $backup->isRestorable() && is_file($backup->backupPath)
-                && PreUpdateBackupName::parse(basename($backup->backupPath)) !== null) {
-                $newestUpdateBackupSeen = true;
+            $counted[] = $backup;
+        }
+        $result->finalize();
+
+        // The newest backup an update made before it changed the database is the one an older
+        // version offers to restore, so it stays outside the count until the next update's
+        // backup replaces it, and then counts like any other backup.
+        $keptUpdateBackup = self::newestUpdateBackup($counted);
+        foreach ($counted as $backup) {
+            if ($backup === $keptUpdateBackup) {
                 $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
                 $this->logger->verbose('Retention keeps backup #' . $backup->id . ' outside the count, because it is the newest backup made before an update: ' . $backup->backupPath, LogCategory::forClass(self::class));
                 continue;
@@ -2060,7 +2065,6 @@ class BackupService
                 $kept++;
             }
         }
-        $result->finalize();
 
         foreach ($toDelete as $backup) {
             if ($backup->id < 1) {
@@ -2084,6 +2088,33 @@ class BackupService
             }
             $this->logger->info('Pruned old backup #' . $backup->id . ': ' . $backup->backupPath, LogCategory::forClass(self::class));
         }
+    }
+
+    /**
+     * The backup an update made that an older version offers to restore, which is the newest by
+     * the date in its name, as {@see \App\Backup\Recovery\NewerDataRestore::offer()} reads it. The
+     * row's date does not decide, because the row of a backup made with a name given by hand is
+     * dated when it was made, so one named like an update's backup with an older date in its name
+     * would take the kept place. Of two with the same date in their names, the newer row is kept.
+     *
+     * @param list<SystemBackup> $backups Newest row first.
+     */
+    private static function newestUpdateBackup(array $backups): ?SystemBackup
+    {
+        $newest = null;
+        $newestMadeAt = 0;
+        foreach ($backups as $backup) {
+            $name = PreUpdateBackupName::parse(basename($backup->backupPath));
+            if ($name === null || !$backup->isRestorable() || !is_file($backup->backupPath)) {
+                continue;
+            }
+            if ($newest === null || $name->madeAt > $newestMadeAt) {
+                $newest = $backup;
+                $newestMadeAt = $name->madeAt;
+            }
+        }
+
+        return $newest;
     }
 
     /**
