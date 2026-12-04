@@ -206,7 +206,9 @@ final class MacosRuntimeTest extends TestCase
             self::markTestSkipped('No bash on this host to run the build script\'s function with.');
         }
         $script = (string) file_get_contents(dirname(__DIR__, 3) . '/' . self::BUILD);
-        self::assertSame(1, preg_match('/^sdk_version\(\) \{\n.*?\n\}\n/ms', $script, $function), 'build-frankenphp.sh has no sdk_version function');
+        if (preg_match('/^sdk_version\(\) \{\n.*?\n\}\n/ms', $script, $function) !== 1) {
+            self::fail('build-frankenphp.sh has no sdk_version function');
+        }
         self::assertStringContainsString('echo "SDK $(sdk_version)"', $script);
 
         $bin = $this->dir . '/bin';
