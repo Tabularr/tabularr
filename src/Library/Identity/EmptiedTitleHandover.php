@@ -107,11 +107,13 @@ class EmptiedTitleHandover
         }
 
         // A row whose two items lie in one title moved nothing between titles, so it is settled
-        // with the rows of the emptied titles.
+        // with the rows of the emptied titles. The emptied titles are a set, because a music
+        // library's title depth fix leaves a row for every track of thousands of artists.
         $settled = $gone;
+        $isEmptied = array_flip($emptiedIds);
         foreach ($rows as $row) {
             $from = $titleOf[$row->fromItemId] ?? 0;
-            if ($from !== 0 && ($from === ($titleOf[$row->toItemId] ?? 0) || in_array($from, $emptiedIds, true))) {
+            if ($from !== 0 && ($from === ($titleOf[$row->toItemId] ?? 0) || isset($isEmptied[$from]))) {
                 $settled[] = $row;
             }
         }
@@ -119,6 +121,7 @@ class EmptiedTitleHandover
         if ($forgotten->isFailure()) {
             return $forgotten;
         }
+
         return Result::successWithInt($handed->getValue(), sprintf('%d new title(s) took the matches of an emptied title.', $handed->getValue()), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
@@ -165,12 +168,13 @@ class EmptiedTitleHandover
             return $paths;
         }
         $pathOf = $paths->getValue();
+        $isEmptied = array_flip($emptied->getValue());
 
         $waited = [];
         foreach ($rows as $row) {
             $from = $titleOf[$row->fromItemId] ?? 0;
             $path = $pathOf[$titleOf[$row->toItemId] ?? 0] ?? '';
-            if ($from === 0 || in_array($from, $emptied->getValue(), true) || $path === '') {
+            if ($from === 0 || isset($isEmptied[$from]) || $path === '') {
                 continue;
             }
             foreach ($walkedToTheEnd as $root) {
