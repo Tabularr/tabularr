@@ -8,10 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Performance — Two Folder View pages opened at once seldom wait for each other.** A page that
-  waits for another page's count of the same view now shares one of 256 locks rather than 16, so
-  two different views rarely wait for each other. Prune History and Logs also deletes the counts
-  Tabularr stores for the top bar and the pages that nothing has counted again for 30 days.
+- **Performance — Two different Folder views opened at once seldom wait for each other.** The page
+  that counts a view holds one of 256 locks rather than one of 16, so a page of another view
+  rarely waits for that count. Prune History and Logs also deletes the counts Tabularr stores for
+  the top bar and the pages that nothing has counted again for 30 days.
 - **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
   Setup's *Automation* step and choosing *Update Webhooks* on the Status page used to wait for
   every Sonarr, Radarr, Lidarr, and Bazarr before the page answered, so three apps that never
