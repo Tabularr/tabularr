@@ -3784,7 +3784,7 @@ final class PlexSyncServiceTest extends TestCase
     {
         return $this->getMockBuilder(PlexApiClient::class)
             ->setConstructorArgs([$logger, $http])
-            ->onlyMethods(['getIdentity', 'getFolderWatchStatus', 'getSections', 'getAllLeaves', 'getChildren', 'getSectionItems', 'getMetadataBatch'])
+            ->onlyMethods(['getIdentity', 'getFolderWatchStatus', 'getSections', 'getAllLeaves', 'getChildren', 'getSectionItems', 'getMetadataBatch', 'getSectionEpisodeOrder'])
             ->getMock();
     }
 
