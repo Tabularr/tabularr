@@ -64,6 +64,7 @@ final class FolderInterleavedPaginatorWindowTest extends TestCase
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
         $this->table = new MediaTableRepository(
             new \App\Core\Utils\SystemMonotonicClock(),
@@ -404,6 +405,7 @@ final class FolderInterleavedPaginatorWindowTest extends TestCase
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
         $result = $paginator->fetch($this->state(1, ''), []);
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -436,6 +438,7 @@ final class FolderInterleavedPaginatorWindowTest extends TestCase
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
         $result = $paginator->fetch($this->state(1, ''), []);
         self::assertTrue($result->isSuccess(), $result->getMessage());

@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Database\Schema;
+
+/**
+ * The `media_changes` table of the main database, where triggers write the id of each file,
+ * media item, and title whose row changes in a way a Folder view's filter can read, so a count kept
+ * of a view is brought up to date from the files that changed since, rather than counted again,
+ * see {@see \App\Web\Query\KeptFolderViews}.
+ *
+ * Each row names one changed row by its kind, {@see FILE}, {@see ITEM}, or {@see TITLE}, and its id,
+ * and rows are numbered by an AUTOINCREMENT sequence, so a reader that applied the rows up to one
+ * number reads only the rows after it. An update writes a row only when it gives one of the table's
+ * listed columns a new value, so a scan that writes a file with the values it holds writes none,
+ * and a delete writes the id it removes. A new file writes no row, because media_files counts its
+ * ids by its own AUTOINCREMENT sequence and a reader takes every file above the highest id it saw;
+ * no trigger on its inserts keeps each insert from taking a statement journal, see
+ * {@see TableChangeCounts}. A new media item or title changes no file until a file names it, which
+ * writes a row of that file, while a new link from a media item to an entry writes the item's id.
+ *
+ * `media_change_marks` holds the highest number pruned, so a reader that applied fewer
+ * rows than that knows rows it needed are gone and counts its view again. It also holds a random
+ * token, which a reader keeps beside what it applied. A restore brings back other files without a
+ * row for any of them, so `App\Backup\RestoreSettlement` gives the restored file a new token
+ * with {@see RENEW_TOKEN}, and a backup from before the journal gets a token of its own when the
+ * journal is created, so either way a reader finds a token it did not keep and counts its view
+ * again.
+ *
+ * SQLite refuses to drop a column a trigger names, so a migration step that drops one of the
+ * listed columns drops that table's journal triggers first and creates them again afterwards
+ * without the column, while renaming a column rewrites the triggers by itself.
+ */
+final class MediaChangeJournal
+{
+    /** Gives the journal a new token, which a restore does so no reader keeps what it applied before. */
+    public const string RENEW_TOKEN = 'UPDATE media_change_marks SET token = lower(hex(randomblob(16))) WHERE id = 1';
+
+    /** A row of `media_files`, named by its id. */
+    public const int FILE = 0;
+
+    /** A row of `media_items`, whose files are those that name it. */
+    public const int ITEM = 1;
+
+    /** A row of `media_titles`, whose files are those of its media items. */
+    public const int TITLE = 2;
+
+    /**
+     * The tables whose changes are written: for each, the kind and the column naming the row, the
+     * columns whose new value writes a row, and whether an insert writes one. A filter that reads
+     * another column of these tables is not kept by the journal.
+     *
+     * @var array<string, array{kind: int, key: string, columns: list<string>, inserts: bool}>
+     */
+    public const array TABLES = [
+        'media_files' => [
+            'kind' => self::FILE,
+            'key' => 'id',
+            'columns' => ['id', 'media_item_id', 'library_id', 'file_path', 'filename', 'file_extension', 'file_size', 'file_mtime', 'edge_hash', 'deleted_at', 'deleted_reason', 'created_at'],
+            'inserts' => false,
+        ],
+        'media_items' => [
+            'kind' => self::ITEM,
+            'key' => 'id',
+            'columns' => ['id', 'media_title_id', 'part_number', 'kind', 'created_at', 'extra_key'],
+            'inserts' => false,
+        ],
+        'media_titles' => [
+            'kind' => self::TITLE,
+            'key' => 'id',
+            'columns' => ['id', 'title', 'title_normalized', 'title_path', 'release_year', 'tvdb_id', 'tmdb_id', 'imdb_id', 'tvmaze_id', 'kind', 'created_at', 'artist', 'musicbrainz_artist_id', 'musicbrainz_release_group_id', 'musicbrainz_release_id', 'added_at'],
+            'inserts' => false,
+        ],
+        'media_entry_items' => [
+            'kind' => self::ITEM,
+            'key' => 'media_item_id',
+            'columns' => ['media_entry_id', 'media_item_id', 'media_title_id', 'position', 'created_at'],
+            'inserts' => true,
+        ],
+    ];
+
+    /**
+     * The statements that create the journal, its pruned mark, and the triggers of every table in
+     * `$tables`, in the shape of {@see TABLES}. Each can run again and then changes nothing.
+     *
+     * @param array<string, array{kind: int, key: string, columns: list<string>, inserts: bool}> $tables
+     * @return list<string>
+     */
+    public static function statements(array $tables = self::TABLES): array
+    {
+        $statements = [
+            'CREATE TABLE IF NOT EXISTS media_changes (
+                seq    INTEGER PRIMARY KEY AUTOINCREMENT,
+                kind   INTEGER NOT NULL,
+                ref_id INTEGER NOT NULL
+            )',
+            'CREATE TABLE IF NOT EXISTS media_change_marks (
+                id      INTEGER PRIMARY KEY CHECK (id = 1),
+                through INTEGER NOT NULL,
+                token   TEXT    NOT NULL
+            )',
+            'INSERT OR IGNORE INTO media_change_marks (id, through, token) VALUES (1, 0, lower(hex(randomblob(16))))',
+        ];
+        foreach ($tables as $table => $spec) {
+            $kind = $spec['kind'];
+            $key = $spec['key'];
+            $changed = implode(' OR ', array_map(static fn(string $column): string => "OLD.{$column} IS NOT NEW.{$column}", $spec['columns']));
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_updated AFTER UPDATE OF " . implode(', ', $spec['columns']) . " ON {$table}
+                WHEN {$changed}
+                BEGIN
+                    INSERT INTO media_changes (kind, ref_id) SELECT {$kind}, NEW.{$key} WHERE NEW.{$key} IS NOT NULL;
+                    INSERT INTO media_changes (kind, ref_id) SELECT {$kind}, OLD.{$key} WHERE OLD.{$key} IS NOT NULL AND OLD.{$key} IS NOT NEW.{$key};
+                END";
+            $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_deleted AFTER DELETE ON {$table}
+                WHEN OLD.{$key} IS NOT NULL
+                BEGIN
+                    INSERT INTO media_changes (kind, ref_id) VALUES ({$kind}, OLD.{$key});
+                END";
+            if ($spec['inserts']) {
+                $statements[] = "CREATE TRIGGER IF NOT EXISTS media_changes_{$table}_inserted AFTER INSERT ON {$table}
+                    WHEN NEW.{$key} IS NOT NULL
+                    BEGIN
+                        INSERT INTO media_changes (kind, ref_id) VALUES ({$kind}, NEW.{$key});
+                    END";
+            }
+        }
+
+        return $statements;
+    }
+}

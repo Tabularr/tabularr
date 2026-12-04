@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
+  batch of files a scan saves used to make Tabularr count the whole view again, so on a library
+  of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
+  seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
+  Folder View opened during a scan and counts again only the files that changed since, so every
+  page after the first opens in about 300 ms and shows the same counts a full count does. The
+  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
+  once.
 - **UI — The slim band covers the library band too, so the media table stays where it is.** With
   Band Height set to Slim, the band above the media table was one 44 px line for a file or a
   selection but went back to the 122 px library band whenever nothing was selected, so the table

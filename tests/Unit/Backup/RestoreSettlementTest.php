@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Backup;
 
 use App\Backup\RestoreSettlement;
+use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
 use App\Core\Utils\Cast;
@@ -69,6 +70,24 @@ final class RestoreSettlementTest extends TestCase
         self::assertTrue($settled->isSuccess(), $settled->getMessage());
         self::assertSame(0, $settled->getValue());
         self::assertSame(12, Cast::toInt($this->read($path, "SELECT seq FROM sqlite_sequence WHERE name = 'media_files'")));
+    }
+
+    /** The restored file's change journal gets a new token, so no Folder view kept of the replaced database is read. */
+    public function testTheChangeJournalGetsANewToken(): void
+    {
+        $path = $this->createTemporaryDirectory('settle-journal') . '/journal.db';
+        $db = new SqliteConnection($path);
+        foreach (MediaChangeJournal::statements([]) as $sql) {
+            $db->exec($sql);
+        }
+        $db->close();
+        $before = $this->read($path, 'SELECT token FROM media_change_marks');
+
+        $settled = RestoreSettlement::settle($path, []);
+
+        self::assertTrue($settled->isSuccess(), $settled->getMessage());
+        self::assertIsString($before);
+        self::assertNotSame($before, $this->read($path, 'SELECT token FROM media_change_marks'));
     }
 
     public function testTheFloorsOfTheFilesAreTheHigherOfTheOutgoingSequencesAndTheRuntimeIds(): void
