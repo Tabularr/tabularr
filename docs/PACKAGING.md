@@ -120,7 +120,7 @@ the script asks with this menu:
   the check until that runtime and its sources tar are copied in.
 - `release` builds, in one run, every file `tools/prepare-release.php` requires that a Windows PC
   can build: the four packages, the macOS server tarball, the image for both architectures, and
-  the sources archive of the Windows and macOS runtimes, which `deploy/notices/runtime-sources.py`
+  the sources archive of the Windows runtime, which `deploy/notices/runtime-sources.py`
   writes with Python 3.9 or later. It carries the provider keys and builds from the pinned
   runtimes and a fresh `vendor/`, so it refuses `-WithoutProviderKeys`, `-SkipComposer`, `-Arch`,
   the options that name a runtime, and a checkout with uncommitted changes, whose files
@@ -522,18 +522,16 @@ differ anywhere else, the script stops, and nothing is pinned.
 `python deploy/macos/pin-runtime.py deploy/macos/dist/frankenphp-mac-arm64` makes the pin, and the rest
 follows it.
 
-| What reads the pin | With this project's runtime |
+| What reads the pin | What it does with it |
 |---|---|
 | `fetch-runtime.sh` | takes `deploy/macos/dist`, then the release, and never upstream |
-| `THIRD-PARTY-NOTICES.txt` | has a section of the macOS runtime, and none of FrankenPHP's macOS libraries |
+| `THIRD-PARTY-NOTICES.txt` | has a section of the macOS runtime, and `deploy/notices/build.py` refuses a pin that names FrankenPHP's own macOS release, which no package ships |
 | The sources archives | `frankenphp-mac-arm64-sources.tar` is the macOS runtime's, as the build writes it. `frankenphp-<version>-windows-sources.tar` is the Windows one's |
 | `tools/prepare-release.php` | wants all three files, and publishes the runtime as `frankenphp-<version>-tabularr-mac-arm64` |
 
-Of the 18 sources the archive holds for both of FrankenPHP's files, 8 stay for the Windows one:
-FrankenPHP, PHP, and the six of `winlibs`. The ten of the macOS release go: StaticPHP at that release's
-commit, JBIG-KIT, GMP, libiconv, gettext, libidn2, libunistring, QDBM, libheif, and libde265. The
-macOS build's own archive holds its 26 sources, libiconv and PHP among them, with FrankenPHP, StaticPHP,
-the recipe, and the scripts.
+The Windows runtime's archive holds 9 sources: FrankenPHP, PHP, and the seven of `winlibs`. The macOS
+build's own archive holds its 26 sources, libiconv and PHP among them, with FrankenPHP, StaticPHP, the
+recipe, and the scripts.
 
 A changed runtime gives the server bundle a new signature on the Homebrew route, so macOS asks each user
 again for the folders they allowed. `MacosPayloadTest` holds the SHA-256 for that reason, and
@@ -548,11 +546,12 @@ update feed name none of them.
 | File of the release | Holds |
 |---|---|
 | `frankenphp-<version>-windows-x86_64.zip` | The zip the Windows installer is built from |
-| `frankenphp-<version>-mac-arm64` | The binary the macOS tarball is built from, with `tabularr-` in its name when this project built it |
-| `frankenphp-<version>-windows-mac-sources.tar` | The sources the licenses ask for, about 121 MB. With this project's macOS runtime it is `-windows-sources.tar`, about 92 MB, and `frankenphp-mac-arm64-sources.tar`, about 232 MB, beside it |
+| `frankenphp-<version>-tabularr-mac-arm64` | The macOS runtime this project builds, which the macOS tarball is built from |
+| `frankenphp-<version>-windows-sources.tar` | The sources the Windows zip's licenses ask for, about 92 MB |
+| `frankenphp-mac-arm64-sources.tar` | Every source of the macOS runtime, with its recipe, about 232 MB |
 | `THIRD-PARTY-NOTICES.txt` | The license texts, as the tagged commit has them |
 
-The names are `published_as` and `sources` in `deploy/frankenphp.json` and those under `archives` in
+The names are `published_as` and `sources` in `deploy/frankenphp.json` and the one under `archive` in
 `deploy/notices/runtime-sources.json`, beside each file's SHA-256. `SHA256SUMS` lists all of them, and
 its signature covers them.
 
@@ -582,22 +581,22 @@ from the last release that carries it and pass its folder as another `--from`.
 | FrankenPHP, Caddy, Go modules, and most C libraries | MIT, BSD, Apache-2.0, and the like | The license text and the notices | `THIRD-PARTY-NOTICES.txt`, and `readme-redist-bins.txt` inside the Windows zip |
 | PHP, from 8.6 on | BSD-3-Clause | The license text and the copyright notice | `THIRD-PARTY-NOTICES.txt`, and `license.txt` inside the zip |
 | cairo's arc code in PHP's GD, in every runtime | MPL-1.1, which Tabularr chooses from LGPL-2.1-only OR MPL-1.1 | The source of that file, which PHP's source holds | Each runtime's sources archive |
-| PHP's libmbfl, in both | LGPL-2.1-only | The sources from the place the binary comes from | The sources archive |
-| PHP's libbcmath, in both | LGPL-2.1-or-later | The same | The sources archive |
-| GNU libiconv, libintl, and QDBM, in both. libheif in the zip's `php_gd.dll`, which the installer ships. GMP, libidn2, libunistring, libheif, and libde265 in FrankenPHP's macOS release. GLib, Enchant, and MPIR in the zip | LGPL, 2.1 or 3 or later | The same | The sources archive |
-| JBIG-KIT, in FrankenPHP's macOS release | GPL-2.0-or-later | The sources, and the GPL's terms for the whole binary, which PHP's license before 8.6 does not allow | The sources archive holds the sources. "The macOS build" leaves it out |
+| PHP's libmbfl, in both runtimes | LGPL-2.1-only | The sources from the place the binary comes from | Each runtime's sources archive |
+| PHP's libbcmath, in the Windows zip | LGPL-2.1-or-later | The same | The Windows runtime's sources archive |
+| GNU libiconv, libintl, and QDBM in the Windows zip, libheif in its `php_gd.dll`, which the installer ships, and GLib, Enchant, and MPIR in the zip | LGPL, 2.1 or 3 or later | The same | The Windows runtime's sources archive |
+| GNU libiconv in the macOS runtime | LGPL-2.1-or-later | The same | `frankenphp-mac-arm64-sources.tar` |
 
 An address of another project meets the LGPL from version 3 on, and libmbfl has no "or later". So the
-archive holds the sources themselves, and no one has to answer a written offer. It also holds PHP,
-FrankenPHP, and StaticPHP, which a rebuild with a changed library starts from. The libraries whose
+Windows runtime's archive holds the sources themselves, and no one has to answer a written offer. It
+also holds PHP and FrankenPHP, which a rebuild with a changed library starts from. The libraries whose
 licenses ask for no sources are not in it.
 
-`deploy/notices/runtime-sources.json` pins each source by address and SHA-256, and the archive for
-either macOS runtime by its own. `python deploy/notices/runtime-sources.py` builds the same bytes on every machine, and
-refuses any others. A move of FrankenPHP or PHP, or a change of a GPL or LGPL library in
-`components.json`, lists the new sources and runs it with `--pin`. `FrankenPhpPinTest` fails until
-then. The versions come from the zip's `extras/sbom/php.cdx.json`, whose libraries are the tags of
-github.com/winlibs, and from `components.json` for macOS.
+`deploy/notices/runtime-sources.json` pins each source of the Windows runtime by address and SHA-256,
+and the archive by its own. `python deploy/notices/runtime-sources.py` builds the same bytes on every
+machine, and refuses any others. A move of FrankenPHP or PHP, or a change of a GPL or LGPL library of
+the Windows zip, lists the new sources and runs it with `--pin`. `FrankenPhpPinTest` fails until then.
+The versions come from the zip's `extras/sbom/php.cdx.json`, whose libraries are the tags of
+github.com/winlibs.
 
 ### Runtime updates
 

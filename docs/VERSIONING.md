@@ -319,7 +319,7 @@ the tag, so the procedure above comes first. Then everything is built from the t
 `deploy/build.ps1 -Target release`, which is Everything a release needs in the menu of
 `deploy\build.cmd`, on a computer where `TABULARR_WINDOWS_SIGNING` names the signing file, so
 the Windows Setup and every program and library it installs are signed. It writes `<file>.build.json` beside each package and image with its version,
-commit, and SHA-256, and it writes the sources archive of the Windows and macOS runtimes with
+commit, and SHA-256, and it writes the sources archive of the Windows runtime with
 `deploy/notices/runtime-sources.py`, which stays the same until a pin moves. It ends by naming what
 the release still needs, which [PACKAGING.md](PACKAGING.md#install-shapes) lists, such as the Mac
 disk image, which `deploy/macos/build-app.sh` makes on a Mac.

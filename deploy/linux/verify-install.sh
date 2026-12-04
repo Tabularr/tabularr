@@ -529,7 +529,7 @@ if row T2; then
     if is_container; then
         leaked="$($(runtime) run --rm --entrypoint /bin/sh "$IMAGE" -c 'ls -A /app/data /app/config.json /app/tests /app/docs 2>/dev/null' 2>/dev/null)"
         deploy_extra="$($(runtime) run --rm --entrypoint /bin/sh "$IMAGE" -c 'ls -A /app/deploy' 2>/dev/null \
-            | grep -Ev '^(run-app\.sh|php\.posix\.ini|check-runtime-extensions\.php|docker)$' || true)"
+            | grep -Ev '^(run-app\.sh|php\.posix\.ini|check-runtime-extensions\.php|notify-status\.php|docker)$' || true)"
         if [ -n "$leaked" ]; then
             fail "artifact hygiene: the image carries data/, config.json, tests/ or docs/"
         elif [ -n "$deploy_extra" ]; then
@@ -1680,10 +1680,12 @@ probe_allow_library_writes() {
 # what the run said. The probe has no library, so --outside-library makes /media a work folder.
 # The folder is named rather than the file, because a folder the account cannot open is what
 # these rows look for. Merge Duplicates Only merges nothing on its own, so the run turns on
-# Merge Duplicate Cues too.
+# Merge Duplicate Cues too, and Merge Duplicate Cues does nothing while its master switch,
+# Merge and Split Cues, is off, which it is by default, so the run turns that on as well.
 probe_fix_srt() {
     $(runtime) exec -u "$2" "$1" /usr/local/bin/frankenphp php-cli /app/bin/run.php \
         --run fix-subtitle-files --dir /media --outside-library \
+        --option modify_lines=true \
         --option only_merge_duplicate=true --option merge_repeating_lines=true \
         --option clean_first=false 2>&1 || true
 }

@@ -10,10 +10,8 @@ The file has three kinds of source:
   `cargo metadata` in desktop/, for the Rust crates in the desktop window.
 - frankenphp-go-modules-linux.txt, the Go modules of the Linux x86_64 runtime the .rpm ships.
 
-components.json says some things twice, because the Mac app carries either FrankenPHP's own macOS
-release or the runtime deploy/macos/build-frankenphp.sh builds, whichever deploy/frankenphp.json pins.
-A section, or a paragraph of an intro written as an object, with `when` is printed for that one alone,
-and a `where` written as an object gives both.
+components.json describes the macOS runtime deploy/macos/build-frankenphp.sh builds, which is the one
+the Mac app carries, so the build refuses a deploy/frankenphp.json whose macOS pin names no build.
 
 The build also writes the License tag of deploy/rpm/tabularr.spec: Tabularr's own license and
 then every license of the sections whose `rpm` is true, sorted. A Go module counts only when the
@@ -160,24 +158,11 @@ def terms(expression, owner):
     return out
 
 
-def mac_runtime():
-    """Which macOS runtime the pin names, the one this project built or FrankenPHP's release."""
-    pin = json.loads(read(os.path.join(ROOT, 'deploy', 'frankenphp.json')))
-    return 'macos-built' if 'build' in pin['macos'] else 'macos-upstream'
-
-
-def for_runtime(data, runtime):
-    """The components as they stand for one macOS runtime."""
-    sections = []
-    for section in data['sections']:
-        if section.get('when', runtime) != runtime:
-            continue
-        section['intro'] = [p if isinstance(p, str) else p['text'] for p in section['intro'] if isinstance(p, str) or p['when'] == runtime]
-        for c in section.get('components', []):
-            if isinstance(c.get('where'), dict):
-                c['where'] = c['where'][runtime]
-        sections.append(section)
-    return {**data, 'sections': sections}
+def require_built_mac_runtime(frankenphp):
+    """Stops the build when the macOS pin is FrankenPHP's own release, which no notice describes."""
+    if 'build' not in frankenphp['macos']:
+        sys.exit('deploy/frankenphp.json pins a macOS runtime that deploy/macos/build-frankenphp.sh did not build, '
+                 'and components.json describes only the built one. Read README.md.')
 
 
 def component_terms(c):
@@ -455,8 +440,9 @@ def zip_files(path, version, pattern):
 
 
 def build():
-    data = for_runtime(json.loads(read(os.path.join(HERE, 'components.json'))), mac_runtime())
+    data = json.loads(read(os.path.join(HERE, 'components.json')))
     frankenphp = json.loads(read(os.path.join(ROOT, 'deploy', 'frankenphp.json')))
+    require_built_mac_runtime(frankenphp)
     for path in (GO_MODULES, GO_MODULES_LINUX):
         pinned = read(path).split('\n', 1)[0]
         if f'FrankenPHP {frankenphp["version"]}' not in pinned:
