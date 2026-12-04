@@ -63,6 +63,7 @@ final class FolderInterleavedPaginatorWindowTest extends TestCase
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($database, new SqliteRunnerFactory(), $logger, new ResultHandler($logger))),
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
         );
         $this->table = new MediaTableRepository(
             new \App\Core\Utils\SystemMonotonicClock(),
@@ -402,6 +403,7 @@ final class FolderInterleavedPaginatorWindowTest extends TestCase
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($main, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class), new ResultHandler(self::createStub(LoggerInterface::class)))),
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
         );
         $result = $paginator->fetch($this->state(1, ''), []);
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -433,6 +435,7 @@ final class FolderInterleavedPaginatorWindowTest extends TestCase
             new \App\Web\Query\TransientCountMemo(new \App\Core\Database\Changes\ConnectionChangeProbe($main, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class), new ResultHandler(self::createStub(LoggerInterface::class)))),
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
         );
         $result = $paginator->fetch($this->state(1, ''), []);
         self::assertTrue($result->isSuccess(), $result->getMessage());

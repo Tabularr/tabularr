@@ -12,6 +12,7 @@ use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
 use App\Web\Models\MediaQueryState;
+use App\Web\Query\FolderCountLock;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\FolderSetMaterializer;
 use App\Web\Query\MediaTableQueryBuilder;
@@ -49,7 +50,7 @@ final class FolderCountFreshnessTest extends LibraryMutationDatabaseTest
     }
 
     /** A paginator with a memo of its own, as each FrankenPHP worker has one over the shared database. */
-    private function worker(): FolderInterleavedPaginator
+    private function worker(?FolderCountLock $lock = null): FolderInterleavedPaginator
     {
         return new FolderInterleavedPaginator(
             new SystemMonotonicClock(),
@@ -64,7 +65,51 @@ final class FolderCountFreshnessTest extends LibraryMutationDatabaseTest
             new TransientCountMemo(new ConnectionChangeProbe($this->main, $this->factory, $this->logger, new ResultHandler($this->logger))),
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
+            $lock ?? new FolderCountLock(sys_get_temp_dir()),
         );
+    }
+
+    /**
+     * Two requests for one view that no one counted yet, each on its own worker, count it once.
+     * The lock here lets the other worker count and store the view while this one waits, then
+     * changes the stored count by hand, so a load that shows it read the stored count.
+     *
+     * @param list<array<string, mixed>> $rules
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('viewsCountedOnce')]
+    public function testARequestThatWaitedReadsTheCountTheOtherWorkerStored(array $rules): void
+    {
+        $other = $this->worker();
+        $waiting = new class (fn() => $this->otherWorkerCounts($other, $rules)) extends FolderCountLock {
+            /** @param \Closure(): void $otherWorker */
+            public function __construct(private readonly \Closure $otherWorker)
+            {
+                parent::__construct(sys_get_temp_dir());
+            }
+
+            public function run(string $countKey, \Closure $work): mixed
+            {
+                ($this->otherWorker)();
+
+                return $work();
+            }
+        };
+
+        self::assertSame(77, $this->filesUnder('/Alpha', $rules, $this->worker($waiting)), 'The waiting request counted the view again.');
+    }
+
+    /** @return iterable<string, array{list<array<string, mixed>>}> */
+    public static function viewsCountedOnce(): iterable
+    {
+        yield 'no filter' => [[]];
+        yield 'a filter' => [[['source' => 'file', 'field' => 'file_extension', 'operator' => 'eq', 'values' => ['mkv'], 'enabled' => true]]];
+    }
+
+    /** @param list<array<string, mixed>> $rules */
+    private function otherWorkerCounts(FolderInterleavedPaginator $other, array $rules): void
+    {
+        self::assertSame(2, $this->filesUnder('/Alpha', $rules, $other));
+        $this->exec('UPDATE cache_folder_counts SET total_files = 77');
     }
 
     /**
