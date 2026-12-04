@@ -386,6 +386,25 @@ class MediaQueryState
     }
 
     /**
+     * The Folder view as the Media page first opens it, with every library, no filter preset, and
+     * no search, as {@see \App\MediaTable\Presets\MediaControlRegistry} defaults them. The work
+     * folders and removed libraries still have to be hidden, see
+     * {@see \App\Web\Services\WorkFolderScope::apply()}, before its {@see cacheKey()} is the
+     * page's.
+     */
+    public static function folderViewDefault(): self
+    {
+        $self = self::forFilterRules([]);
+        $self->sort = MediaTableMetadata::normalizeSortKey(SettingsRegistry::defaultFor('ui.default_sort_field'));
+        $self->dir = strtolower(SettingsRegistry::defaultFor('ui.default_sort_direction')) === 'asc' ? 'asc' : 'desc';
+        $self->chooseView('folder');
+        $self->mode = 'virtual';
+        $self->perPage = MediaTableMetadata::GRID_BLOCK_ROWS;
+
+        return $self;
+    }
+
+    /**
      * Reads the sort as one the request did not name: the saved default, which the active
      * column preset's sort may then replace.
      */

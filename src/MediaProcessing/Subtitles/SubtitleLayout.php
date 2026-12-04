@@ -74,12 +74,13 @@ final readonly class SubtitleLayout
     }
 
     /**
-     * The file's text in UTF-8 when it is in UTF-16 or UTF-32, as the readers decode it, because
-     * a line break in those encodings is two or four bytes and the bytes of other characters can
-     * hold a line feed. Any other file's bytes are counted as they are, since a carriage return
-     * and a line feed are one byte each in UTF-8 and in every legacy code page.
+     * The file's text in UTF-8, with no byte order mark, when it is in UTF-16 or UTF-32 or opens
+     * with a mark, as the readers decode it, because a line break in UTF-16 or UTF-32 is two or
+     * four bytes and the bytes of other characters can hold a line feed. Any other file's bytes
+     * come back as they are, since a carriage return and a line feed are one byte each in UTF-8
+     * and in every legacy code page, and a byte of a legacy code page is the readers' to convert.
      */
-    private static function asUtf8(string $bytes): string
+    public static function asUtf8(string $bytes): string
     {
         if (SubtitleTextNormalizer::byteOrderMarkEncoding($bytes) !== null) {
             return SubtitleTextNormalizer::byteOrderMarkToUtf8($bytes);

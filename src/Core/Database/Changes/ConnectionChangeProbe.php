@@ -43,6 +43,12 @@ class ConnectionChangeProbe
     /** SQLite's authorizer actions for a delete, an insert and an update. */
     private const array SQLITE_WRITES = [9, 18, 23];
 
+    /**
+     * The TEMP table whose presence says that the connection is the one the change counts
+     * {@see changeCounts()} remembers were read on, because a connection opened again has none.
+     */
+    public const string COUNTS_MARKER = 'tbr_change_counts_marker';
+
     /** How many statement texts {@see readsOf()} keeps what it learned of, before it starts again. */
     private const int TEXTS_KEPT = 2000;
 
@@ -72,6 +78,14 @@ class ConnectionChangeProbe
      * @var array<string, array<string, int>|null>
      */
     private array $tempSets = [];
+
+    /**
+     * The change counts {@see changeCounts()} read last, with the marks of both databases read
+     * just before them, see {@see countMarks()}.
+     *
+     * @var array{marks: string, counts: array<string, array{count: int, columns: list<string>|null}>}|null
+     */
+    private ?array $lastCounts = null;
 
     public function __construct(
         MainDatabase $mainDatabase,
@@ -146,9 +160,94 @@ class ConnectionChangeProbe
      * must set to move it, or null for every column. A database without the table adds nothing,
      * and a failed read is null.
      *
+     * Reading the counts costs about a millisecond on a large database, and a page asks for them
+     * once for each value it keeps, which with twenty library paths bound to a media manager was
+     * twenty times. So the counts read last are given again while the marks read before them,
+     * see {@see countMarks()}, have not moved, because nothing can move a count without moving
+     * one of those marks. Counts read inside a transaction are never kept, because the
+     * transaction may roll back the writes they count.
+     *
      * @return array<string, array{count: int, columns: list<string>|null}>|null
      */
     public function changeCounts(): ?array
+    {
+        $marks = $this->inTransaction() ? null : $this->countMarks();
+        if ($marks !== null && $this->lastCounts !== null && $this->lastCounts['marks'] === $marks) {
+            return $this->lastCounts['counts'];
+        }
+        $counts = $this->readChangeCounts();
+        $this->lastCounts = $marks !== null && $counts !== null ? ['marks' => $marks, 'counts' => $counts] : null;
+
+        return $counts;
+    }
+
+    /**
+     * Forgets the change counts {@see changeCounts()} read last, which the web kernel does at the
+     * start of every request, before it opens a database that was replaced again, so no counts of
+     * a database that is gone are given again even when the new one's marks happen to be equal.
+     */
+    public function forgetCounts(): void
+    {
+        $this->lastCounts = null;
+    }
+
+    /**
+     * What moves whenever a change count can move, as one text, or null when it could not be
+     * read: the version of the data that another connection's commit moves and the version of
+     * the schema that a change of tables or triggers moves, of the main database and of
+     * runtime.db each, this connection's own count of the rows it wrote, and whether the TEMP
+     * table {@see COUNTS_MARKER} is there, which a connection opened again has lost.
+     *
+     * `pragma_data_version()` reads only the main database, which is why runtime.db's versions
+     * are read by statements of their own.
+     */
+    private function countMarks(): ?string
+    {
+        $category = LogCategory::forClass(self::class);
+        $read = $this->sqliteStatementRunner
+            ->fetchOne(
+                'SELECT (SELECT data_version FROM pragma_data_version()) AS data_version, (SELECT schema_version FROM pragma_schema_version()) AS schema_version,'
+                . " total_changes() AS total_changes, (SELECT COUNT(*) FROM temp.sqlite_master WHERE type = 'table' AND name = :marker) AS marker,"
+                . " (SELECT COUNT(*) FROM pragma_database_list WHERE name = 'runtime') AS runtime",
+                [':marker' => [self::COUNTS_MARKER, SQLITE3_TEXT]],
+                'change count marks',
+                $category,
+            )
+            ->log($this->resultHandler, __METHOD__);
+        $row = $read->isSuccess() ? $read->getValue() : null;
+        if ($row === null) {
+            return null;
+        }
+        // A connection without the marker was opened again, or never read the counts, so the
+        // counts it remembers belong to another connection.
+        if (RowCast::int($row['marker'] ?? null) === 0) {
+            $this->lastCounts = null;
+            if (!$this->keepMarker(self::COUNTS_MARKER)) {
+                return null;
+            }
+        }
+        $marks = [RowCast::int($row['data_version'] ?? null), RowCast::int($row['schema_version'] ?? null), RowCast::int($row['total_changes'] ?? null)];
+        if (RowCast::int($row['runtime'] ?? null) === 1) {
+            // A PRAGMA statement takes no LIMIT, which a scalar read adds, so its one row is read whole.
+            foreach (['PRAGMA "runtime".data_version', 'PRAGMA "runtime".schema_version'] as $sql) {
+                $version = $this->sqliteStatementRunner->fetchAll($sql, [], 'change count marks', $category)->log($this->resultHandler, __METHOD__);
+                $value = $version->isSuccess() ? ($version->getValue()[0] ?? null) : null;
+                if ($value === null) {
+                    return null;
+                }
+                $marks[] = RowCast::int(array_values($value)[0] ?? null);
+            }
+        }
+
+        return implode(':', $marks);
+    }
+
+    /**
+     * The change counts as {@see changeCounts()} describes them, read from the database now.
+     *
+     * @return array<string, array{count: int, columns: list<string>|null}>|null
+     */
+    private function readChangeCounts(): ?array
     {
         $category = LogCategory::forClass(self::class);
         $tables = $this->sqliteStatementRunner

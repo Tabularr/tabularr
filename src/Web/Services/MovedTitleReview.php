@@ -66,7 +66,9 @@ class MovedTitleReview implements SharedCountSource
      * pairs are also read from the files whenever those tables changed, and the stored state is
      * set to what they say. That read costs a few seeks for every pair ever recorded, so it is
      * stored like a count, and writes to the pairs themselves leave it current, because each
-     * writer of a pair sets its state.
+     * writer of a pair sets its state. The state read from the files is written only while no
+     * table that read touched has changed since, so a Keep Both or a pair a scan recorded during
+     * the read is never written over, and the next page reads the open pairs again instead.
      */
     public function waiting(): int
     {
@@ -74,9 +76,7 @@ class MovedTitleReview implements SharedCountSource
             'moved-title-open-pairs',
             fn(): Result => $this->pairs->openPairIds(),
             ['main.media_title_move_pairs'],
-            function (array $open): void {
-                $this->pairs->markOpen(array_values(array_filter($open, is_int(...))))->log($this->resultHandler, __METHOD__);
-            },
+            fn(array $open): bool => $this->pairs->markOpen(array_values(array_filter($open, is_int(...))))->log($this->resultHandler, __METHOD__)->isSuccess(),
         )->log($this->resultHandler, __METHOD__);
         $count = $this->kept->remember('moved-title-pairs', fn(): Result => $this->pairs->countOpen())->log($this->resultHandler, __METHOD__);
 

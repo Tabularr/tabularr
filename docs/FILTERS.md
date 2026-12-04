@@ -775,13 +775,28 @@ Depth and Unplaced Albums, and the count of library files that Setup and the Aut
 intervals read. A row holds the value with the change counts of the tables it read, which are read
 before the count, so a write that lands during the count leaves the row stale. A stale row is shown
 while a task run is running, because the task worker that runs it counts every stale row again
-through `SharedCountRefresher` as its task ends, and a page counts a stale row and stores it when no
-run is running, so a run that stopped partway or a restart never leaves a count wrong. The web
+through `SharedCountRefresher` as its task ends, as a task run from the command line does as it
+ends, and a page counts a stale row and stores it when no run is running, so a run that stopped
+partway or a restart never leaves a count wrong. The web
 kernel counts the stale rows again after a request whose own writes moved a change count, through
 `OwnWrites`, so a decision a person makes, such as Keep Both on a moved title, shows on the next
 page and in the top bar. Neither runs in the background runner's tick, which only enqueues, as
 CODING_STANDARDS "Scheduling" says. The counts of Title Matching stay in the memo of each worker,
 because they are keyed by settings and connections that a stored row would have to follow too.
+The open state of the moved title pairs, which the count of moved titles reads, is written from a
+read of the pairs' files only in a write transaction in which no table that read touched has
+changed since, the pairs themselves included, so a Keep Both or a pair a scan records while another
+worker reads is never written over, and the stored read is dropped instead so the next page reads
+again.
+
+`ConnectionChangeProbe::changeCounts()` reads the change counts of both databases in about a
+millisecond on a large library, and a page asks for them once for every value it keeps or checks.
+It gives the counts it read last again while the marks read before them have not moved: the data
+version and the schema version of the main database and of `runtime.db`, read with a `PRAGMA` of
+each because `pragma_data_version()` reads only the main database, this connection's
+`total_changes()`, and a TEMP marker table that a reopened connection has lost. Counts read inside
+a transaction are never given again, because it may roll back, and the web kernel forgets the
+counts at the start of every request, before it reopens a database that was replaced.
 
 On a large library measured 2026-10-20, a second flat page in Files for the Same
 Title under the broadest filter took 134 ms with a fresh match set and 14 ms with a kept one.
