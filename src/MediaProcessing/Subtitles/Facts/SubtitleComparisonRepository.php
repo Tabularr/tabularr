@@ -146,6 +146,25 @@ class SubtitleComparisonRepository
     }
 
     /**
+     * Deletes the comparisons of every subtitle key from `$from` up to but not including `$to`
+     * except `$keep`, with every video, which {@see SubtitleContentFactsService} asks for with the
+     * range of a rewritten file's version keys when it keeps a new version, so the comparisons of
+     * the file's older versions leave no rows behind. The range reads the primary key, so the delete
+     * reads only the rows it deletes.
+     *
+     * @return Result<int> how many comparisons it deleted
+     */
+    public function deleteBetween(string $from, string $to, string $keep): Result
+    {
+        return $this->runner->execute(
+            'DELETE FROM runtime.cache_subtitle_timing_comparisons WHERE subtitle_key >= :from AND subtitle_key < :to AND subtitle_key <> :keep',
+            [':from' => [$from, SQLITE3_TEXT], ':to' => [$to, SQLITE3_TEXT], ':keep' => [$keep, SQLITE3_TEXT]],
+            __METHOD__,
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Deletes the comparisons made more than {@see KEEP_DAYS} days before `$now`, which Prune
      * History and Logs asks for, because a file Basic Sync changes adds a row for each of its
      * stamps. A deleted comparison a row still needs is made again the next time the row shows.

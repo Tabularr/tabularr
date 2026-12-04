@@ -14,6 +14,7 @@ use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 use App\MediaProcessing\Subtitles\Checks\SubtitleContentHash;
+use App\MediaProcessing\Subtitles\Facts\SubtitleComparisonRepository;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsReader;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsRepository;
 use App\MediaProcessing\Subtitles\Facts\SubtitleContentFactsService;
@@ -49,6 +50,7 @@ final class SubtitleContentFactsServiceTest extends TestCase
         $this->service = new SubtitleContentFactsService(
             new SubtitleContentFactsReader(CueListLoaderFactory::real(), $preview, TextLanguageDetectorFactory::real(), new SubtitleFixChecks((new FixPreviewFactory($config, self::createStub(DisplayUtils::class)))->preview), $config),
             new SubtitleContentFactsRepository($main, $logger, new SqliteRunnerFactory()),
+            new SubtitleComparisonRepository($main, $logger, new SqliteRunnerFactory()),
             new ResultHandler($logger),
             $logger,
         );
@@ -154,5 +156,34 @@ final class SubtitleContentFactsServiceTest extends TestCase
         self::assertSame(2, $found[$edgeKey]->cueCount);
         self::assertEqualsCanonicalizing([$edgeKey, self::hashOf(self::SRT)], array_keys($this->service->known([$edgeKey, self::hashOf(self::SRT)])));
         self::assertSame(2, $this->rows());
+    }
+
+    /**
+     * A subtitle another program rewrote in place keeps its facts under a key of its listed hash
+     * and its stamp. Storing a new version deletes the facts and the timing comparisons of the
+     * file's other versions, and keeps the rows of other files and the facts kept under the
+     * content hash, which another file may share.
+     */
+    public function testANewVersionOfARewrittenFileDeletesTheRowsOfItsOtherVersions(): void
+    {
+        $listed = str_repeat('a', 32);
+        $other = str_repeat('b', 32);
+        foreach ([$listed . '@10:1', $listed . '@11:2', $other . '@10:1'] as $key) {
+            $this->service->keep($key, $this->service->remember('seed', self::SRT, 'srt'));
+            $this->db->exec("INSERT INTO runtime.cache_subtitle_timing_comparisons
+                (subtitle_key, video_file_id, video_stamp, rules_key, status, reference_name, reference_key, method, offset_ms, speed,
+                 agreeing, subject_lines, reference_lines, confidence, compared_at)
+                VALUES ('" . $key . "', 7, '1:1', 'r', 'agrees', '', '', '', 0, 'none', 0, 0, 0, 0.0, 1)");
+        }
+        $path = $this->createTemporaryFile('facts', 'Show - S01E02.en.srt');
+        file_put_contents($path, self::SRT);
+        $now = SubtitleContentFactsService::versionKey($listed, (string) strlen(self::SRT) . ':3');
+
+        $this->service->readMissing([$now => $path]);
+
+        $facts = array_column($this->db->query('SELECT content_hash FROM runtime.cache_subtitle_content_facts ORDER BY content_hash')->fetchAll(), 'content_hash');
+        $comparisons = array_column($this->db->query('SELECT subtitle_key FROM runtime.cache_subtitle_timing_comparisons ORDER BY subtitle_key')->fetchAll(), 'subtitle_key');
+        self::assertEqualsCanonicalizing([self::hashOf(self::SRT), $now, $other . '@10:1', 'seed'], $facts);
+        self::assertSame([$other . '@10:1'], $comparisons);
     }
 }
