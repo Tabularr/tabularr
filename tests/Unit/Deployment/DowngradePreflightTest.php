@@ -138,11 +138,12 @@ final class DowngradePreflightTest extends TestCase
         self::assertSame(3, $code);
         self::assertStringContainsString('Tabularr offers to restore the backup made on 2026-12-04 10:15 UTC before the update to v0.3.0.300-beta changed the database.', $report);
         self::assertStringContainsString('Everything Tabularr recorded since then is lost, and your media files are not touched.', $report);
-        // Setup's message box breaks a long word that shares a line with a sentence, so the file
-        // name, which has no space to break at, is a line of its own after the sentences.
-        $lines = array_map(trim(...), preg_split('/\R/', trim($report)) ?: []);
-        self::assertSame($offered, end($lines), $report);
-        self::assertSame(1, substr_count($report, $offered), 'The sentence names the backup by its date and update, not by its file name.');
+        // Setup's message box breaks a word wider than its text, and the file name of an update's
+        // backup, about 63 characters with no space, always is, alone on its line or not. So the
+        // report names the backup by its date, its update, and its folder, and the offer page
+        // that opens after the install gives the file name.
+        self::assertStringContainsString('That backup is in the folder ' . strtr($root, '\\', '/') . '/backups,', strtr($report, '\\', '/'));
+        self::assertStringNotContainsString($offered, $report);
     }
 
     /** Setup shows the report's lines as lines, so the file name keeps the line of its own. */

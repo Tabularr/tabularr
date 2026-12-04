@@ -32,8 +32,7 @@ All notable changes to this project are documented here. The format follows
   The newest backup made before an update is now kept outside *Retention Count* until the next
   update makes another, and Settings → Backups marks it *Kept*. Windows Setup no longer refuses to
   install an older version over newer data. It says whether such a backup is there, names it by when
-  it was made and by which update, gives its file name on a line of its own, says what is lost, and
-  asks. This works when you go back to 0.2.0 or any later version.
+  it was made, by which update, and by its folder, says what is lost, and asks. This works when you go back to 0.2.0 or any later version.
 - **Deploy — A release of bug fixes is a patch release.** A version whose last number moves, such as
   0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
   so you can go back from it by installing the version before it. A new feature or a change to the
