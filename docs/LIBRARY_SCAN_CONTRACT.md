@@ -3367,8 +3367,18 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
   disk. That holds both when it runs as its own step and when it reads beside the connections in
   the scan's first group, where its pace sizes what wave 1 has left. On a lab guest at 2 Mbit/s a
   scan of 400 new files read 96% at 70% of its time and then stood at 96 to 98% while the reads
-  took the rest, and the same reads beside a connection read 96% at 66% of the time. The walk
-  still runs ahead, because nothing about the share is known before the reads start.
+  took the rest, and the same reads beside a connection read 96% at 66% of the time.
+- A walk that runs `SettingsRegistry::SCAN_SLOW_WALK_FACTOR` or more times slower than its
+  estimate prices media info at its own factor, up to
+  `SettingsRegistry::SCAN_SLOW_WALK_MEDIA_INFO_SLOWDOWN_CAP`, because the reads come from the
+  share the walk lists. The factor is the walk's time over the cost of the files it has compared,
+  taken once it has run 10 s and compared a tenth of its estimate and again at each update until
+  it ends, because the bar never rewinds and would otherwise climb against media info's fast-disk
+  estimate while the walk runs. `ScanProgressReporter::followTheWalkPace()` sets it on the cost
+  model, which scales media info's estimate and the time each read earns alike. On a lab guest's
+  Samba share with 20 ms added each way, 300 new files walked 4.5 times slower than their estimate,
+  and the bar read 64 to 66% when the walk ended at a fifth of the scan's time, where it read 89%
+  before. Production's own walks ran 1.02 to 1.19 times their estimate, under the factor.
 - Media info reads slower while the media servers' lanes run their first pass beside it.
   Production's repeat scan of 2026-11-20 read 211 video files in 41.9 s where they cost 10.0 s,
   and its first scan read 27 audio files a second beside six lanes against 120 once the media
