@@ -60,7 +60,8 @@ $several = $plan !== null && count($plan->shows) > 1;
                         <td data-so-label="Plex Shows Now" title="<?= ViewEscape::escape($nowTitle) ?>"><?= ViewEscape::escape($nowTitle) ?></td>
                         <td data-so-label="Plex Will Show" title="<?= ViewEscape::escape($thenTitle) ?>"><?= ViewEscape::escape($thenTitle) ?></td>
                         <td data-so-label="Result"><?= Badge::html(OrderPreview::resultText($episode->result), OrderPreview::resultTone($episode->result), small: true) ?></td>
-                        <td class="so-watch"<?= $accounts . $note === '' ? '' : ' data-so-label="Watch History" title="' . ViewEscape::escape(trim($note . ($note !== '' && $accounts !== '' ? '. ' : '') . $accounts)) . '"' ?>><?php if ($accounts . $note !== ''): ?><div class="so-watch__line"><?php foreach ($notes as $mark): ?><?= Badge::html($mark, BadgeTone::Warning, small: true) ?><?php endforeach; ?><?php if ($accounts !== ''): ?><span class="so-watch__names"><?= ViewEscape::escape($accounts) ?></span><?php endif; ?></div><?php endif; ?></td>
+                        <?php $watchTitle = implode('. ', array_filter([$note, $accounts], static fn(string $part): bool => $part !== '')); ?>
+                        <td class="so-watch"<?= $watchTitle === '' ? '' : ' data-so-label="Watch History" title="' . ViewEscape::escape($watchTitle) . '"' ?>><?php if ($accounts . $note !== ''): ?><div class="so-watch__line"><?php foreach ($notes as $mark): ?><?= Badge::html($mark, BadgeTone::Warning, small: true) ?><?php endforeach; ?><?php if ($accounts !== ''): ?><span class="so-watch__names"><?= ViewEscape::escape($accounts) ?></span><?php endif; ?></div><?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

@@ -80,7 +80,7 @@ Each row has a table of the episodes in each season, with a column for each seas
 
 The marks above each table count the seasons that differ, such as “2 of 40 seasons differ,” and say *The specials differ* when the specials do. A mark beside them says which seasons hold your files. When one of the two choices is *On Disk*, a season is marked only where it holds more files than the order lists, because a file you don't have is no difference in the order, and the marks say which seasons hold more files than the order lists. Specials are left out of how many episodes fit.
 
-Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series. *TVDB Aired* says until when Plex offers TheTVDB's orders.
+Beside the seasons, *Files at Their Own Numbers* says how many of your files each order holds at their own number, such as "89 of 89", in teal when it holds all of them, and *In Plex* says whether Plex offers the order for the series. *TVDB Aired* says until when Plex offers TVDB's orders.
 
 The name of each order opens a menu, which the arrow beside the name points to, and a note above the table says so until you close it with its X. The menu has three choices:
 
@@ -98,7 +98,7 @@ When several orders hold as many of your files, Tabularr chooses the one Plex of
 
 A row under *Ready to Switch* or *Needs You* lists the ways to make every file show as the right episode, in the order to try them. The first way stands on its own, and the others follow under *If That Is Not Enough*. Each way is led by an icon of its own. The way that fits the series best is marked *Fits this series best*. A way that can't help this series has a dashed ring around its icon, and its text says why, such as when Sonarr manages the series. A way that this series doesn't need is marked *Not needed*, and its text says why, such as when a TMDB order already holds every file at its own number.
 
-Under *Ready to Switch*, when every Plex server still shows every file as the right episode, a line under the servers says why to switch now: Plex stopped offering TheTVDB's orders, so setting a TMDB order while every file still shows right keeps it that way.
+Under *Ready to Switch*, when every Plex server still shows every file as the right episode, a line under the servers says why to switch now: Plex stopped offering TVDB's orders, so setting a TMDB order while every file still shows right keeps it that way.
 
 | Way | Does |
 |---|---|

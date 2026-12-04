@@ -222,7 +222,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
 
     /**
      * A series ready to switch that Plex shows right today says why it should switch anyway: Plex
-     * stopped offering TheTVDB's orders, so a person who sees no wrong episode is not left asking.
+     * stopped offering TVDB's orders, so a person who sees no wrong episode is not left asking.
      */
     public function testASeriesPlexShowsRightSaysWhyToSwitch(): void
     {
@@ -230,7 +230,7 @@ final class EpisodeOrderReviewRowTest extends TestCase
         $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
         $row = self::row(EpisodeOrderGroup::Switch, [1 => 10], [self::line('DVD', 'dvd:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED), self::tvdb([1 => 10])], $right);
 
-        self::assertSame('Plex stopped offering TheTVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.', $row->switchReason($dates));
+        self::assertSame('Plex stopped offering TVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.', $row->switchReason($dates));
         self::assertSame('', self::row(EpisodeOrderGroup::Switch, [1 => 10], $row->lines, [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')])->switchReason($dates), 'A Plex that shows files wrong is reason enough.');
         self::assertSame('', self::row(EpisodeOrderGroup::Needs, [1 => 10], $row->lines, $right)->switchReason($dates), 'Only a series ready to switch says it.');
     }

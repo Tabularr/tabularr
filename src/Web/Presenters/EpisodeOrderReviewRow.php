@@ -251,7 +251,7 @@ final readonly class EpisodeOrderReviewRow
     /**
      * Why a series ready to switch should switch when every Plex server shows each of its files
      * as the right episode, which leaves a person asking why the card asks anything, or ''. Plex
-     * stopped offering TheTVDB's orders on {@see EpisodeOrderLine::OFFERED_UNTIL_DAY}.
+     * stopped offering TVDB's orders on {@see EpisodeOrderLine::OFFERED_UNTIL_DAY}.
      */
     public function switchReason(DateFormatter $dates): string
     {
@@ -260,7 +260,7 @@ final readonly class EpisodeOrderReviewRow
             return '';
         }
 
-        return 'Plex stopped offering TheTVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.';
+        return 'Plex stopped offering TVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.';
     }
 
     /**
