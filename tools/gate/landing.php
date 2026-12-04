@@ -145,23 +145,38 @@ final class GateLanding
     /**
      * Builds the merge commit of a tip on a head without touching a working tree.
      *
-     * @return array{commit: string, tree: string}
+     * When the head already holds a schema step number the tip's new steps take, the merge brings
+     * a commit on the tip that renumbers them to the next free numbers, and its message names each
+     * one, as {@see GateRenumber} describes. A clash it cannot renumber safely is rejected with the
+     * reason.
+     *
+     * @return array{commit: string, tree: string, renumbered: list<string>}
      */
-    public static function merge(GateRepository $repository, string $head, string $tip, string $message, bool $changelog): array
+    public static function merge(GateRepository $repository, string $head, string $tip, string $message, bool $changelog, string $branch = ''): array
     {
-        $merged = GateGit::run($repository->common, ['--attr-source=' . $head, 'merge-tree', '--write-tree', '--name-only', '--no-messages', $head, $tip]);
-        $lines = preg_split('/\R/', trim($merged['out'])) ?: [];
-        if ($merged['exit'] === 1) {
-            throw new GateRefusal(
-                'it conflicts with ' . $repository->target . ' ' . substr($head, 0, 9) . " in\n  " . implode("\n  ", array_values(array_unique(array_filter(array_slice($lines, 1)))))
-                . "\nMerge " . $repository->target . ' into the branch and submit it again.',
-                GateRefusal::REJECTED,
-            );
+        $renumbered = GateRenumber::merge($repository->common, $head, $tip, $branch === '' ? substr($tip, 0, 9) : $branch, $repository->target);
+        if ($renumbered !== null) {
+            $tree = $renumbered['tree'];
+            $second = $renumbered['commit'];
+            $renumbering = GateRenumber::lines($renumbered['renamed']);
+            $message = self::withTrailers($message, $renumbering);
+        } else {
+            $merged = GateGit::run($repository->common, ['--attr-source=' . $head, 'merge-tree', '--write-tree', '--name-only', '--no-messages', $head, $tip]);
+            $lines = preg_split('/\R/', trim($merged['out'])) ?: [];
+            if ($merged['exit'] === 1) {
+                throw new GateRefusal(
+                    'it conflicts with ' . $repository->target . ' ' . substr($head, 0, 9) . " in\n  " . implode("\n  ", array_values(array_unique(array_filter(array_slice($lines, 1)))))
+                    . "\nMerge " . $repository->target . ' into the branch and submit it again.',
+                    GateRefusal::REJECTED,
+                );
+            }
+            if ($merged['exit'] !== 0 || preg_match('/^[0-9a-f]{40,64}$/', $lines[0]) !== 1) {
+                throw new GateRefusal('git merge-tree failed: ' . trim($merged['err'] . ' ' . $merged['out']));
+            }
+            $tree = $lines[0];
+            $second = $tip;
+            $renumbering = [];
         }
-        if ($merged['exit'] !== 0 || preg_match('/^[0-9a-f]{40,64}$/', $lines[0]) !== 1) {
-            throw new GateRefusal('git merge-tree failed: ' . trim($merged['err'] . ' ' . $merged['out']));
-        }
-        $tree = $lines[0];
         if ($changelog && GateGit::run($repository->common, ['diff', '--quiet', $head, $tree, '--', 'CHANGELOG.md'])['exit'] === 0) {
             throw new GateRefusal(
                 'it does not change CHANGELOG.md. Add its entry under [Unreleased] in the branch, or pass --no-verify when the change has '
@@ -170,7 +185,24 @@ final class GateLanding
             );
         }
 
-        return ['commit' => GateGit::out($repository->common, ['commit-tree', $tree, '-p', $head, '-p', $tip, '-F', '-'], [], $message . "\n"), 'tree' => $tree];
+        return ['commit' => GateGit::out($repository->common, ['commit-tree', $tree, '-p', $head, '-p', $second, '-F', '-'], [], $message . "\n"), 'tree' => $tree, 'renumbered' => $renumbering];
+    }
+
+    /**
+     * A message with more trailer lines, in its trailer block when it has one.
+     *
+     * @param list<string> $lines
+     */
+    public static function withTrailers(string $message, array $lines): string
+    {
+        if ($lines === []) {
+            return $message;
+        }
+        $paragraphs = explode("\n\n", rtrim($message));
+        $last = explode("\n", end($paragraphs));
+        $isTrailer = count($paragraphs) > 1 && array_all($last, static fn(string $line): bool => preg_match('/^[A-Z][\w-]*: /', $line) === 1);
+
+        return rtrim($message) . ($isTrailer ? "\n" : "\n\n") . implode("\n", $lines);
     }
 
     /**
@@ -228,9 +260,12 @@ final class GateLanding
         if (GateGit::isAncestor($repository->common, $this->request['tip'], $head)) {
             throw new GateRefusal($repository->target . ' already holds it.');
         }
-        $merge = self::merge($repository, $head, $this->request['tip'], $this->message(), !$this->request['no_verify']);
+        $merge = self::merge($repository, $head, $this->request['tip'], $this->message(), !$this->request['no_verify'], $this->request['branch']);
         $candidate = $merge['commit'];
         $changes = GateGit::changes($repository->common, $head, $candidate);
+        foreach ($merge['renumbered'] as $line) {
+            echo 'gate: ', $repository->target, ' already holds the number, so the merge brings a commit that renumbers the step. ', $line, ".\n";
+        }
         echo 'gate: testing ', substr($candidate, 0, 9), ', the merge of ', $this->request['branch'], ' into ', $repository->target, ' ', substr($head, 0, 9), ', ', count($changes), " files changed.\n";
 
         $tree = new GateTree($repository, $repository->worktree(self::WORKTREE));
@@ -297,7 +332,7 @@ final class GateLanding
         return [
             'commit' => $candidate,
             'summary' => sprintf(
-                '%s is now %s, the merge of %s, after %s: %d tests, %d slow classes, %s%s.%s%s',
+                '%s is now %s, the merge of %s, after %s: %d tests, %d slow classes, %s%s.%s%s%s',
                 $repository->target,
                 substr($candidate, 0, 9),
                 $this->request['branch'],
@@ -306,6 +341,7 @@ final class GateLanding
                 count($outcome->slow),
                 implode(', ', $outcome->tools),
                 $this->used(', and '),
+                $merge['renumbered'] === [] ? '' : "\nIt renumbered the steps whose numbers " . $repository->target . " already held:\n  " . implode("\n  ", $merge['renumbered']),
                 $red === [] ? '' : "\n" . $repository->target . " still fails these, which are no branch's:\n  " . implode("\n  ", $red),
                 $memory === null ? '' : "\n" . $memory,
             ),
