@@ -149,7 +149,7 @@ class ServarrTitleHolder
             ))->withCategory(LogCategory::forClass(self::class));
         }
 
-        $paths = new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths());
+        $paths = (new ServarrTitlePath($context->getPathMappings(), $this->contexts->coveredLibraryPaths()))->withRefusalLog($this->resultHandler, __METHOD__);
         if (!$paths->serviceHoldsTitleAt($servicePath, $titlePath)) {
             return Result::successWithBool(false, 'Held at another folder.', LogLevel::Debug);
         }

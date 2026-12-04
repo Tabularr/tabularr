@@ -16,19 +16,21 @@ use App\Config\AppDataRoot;
  * The request that waits reads the count the other one stored as soon as it gets the lock.
  *
  * It is an advisory `flock()` on one of {@see self::STRIPES} files in the runtime directory, which
- * the view's count key picks, so the files stay few however many views are counted. Two views
- * that share a file wait for each other once, and the later one then counts its own view. The OS
- * releases a lock whose holder died, and a request waits for a live holder only up to
- * {@see self::WAIT_SECONDS}, after which it counts by itself, so a count that hangs never holds the
- * page. A lock file that cannot be opened runs the count unlocked, because counting twice is the
- * only cost.
+ * the view's count key picks, so the files stay a bounded few however many views are counted, and
+ * two views open at once seldom share one. Two views that share a file wait for each other once,
+ * and the later one then counts its own view. The OS releases a lock whose holder died, and a
+ * request waits for a live holder only up to {@see self::WAIT_SECONDS}, after which it counts by
+ * itself, so a count that hangs never holds the page. `$work` reads the stored count first, which
+ * the holder stored if it finished during the wait, and counts only when it finds none, so a wait
+ * costs a count only when the other count is still running. A lock file that cannot be opened runs
+ * the count unlocked, because counting twice is the only cost.
  *
  * The lock is never taken again while held: the count it guards runs SQL alone.
  */
 class FolderCountLock
 {
     /** How many lock files the count keys share. */
-    public const int STRIPES = 16;
+    public const int STRIPES = 256;
 
     /**
      * How long a request waits for another worker's count before it counts by itself. Most counts
@@ -53,6 +55,7 @@ class FolderCountLock
     /**
      * Runs `$work` while holding the lock of `$countKey`, after waiting for any other holder up
      * to the time limit, and returns what it returns. Past the time limit `$work` runs unlocked.
+     * `$work` reads the count stored under the key before it counts, see the class description.
      *
      * @template T
      * @param \Closure(): T $work

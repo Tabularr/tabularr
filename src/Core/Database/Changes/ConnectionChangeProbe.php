@@ -101,25 +101,43 @@ class ConnectionChangeProbe
         );
     }
 
-    /** The marks now, counting the TEMP tables whose name starts with `$tablePrefix`, or null when the read failed. */
+    /**
+     * The marks now, counting the TEMP tables whose name starts with `$tablePrefix`, or null when
+     * the read failed. The data version is the sum of the main database's and, when it is
+     * attached, runtime.db's, because `pragma_data_version()` reads only the main database, and a
+     * value kept on these marks may read a runtime.db table that another process commits to. Each
+     * version only grows on one connection, so the sum moves whenever either does.
+     */
     public function read(string $tablePrefix): ?ConnectionChangeMarks
     {
+        $category = LogCategory::forClass(self::class);
         $result = $this->sqliteStatementRunner
             ->fetchOne(
                 'SELECT (SELECT data_version FROM pragma_data_version()) AS data_version, total_changes() AS total_changes,'
-                . " (SELECT COUNT(*) FROM temp.sqlite_master WHERE type = 'table' AND name GLOB :pattern) AS kept_tables",
+                . " (SELECT COUNT(*) FROM temp.sqlite_master WHERE type = 'table' AND name GLOB :pattern) AS kept_tables,"
+                . " (SELECT COUNT(*) FROM pragma_database_list WHERE name = 'runtime') AS runtime",
                 [':pattern' => [$tablePrefix . '*', SQLITE3_TEXT]],
                 'kept temp tables',
-                LogCategory::forClass(self::class),
+                $category,
             )
             ->log($this->resultHandler, __METHOD__);
         $row = $result->isSuccess() ? $result->getValue() : null;
         if ($row === null) {
             return null;
         }
+        $dataVersion = RowCast::int($row['data_version'] ?? null);
+        if (RowCast::int($row['runtime'] ?? null) === 1) {
+            // A PRAGMA statement takes no LIMIT, which a scalar read adds, so its one row is read whole.
+            $runtime = $this->sqliteStatementRunner->fetchAll('PRAGMA "runtime".data_version', [], 'kept temp tables', $category)->log($this->resultHandler, __METHOD__);
+            $value = $runtime->isSuccess() ? ($runtime->getValue()[0] ?? null) : null;
+            if ($value === null) {
+                return null;
+            }
+            $dataVersion += RowCast::int(array_values($value)[0] ?? null);
+        }
 
         return new ConnectionChangeMarks(
-            RowCast::int($row['data_version'] ?? null),
+            $dataVersion,
             RowCast::int($row['total_changes'] ?? null),
             RowCast::int($row['kept_tables'] ?? null),
         );

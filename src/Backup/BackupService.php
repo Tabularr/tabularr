@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Config\AppDataRoot;
 use App\Config\AppSettingsRepository;
 use App\Config\Config;
@@ -2002,6 +2003,7 @@ class BackupService
 
         $toDelete = [];
         $kept = 0;
+        $newestUpdateBackupSeen = false;
         // Every file a row that stays names. Two rows can name one file, as a restored
         // database's rows can, and the file goes only with the last of them.
         /** @var array<string, true> $staying */
@@ -2032,6 +2034,16 @@ class BackupService
             if ($refusal !== null) {
                 $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
                 $this->logger->verbose('Retention does not count backup #' . $backup->id . ', because Restore would refuse it: ' . $refusal . ': ' . $backup->backupPath, LogCategory::forClass(self::class));
+                continue;
+            }
+            // The newest backup an update made before it changed the database is the one an older
+            // version offers to restore, so it stays outside the count until the next update's
+            // backup replaces it, and then counts like any other backup.
+            if (!$newestUpdateBackupSeen && $backup->isRestorable() && is_file($backup->backupPath)
+                && PreUpdateBackupName::parse(basename($backup->backupPath)) !== null) {
+                $newestUpdateBackupSeen = true;
+                $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
+                $this->logger->verbose('Retention keeps backup #' . $backup->id . ' outside the count, because it is the newest backup made before an update: ' . $backup->backupPath, LogCategory::forClass(self::class));
                 continue;
             }
             // A stopped backup is no backup either, so it pushes no whole one out. It goes once

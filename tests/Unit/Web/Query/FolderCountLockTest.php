@@ -49,6 +49,33 @@ final class FolderCountLockTest extends TestCase
         self::assertLessThanOrEqual(FolderCountLock::STRIPES, count(glob($this->directory . '/folder-count-*.lock') ?: []));
     }
 
+    /**
+     * Two different views wait for each other only when their keys share a lock file, so the
+     * files are many enough that two views open at once seldom do. "view one" and "view 7" shared
+     * one of 16 files.
+     */
+    public function testTwoViewsWhoseKeysSharedOneOfSixteenFilesDoNotWaitForEachOther(): void
+    {
+        $lock = new FolderCountLock($this->directory, 0.3);
+        $lock->run('view one', static fn(): null => null);
+        $files = glob($this->directory . '/folder-count-*.lock') ?: [];
+        self::assertCount(1, $files);
+        $otherWorker = fopen($files[0], 'c');
+        self::assertNotFalse($otherWorker);
+        self::assertTrue(flock($otherWorker, LOCK_EX | LOCK_NB));
+
+        try {
+            $started = hrtime(true);
+            $lock->run('view 7', static fn(): null => null);
+            $waited = (hrtime(true) - $started) / 1e9;
+        } finally {
+            flock($otherWorker, LOCK_UN);
+            fclose($otherWorker);
+        }
+
+        self::assertLessThan(0.2, $waited, 'A request for another view waited for the count of "view one".');
+    }
+
     /** A lock file that cannot be created runs the count unlocked rather than failing the page. */
     public function testAnUnopenableLockFileRunsTheCountUnlocked(): void
     {

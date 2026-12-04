@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Resolution;
 
 use App\Config\Model\PathMapper;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
 
 /**
  * Matches a service title path against every local candidate of its connection's mappings.
@@ -17,9 +18,9 @@ use App\Core\Utils\PathNormalizer;
  * it, so a file Sonarr on Windows reports as `D:\TV\Show\…` finds the row stored as
  * `d:/tv/Show/…`.
  */
-final readonly class ServarrTitlePath
+final class ServarrTitlePath
 {
-    public PathMapper $mapper;
+    public private(set) PathMapper $mapper;
 
     /**
      * @param list<array{remote: string, local: string}> $mappings
@@ -29,6 +30,21 @@ final readonly class ServarrTitlePath
     public function __construct(array $mappings, array $libraryPaths = [])
     {
         $this->mapper = new PathMapper($mappings, $libraryPaths);
+    }
+
+    /**
+     * A copy whose mapper logs each path the service sent with a NUL byte once, as
+     * {@see PathMapper::withRefusalLog()} says. Every place that builds one for a sync or a
+     * lookup gives it the log.
+     *
+     * @param string $origin the `__METHOD__` of the place that built it
+     */
+    public function withRefusalLog(ResultHandler $results, string $origin): self
+    {
+        $copy = clone $this;
+        $copy->mapper = $this->mapper->withRefusalLog($results, $origin);
+
+        return $copy;
     }
 
     /**

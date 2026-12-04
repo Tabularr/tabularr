@@ -62,7 +62,7 @@ class ServarrRootFolderRecorder
             $answer = $answers[$position] ?? null;
             $rootFolders = null;
             if ($answer !== null && $answer->isSuccess()) {
-                $mapper = new PathMapper($context->getPathMappings());
+                $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
                 $rootFolders = [];
                 foreach ($answer->getValue() as $remote) {
                     foreach ($mapper->toLocalCandidates($remote) as $candidate) {

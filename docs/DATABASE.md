@@ -21,7 +21,7 @@ rules a change must follow. This document describes the parts those rules govern
 | File | Holds | Backed up | Losing it costs |
 |---|---|---|---|
 | `tabularr.db` | User data and configuration: libraries, the identity chain, files, presets, schedules, jobs, the trash ledgers, rejected staged outputs and track edit records, the MediaInfo snapshots of replaced versions, the subtitles a person checked for sync, what a subtitle manager recorded of each subtitle it downloaded, notices, the cache tables | Yes | The user's library |
-| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, what the Set Episode Order in Plex dialog read of each series and each of Plex's episode listings, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, statistics | No | History, rebuilt or regrown in use |
+| `runtime.db` | What the running app produced about itself: task logs and file results, events, write probes, health and connection state, metadata provider login tokens, the requests the Tabularr Metadata Provider answered in the last seven days, the videos whose subtitle tracks a later scan lists on the New Subtitles page, the saved rounds of a scan's metadata provider lane that ended its process to wait, the files a Jellyfin or Emby walk found the server had not scanned yet, the scans in a row whose media server pass read nothing of a library that server had not filled yet, the titles Read Missing MediaInfo changed that the next Library Scan reads from the media managers and the media servers, how each subtitle on the New Subtitles page compares in timing with another subtitle of its video, the requests that page sends a subtitle manager such as Bazarr, the rows of that page whose read of the subtitle manager's history a person waits for, what the Set Episode Order in Plex dialog read of each series and each of Plex's episode listings, the tracks that an Edit Tracks run of a schedule or a trigger left with presets that never settle, the subtitles and other sidecars that follow a video a task is about to move, the relinks of a scan that the hand-over of an emptied title's matches has not settled yet, statistics | No | History, rebuilt or regrown in use |
 
 The rule decides every new table. Data the app produces at runtime and can lose without
 losing user data goes in `runtime.db`, and user data or configuration goes in the main
@@ -175,7 +175,9 @@ Every branch but the first runs under `MigrationLock`, the fresh build included,
 database with no tables and one with tables and no stamp are the same database a moment
 apart. Before the first step of an upgrade changes the database, `SchemaMigrator` asks its
 `UpdateBackup` port, which `App\Backup\PreUpdateBackup` implements, for a backup in the backup
-folder named `pre_update_`. A backup that cannot be made runs no step and records
+folder named `pre_update_`, which `App\Backup\Recovery\PreUpdateBackupName` spells and reads
+back, because an older version offers the newest one when it finds this database newer than it
+reads. A backup that cannot be made runs no step and records
 `not_backed_up`, and a retry of a failed step or an upgrade that follows a restore makes no
 second one. An update that stopped before its first step and whose backup is gone since makes
 the backup again. HEALTH.md "The migration gate" covers who runs a pending migration and what the user
@@ -219,7 +221,10 @@ runs too, and fills it. METADATA_PROVIDERS.md "Stored groups" says how it stays 
 
 `cache_shared_counts` in `runtime.db` holds the counts that every page reads, stored once for every
 process with the change counts they were counted at, which FILTERS.md describes beside
-`UntilChangedMemo`. `RuntimeSchema` creates it, and R92 adds it to an existing `runtime.db`.
+`UntilChangedMemo`. `RuntimeSchema` creates it, and R92 adds it to an existing `runtime.db`. Prune
+History and Logs deletes a row that no count was stored under for
+`SettingsRegistry::SHARED_COUNT_KEEP_DAYS`, 30 days, such as one of a connection no library names any
+more, and a key a page still asks for is counted and stored again.
 
 ### Change counts
 

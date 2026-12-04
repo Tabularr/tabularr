@@ -143,7 +143,7 @@ final class SchemaMigratorRunnerStateTest extends TestCase
         self::assertSame($newerVersion, $snapshot->currentVersion);
         self::assertSame(SchemaMigrator::SCHEMA_VERSION, $snapshot->targetVersion);
         self::assertSame(['', '', 0], [$snapshot->stepLabel, $snapshot->error, $snapshot->stepsTotal()], 'No step ran, so none failed.');
-        self::assertStringContainsString('Install that release or a newer one', (string) $migrator->refusal());
+        self::assertStringContainsString('or install the newer version again', (string) $migrator->refusal());
     }
 
     public function testARealCliBootStopsBeforeTouchingANewerDatabase(): void
@@ -243,7 +243,7 @@ final class SchemaMigratorRunnerStateTest extends TestCase
         $exitCode = proc_close($process);
 
         self::assertSame(1, $exitCode, (string) $stdout . (string) $stderr);
-        self::assertStringContainsString('Install that release or a newer one', (string) $stdout . (string) $stderr);
+        self::assertStringContainsString('or install the newer version again', (string) $stdout . (string) $stderr);
         $after = new SqliteConnection($databasePath, SQLITE3_OPEN_READONLY);
         self::assertSame(0, $after->querySingle('SELECT COUNT(*) FROM cli_write_audit'), 'CLI boot must not touch a table in a newer database.');
         $after->close();

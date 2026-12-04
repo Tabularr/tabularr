@@ -55,7 +55,9 @@ credit only while the title holds no credit of a Plex in use and no credit that 
 Plex outranks a provider, so the title shows the provider's cast while its Plex is off and the Plex cast
 once it is on. Among the providers, it counts only the credits of the title's main provider, the
 provider connection in use that comes first in the title's order: the source a person chose to go first
-for the title, then Metadata Priority, then the lowest connection. A title whose main provider has no
+for the title, then Metadata Priority as the merge completes it, then the lowest connection. A
+provider type the saved Metadata Priority lacks ranks right after the last listed source the catalog
+ranks ahead of it, which is where `MetadataSourcePrecedence` puts it. A title whose main provider has no
 cast shows the cast of the next provider in that order that has one, because TheTVDB knows no cast of
 many films whose cast TMDB knows, and showing nobody there would hide a cast Tabularr holds. Only a provider's credit reads the title's other credits, through the partial index
 `idx_media_title_people_server_credit` of the credits no provider wrote. A read of one title or one

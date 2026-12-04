@@ -389,7 +389,7 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
                 $description,
                 MediaManagerTitleFieldKind::Path,
                 Cast::toString($item['path'] ?? ''),
-                detail: self::localPath($context, Cast::toString($item['path'] ?? '')),
+                detail: $this->localPath($context, Cast::toString($item['path'] ?? '')),
             ),
             MediaManagerTitleFieldKind::Tags => new MediaManagerTitleField(
                 $field->value,
@@ -421,12 +421,12 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
     }
 
     /** The folder here when the connection's path mapping names a different one, or null. */
-    private static function localPath(ServarrContext $context, string $remotePath): ?string
+    private function localPath(ServarrContext $context, string $remotePath): ?string
     {
         if ($remotePath === '') {
             return null;
         }
-        $local = (new PathMapper($context->getPathMappings()))->toLocal($remotePath);
+        $local = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__)->toLocal($remotePath);
         if ($local === null) {
             return null;
         }

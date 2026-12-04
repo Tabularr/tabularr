@@ -2910,6 +2910,29 @@ check, only when the database has no account. A restore discards the file. The p
 password is hashed in the request and never written. The page is the full flow in
 [DATABASE_RESTORE.md](DATABASE_RESTORE.md#recovery-at-startup).
 
+### The restore offer
+
+An older version that starts on a `tabularr.db` or a `config.json` a newer version wrote offers to
+restore the backup the update made, as
+[DATABASE_RESTORE.md](DATABASE_RESTORE.md#going-back-to-an-older-version) describes. The account
+lives in a database this version cannot read, so `App\Web\Services\RestoreOfferGate` cannot check a
+sign-in, and it accepts the two proofs the first-run claim accepts, whatever sign-in is set to:
+
+- a browser on this computer, as `LoopbackRelay::isOnThisComputer()` decides, which a relay or a
+  proxy on this computer does not pass, or
+- the recovery code from `runtime/database-recovery-code`, which `DatabaseRecoveryCodes` writes only
+  to the data folder and never into the page, with five wrong codes replacing it, as on the recovery
+  page.
+
+Reading the code proves the person can read the data folder, which only the account that runs
+Tabularr, an administrator, or root can, and anyone who can read it can already replace the database
+by hand, so the offer gives a visitor nothing they could not do. A visitor anywhere else is asked for
+the code, sign-in on or off. The network rule and the host-name check apply first, the form token in
+the page stands in for the CSRF token, and a confirmation also needs the box that says what is lost.
+The page names the backup folder and the reason a restore failed only to a browser on this computer.
+A restore moves the newer files aside and deletes nothing, so a wrong confirmation is undone by
+installing the newer version and moving the files back.
+
 ### Refused by the network gate
 
 A user refused by [Network access](#network-access) has three ways back in:

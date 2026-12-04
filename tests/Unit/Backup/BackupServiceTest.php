@@ -412,6 +412,28 @@ final class BackupServiceTest extends TestCase
         self::assertFileDoesNotExist($path);
     }
 
+    /**
+     * The newest backup an update made stays outside the count, because an older version offers
+     * to restore it, and an older one counts like any other backup.
+     */
+    public function testTheNewestBackupBeforeAnUpdateStaysOutsideTheCount(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $older = $this->writeBackupFile('pre_update_v0.2.0.100-beta_from_v288_20260101_120000.db');
+        $newest = $this->writeCompressedBackupFile('pre_update_v0.3.0.200-beta_from_v289_20260201_120000.db', null);
+        $plain = $this->writeBackupFile('backup_v0.3.0.200-beta_20260202_120000.db');
+        touch($older, (int) strtotime('2026-01-01'));
+        touch($newest, (int) strtotime('2026-02-01'));
+        touch($plain, (int) strtotime('2026-02-02'));
+
+        $result = $this->createServiceWithSettings(['backups.retention_count' => '1'], $this->backupDir)->createBackup('fresh');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($newest, 'The newest backup made before an update is kept.');
+        self::assertFileDoesNotExist($older, 'An older one counts like any other backup.');
+        self::assertFileDoesNotExist($plain);
+    }
+
     /** @return iterable<string, array{string, bool}> */
     public static function ownBackupNames(): iterable
     {

@@ -36,7 +36,7 @@ Your library's titles, history, and settings live in one database, and a failed 
    3. Deletes the original.
 
    The backup takes its name only once it is whole. When another backup took that name meanwhile, as one from the schedule and one from *Create Backup* started in the same second do, or a backup of that name was stopped before it finished, it takes the next free name, such as `_1` after the name.
-6. It removes the oldest backups past {setting:backups.retention_count}. A file in the backup folder that a restore would refuse isn't counted and isn't removed. A restore refuses a file that:
+6. It removes the oldest backups past {setting:backups.retention_count}. The newest backup made before an update isn't counted and isn't removed, because an older version of Tabularr offers to restore it. A file in the backup folder that a restore would refuse isn't counted and isn't removed. A restore refuses a file that:
    - can't be read
    - has no schema version
    - comes from a version too old or too new

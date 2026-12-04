@@ -34,8 +34,8 @@ release feed's `notes_url` and falls back to `CHANGELOG_URL` when the feed gives
 0.1.0.1845-beta
 │ │ │ │    └── channel, the pre-release identifier: beta until 1.0, then dropped
 │ │ │ └─────── BUILD, the commit count behind this build, never compared
-│ │ └───────── PATCH, urgent fixes only
-│ └─────────── MINOR, everything else, and before 1.0 also breaking changes
+│ │ └───────── PATCH, bug fixes with no schema change
+│ └─────────── MINOR, a new feature or a schema change, and before 1.0 also breaking changes
 └───────────── MAJOR, 0 for the whole beta phase, 1.0.0 the first stable release
 ```
 
@@ -177,14 +177,15 @@ What a release holds decides its number, and no one judges its size.
 
 | Number | Moves when | Example |
 |---|---|---|
-| PATCH | The release holds [urgent fixes](#urgent-fixes) only, cut from the version users have. | 0.1.0 to 0.1.1 |
-| MINOR | Any other release: features, ordinary fixes, a schema change, and before 1.0 a change a user must act on. | 0.1.1 to 0.2.0 |
+| PATCH | The release holds bug fixes, of any size and any number, and changes no schema of `tabularr.db`, `runtime.db`, or `config.json`. | 0.2.0 to 0.2.1 |
+| MINOR | The release holds a new feature or any change to the schema of `tabularr.db`, `runtime.db`, or `config.json`, and before 1.0 also a change a user must act on. | 0.2.1 to 0.3.0 |
 | MAJOR | 1.0.0 once, then a change that breaks a promise below. | 0.9.0 to 1.0.0 |
 
-- A release that holds only ordinary fixes is MINOR.
 - A PATCH changes no schema of `tabularr.db`, `runtime.db`, or `config.json`, so the package of any
-  PATCH of one MINOR opens what another wrote. `tools/released-schemas.json` records the three for
-  every release, and `ReleasedSchemasTest` fails on a PATCH that differs from its MINOR.
+  PATCH of one MINOR opens what another wrote, and going back from a PATCH is installing the one
+  before it. `tools/released-schemas.json` records the three for every release, and
+  `ReleasedSchemasTest` fails on a PATCH that differs from its MINOR.
+- A fix that needs a schema change waits for the next MINOR, or is the reason for one.
 - A version is `0.MINOR.PATCH-beta` until 1.0.0, and its tag is `v` and the version.
 - 1.0.0 is cut when settings, `/api/v1`, script tasks, backups, and the update itself have held
   through several versions. It has no date.
@@ -216,7 +217,7 @@ the user.
 | Script tasks | [SCRIPT_TASKS.md](SCRIPT_TASKS.md#the-public-set) "The public set" | `ScriptTaskApiInventoryTest` |
 | `/api/v1`, `/hooks/`, `/api/health` | [API.md](API.md#versioning) "Versioning" | `OpenApiRouteInventoryTest`, `OpenApiDocumentTest` |
 | An update across several versions | Any public version updates directly to any later one until 2.0, with no stop between. | `ReleasedSchemasTest` holds both `MIN_SUPPORTED_VERSION` constants at or below the first public release's schema |
-| Going back | Not supported across a schema change. A newer `tabularr.db` or `config.json` is refused and left unchanged. The way back is a backup from before the update and the older package. | The refusals in `SchemaMigrator` and `ConfigSchemaGate`, and Setup's downgrade check on Windows |
+| Going back | From a PATCH, by installing the version before it. Across a schema change, an older version that finds a newer `tabularr.db` or `config.json` changes nothing by itself and offers to restore the newest backup the update made before it changed the database, from 0.2.0-beta on. Everything recorded since that backup is lost. | The refusals in `SchemaMigrator` and `ConfigSchemaGate`, the restore offer, [DATABASE_RESTORE.md](DATABASE_RESTORE.md#going-back-to-an-older-version), and Setup's downgrade warning on Windows |
 | Fixes | The newest version only, as [SECURITY.md](../SECURITY.md#supported-versions) says. | |
 | Platforms | A platform is dropped only in a MINOR release. The release post before it says so when that is possible. | [CONTRIBUTING.md](../CONTRIBUTING.md#platforms) lists them |
 | Time | No release date and no support term. | The license's no warranty terms |
@@ -227,8 +228,9 @@ says what these ask of code.
 
 ## Urgent fixes
 
-An urgent fix goes out by itself, as a PATCH. A bug is urgent when one of these is true, and any
-other bug waits for the next version:
+An urgent fix goes out by itself from `master`, as a PATCH like any other, rather than waiting for
+the next release from `develop`. A bug is urgent when one of these is true, and any other bug waits
+for the next release, which is a PATCH or a MINOR by the rule above:
 
 - files or data are lost or damaged;
 - it is a security hole;

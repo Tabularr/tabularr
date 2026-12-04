@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Changes;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\Changes\MemoRecounts;
 use App\Core\Database\Changes\SharedCountRefresher;
 use App\Core\Database\Changes\SharedCounts;
@@ -42,6 +43,23 @@ final class SharedCountsTest extends LibraryMutationDatabaseTest
         self::assertSame(2, self::assertSucceeded($this->counts()->remember('titles', $this->titles(...))));
         self::assertSame(1, $this->reads);
         self::assertSame(1, $recounts->count(), 'The count is tallied for the slow request line.');
+    }
+
+    /**
+     * A row no count has been stored under for longer than its keep time is deleted, such as one
+     * of a connection no library names any more, and one stored since is kept. A key a page still
+     * asks for is counted and stored again.
+     */
+    public function testPruneDeletesTheRowsNotStoredForLongerThanTheKeepTime(): void
+    {
+        self::assertSame(2, self::assertSucceeded($this->counts()->remember('titles', $this->titles(...))));
+        self::assertSame(2, self::assertSucceeded($this->counts()->remember('old', $this->titles(...))));
+        $now = time();
+        $this->exec('UPDATE runtime.cache_shared_counts SET counted_at = ' . ($now - SettingsRegistry::SHARED_COUNT_KEEP_DAYS * 86_400 - 1) . " WHERE count_key = 'old'");
+
+        self::assertSame(1, self::assertSucceeded($this->counts()->prune($now)));
+
+        self::assertSame([['count_key' => 'titles']], $this->rows('SELECT count_key FROM runtime.cache_shared_counts'));
     }
 
     public function testAStaleCountIsShownWhileARunRunsAndCountedWhenNoneDoes(): void

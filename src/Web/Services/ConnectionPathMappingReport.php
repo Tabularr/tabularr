@@ -17,6 +17,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\LocalDirectoryProbe;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
+use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileScopeRepository;
 
 /**
@@ -84,6 +85,7 @@ class ConnectionPathMappingReport
         private readonly LocalDirectoryProbe      $directoryProbe,
         private readonly LibraryRegistry          $libraryRegistry,
         private readonly UnreachableRootGuard $rootGuard,
+        private readonly ResultHandler $resultHandler,
     ) {}
 
     /**
@@ -111,7 +113,7 @@ class ConnectionPathMappingReport
                 $libraryPaths[] = $libraryPath->path;
             }
         }
-        $mapper = new PathMapper($connection->pathMappings, $libraryPaths);
+        $mapper = (new PathMapper($connection->pathMappings, $libraryPaths))->withRefusalLog($this->resultHandler, __METHOD__);
 
         $rootsResult = $this->rootFolderProbe->rootsFor($connection);
         $rootsAvailable = $rootsResult->isSuccess();

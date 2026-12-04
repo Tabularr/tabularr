@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Backup\BackupStatus;
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\SystemBackup;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
@@ -70,6 +71,16 @@ foreach ($items as $item) {
     }
 }
 $count = count($items);
+
+// The newest backup an update made stays outside Retention Count, as BackupService keeps it, and
+// its row says so. The rows come newest first.
+$keptId = 0;
+foreach ($items as $item) {
+    if ($item->isRestorable() && PreUpdateBackupName::parse(basename($item->backupPath)) !== null) {
+        $keptId = $item->id;
+        break;
+    }
+}
 ?>
 <?php if ($error !== ''): ?>
     <div class="settings-section-rows">
@@ -103,7 +114,11 @@ $count = count($items);
                 <td class="data-table__num"><?= ViewEscape::escape($formatBytes($item->backupSizeBytes)) ?></td>
                 <td class="data-table__num data-table__muted settings-col-wide"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($item->createdAt) : ViewEscape::escape($item->createdAt) ?></td>
                 <?php $status = BackupStatus::tryFrom($item->status); ?>
-                <td class="data-table__fit settings-col-standard"><?= match ($status) {
+                <?php // The name cell cuts a long name short, so the mark that says why this
+                      // backup stays goes in the status cell, where it is always seen.?>
+                <td class="data-table__fit settings-col-standard"><?= $item->id === $keptId
+                    ? Badge::html('Kept', BadgeTone::Info, attributes: ['title' => 'The newest backup made before an update. Tabularr keeps it outside Retention Count until the next update makes another, because an older version of Tabularr offers to restore it when you go back.'])
+                    : match ($status) {
                     BackupStatus::Creating => Badge::html($status->label(), BadgeTone::Info, attributes: ['title' => 'This backup is still being written or checked.']),
                     BackupStatus::Stopped => Badge::html($status->label(), BadgeTone::Warning, attributes: ['title' => 'This backup stopped before it finished, so it cannot be restored.']),
                     BackupStatus::Created => Badge::html($status->label()),

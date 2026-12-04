@@ -156,7 +156,7 @@ final class TriggerRouteTest extends TestCase
             $registry,
             $presets,
             $resultHandler,
-            new CallerPathTranslator(new MountMapResolver($mountMapConfig, $logger)),
+            new CallerPathTranslator(new MountMapResolver($mountMapConfig, $logger), new \App\Core\Utils\ResultHandler($logger)),
             $logger,
             $recorder,
             $readers,

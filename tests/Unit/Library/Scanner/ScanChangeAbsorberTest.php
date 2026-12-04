@@ -9,6 +9,8 @@ use App\Core\Models\Result;
 use App\Core\Progress\StageState;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\RowCast;
+use App\Library\Identity\EmptiedTitleHandover;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Scanner\NullRowUpdatePublisher;
 use App\Library\Scanner\NullScanProgressListener;
@@ -163,6 +165,43 @@ final class ScanChangeAbsorberTest extends TestCase
         self::assertSame([$root . '/Movie'], $state->getTakenInTitlePaths());
         self::assertSame(2, $state->stats()->getMediaInfoGone());
         self::assertFalse($state->stats()->wereMediaInfoGoneRewalked());
+    }
+
+    /**
+     * The scan handed over the matches of the titles its own relinks emptied before this walk, so
+     * the walk's relinks carry the start of the scan it joins, which tells the hand-over which
+     * titles that scan made, and the hand-over runs again once the walk has returned, before the
+     * connections read the walk's new titles.
+     */
+    public function testTheTitlesTheWalksRelinksEmptiedAreHandedOverAfterTheWalk(): void
+    {
+        $root = $this->root();
+        mkdir($root . '/Movie');
+        $state = new ScanState([], '2026-12-04 10:00:00');
+        $state->noteGoneFolder($root . '/Movie');
+        $calls = [];
+
+        $pipeline = $this->createMock(ScannedFilePipeline::class);
+        $pipeline->expects(self::once())->method('reconcile')->willReturnCallback(
+            static function (mixed ...$arguments) use (&$calls): array {
+                $calls[] = 'walk from ' . RowCast::string($arguments[5]);
+
+                return [new ScanState([], '2026-12-04 10:00:00'), [], []];
+            },
+        );
+        $handover = $this->createMock(EmptiedTitleHandover::class);
+        $handover->expects(self::once())->method('handOverOwed')->willReturnCallback(
+            static function () use (&$calls): Result {
+                $calls[] = 'hand over';
+
+                return Result::successWithInt(1);
+            },
+        );
+
+        $this->scanChangeAbsorber($this->queued([]), $pipeline, $root, handover: $handover)
+            ->absorb($state, [], new NullRowUpdatePublisher(), 7);
+
+        self::assertSame(['walk from 2026-12-04 10:00:00', 'hand over'], $calls);
     }
 
     /** A failed read of the queue still walks the gone files' folders, and takes nothing. */

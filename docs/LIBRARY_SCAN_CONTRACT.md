@@ -1521,6 +1521,12 @@ added 20 episode files under 9 titles of one library. With the library's root in
 plain scan's dispatch found about 1,080 titles there and walked it on Plex, Jellyfin, and Emby,
 699 of its 824 s. By the title folders, the same dispatch fetches the 9 titles by ID.
 
+A relink that takes a file to another item writes the pair of items down in
+`runtime.scan_owed_handovers` in the transaction that moves the file, so a scan killed after its
+relinks and before the hand-over of an emptied title's matches leaves the hand-over to the next
+scan, which works it before its connections read. A walk of the folders that changed during the
+scan writes its relinks down too, and the scan hands them over once the walk returns.
+
 A relinked or restored file keeps its row and its `created_at`, so a scan killed after
 relinking or restoring it does not owe it the media servers. Its path did not change, so a server
 that listed the file before still lists it. Owing one would take a record per file, since
@@ -2230,7 +2236,10 @@ path in config.json, with the folder's name and its own `title_depth` counted fr
   and no other code does depth arithmetic.
 - A changed exception reaches existing files through relink. The scan resolves the new title
   paths, and a file whose path, size, and mtime are unchanged is relinked to its new title. The
-  title the files leave stays as an empty durable title until a purge.
+  title the files leave stays as an empty durable title until a purge, and it hands its matches to
+  the new titles the scan made for its files before the connections read them, as MEDIA_IDENTITY.md
+  "A title emptied by a new title depth hands its matches on" says. A library added inside a
+  removed library's folder at another title depth relinks its files the same way.
 
 The Title Folder Exceptions dialog lists the folders on disk directly under the path, the first
 folder of every live file under it and the stored exceptions. It shows the changed and suggested

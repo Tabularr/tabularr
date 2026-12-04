@@ -76,7 +76,7 @@ abstract class PlaybackProbe implements FileUseProbe
                     $now,
                     SettingsRegistry::FILE_USE_PLAYBACK_TTL_SECONDS,
                     fn(): ?array => $this->fetchPlayingFiles($connection, $baseUrl),
-                    static fn(): PathMapper => new PathMapper($connection->pathMappings),
+                    fn(): PathMapper => (new PathMapper($connection->pathMappings))->withRefusalLog($this->logger, self::class),
                 );
                 if ($refresh === RemotePathRefresh::OutageStarted) {
                     $this->logger->verbose(

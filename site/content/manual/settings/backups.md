@@ -83,7 +83,7 @@ A restore first makes a copy of the backup beside the database. When the disk th
 
 Free up space on that disk and restore again.
 
-Before an update converts the database, Tabularr backs it up here too, with a name that starts with `pre_update_`, and that backup counts toward {setting:backups.retention_count} like the others. [Updates and versions](../reference/updates-and-versions.md) says what happens when that backup can't be made.
+Before an update converts the database, Tabularr backs it up here too, with a name that starts with `pre_update_`. The newest of these backups is marked *Kept* and stays outside {setting:backups.retention_count} until the next update makes another, because it is the backup an older version of Tabularr offers to restore when you go back. An older one counts toward {setting:backups.retention_count} like the others. [Updates and versions](../reference/updates-and-versions.md) says how to go back, and what happens when that backup can't be made.
 
 A backup made by an older version of Tabularr is brought up to date first. The page shows *Updating the Database* while that runs, and *Restore Complete* appears when it finishes, with the backup's libraries and connections already put back.
 
