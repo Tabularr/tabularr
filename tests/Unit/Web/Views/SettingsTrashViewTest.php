@@ -15,6 +15,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the Trash page markup, and above all the three row states. Which are the page's
@@ -34,7 +35,7 @@ final class SettingsTrashViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $this->renderer->setGlobal('dateFormatter', new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'));
         $this->renderer->setGlobal('byteFormatter', new ByteFormatter());
         $_SESSION['_csrf_token'] = 'trash-view-test-token';

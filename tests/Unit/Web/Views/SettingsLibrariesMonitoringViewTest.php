@@ -13,6 +13,7 @@ use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The monitoring dialog and badge describe the selected host's capability. */
 final class SettingsLibrariesMonitoringViewTest extends TestCase
@@ -203,7 +204,7 @@ final class SettingsLibrariesMonitoringViewTest extends TestCase
      */
     private function render(HostPlatform $platform, bool $supported, ?string $reason = null, ?array $paths = null, array $watchScope = []): DOMXPath
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('pages/settings/libraries.php', [
             'libraries' => [[
                 'config_key' => 'movies', 'name' => 'Movies',

@@ -10,6 +10,7 @@ use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Every request that redraws a schedule list waits for the one before it.
@@ -50,7 +51,7 @@ final class SchedulesListSyncTest extends TestCase
 
     public function testTheDialogOnAnotherPageQueuesNothingOnAListItHasNot(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/schedules/schedule-modal.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/schedules/schedule-modal.php', [
             'formTarget' => '#backup-schedules',
         ]);
 
@@ -59,7 +60,7 @@ final class SchedulesListSyncTest extends TestCase
 
     private function page(string $view): DOMXPath
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, ['listHtml' => '<p>rows</p>']);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, ['listHtml' => '<p>rows</p>']);
         $document = new DOMDocument();
         @$document->loadHTML('<?xml encoding="utf-8"?>' . $html);
 

@@ -12,6 +12,7 @@ use App\Web\Security\AuthRequirement;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The seven basic settings pages on the shell (docs/SETTINGS_UI.md): each renders
@@ -248,7 +249,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
         self::assertStringContainsString('<div id="extension-groups-settings" class="card card--flush" data-settings-form-exclude', $section);
         self::assertStringContainsString('hx-target="this" hx-swap="outerHTML"', $section);
 
-        $card = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/extension-groups-settings.php', [
+        $card = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/extension-groups-settings.php', [
             'mergedGroups' => ['video' => ['mkv', 'mp4']],
             'overrideNames' => [],
             'csrfToken' => 'test-token',
@@ -273,7 +274,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
     private function render(string $slug, array $extra = []): string
     {
         $_SESSION['_csrf_token'] = 'test-token';
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('developmentMode', false);
 
         $payload = match ($slug) {

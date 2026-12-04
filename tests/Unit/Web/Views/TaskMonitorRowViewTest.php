@@ -11,6 +11,7 @@ use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The task monitor's per-file row: its name, its result, and the controls that open the
@@ -878,7 +879,7 @@ final class TaskMonitorRowViewTest extends TestCase
      */
     private function render(array $row, array $definition = ['category' => 'subtitle'], int $inFlightMediaFileId = 0): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $prepared = \App\Web\Services\TaskMonitorRowData::fromRow($row)->log(new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()), __METHOD__);
         self::assertTrue($prepared->isSuccess());

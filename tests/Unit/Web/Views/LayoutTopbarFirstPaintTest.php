@@ -18,6 +18,7 @@ use App\Web\Services\NewSubtitlesPage;
 use App\Web\Services\TopbarCounts;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The top bar is complete in the first response, so nothing arrives later and shifts it.
@@ -38,7 +39,7 @@ final class LayoutTopbarFirstPaintTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
             if ($counts !== null) {
                 $renderer->setGlobal('topbarCounts', $counts);
             }

@@ -32,6 +32,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MediaManager\FakeTitleEditor;
 use Tests\Support\MediaManager\TitleEditDatabase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Drives Edit title's dialog and Save through the real service over an in-memory library, with
@@ -271,7 +272,7 @@ final class TitleActionControllerEditTitleTest extends TestCase
         return new TitleActionController(
             new MediaIdentityRepository($this->database->main, $logger, new SqliteRunnerFactory()),
             $csrf,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
             $logger,
             $this->database->service(

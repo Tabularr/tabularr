@@ -9,6 +9,7 @@ use App\Web\Help\HelpTopics;
 use App\Web\Presenters\ScriptTaskInstall;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Each state of Settings → Script Tasks ends the text that asks something of a person in a
@@ -79,7 +80,7 @@ final class ScriptTasksLearnMoreTest extends TestCase
             [HelpSubject::ScriptTasksOff, HelpSubject::ScriptTaskStates, HelpSubject::WritingAScriptTask],
         ));
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, $data + ['helpTopics' => $topics]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, $data + ['helpTopics' => $topics]);
     }
 
     /** @return array<string, mixed> One script that passed its check and waits to be switched on. */

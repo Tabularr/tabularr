@@ -23,6 +23,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class TaskDashboardContentViewTest extends TestCase
 {
@@ -38,7 +39,7 @@ final class TaskDashboardContentViewTest extends TestCase
             'target_summary' => 'Jellyfin & Emby: 12 files in 1 title (Scrubs). Read 2 of 6.',
             'not_before' => '2026-10-16 22:04:00',
         ]));
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [$job], 'activeJobs' => [$job], 'summary' => new TaskHistorySummary(['queued' => 1]),
             'dateFormatter' => new \App\Core\Utils\DateFormatter('iso', 'America/Los_Angeles'),
@@ -57,7 +58,7 @@ final class TaskDashboardContentViewTest extends TestCase
     {
         $running = $this->createJob(5150, TaskKeys::scan('scan'), 'running', 40);
         $watch = $this->createJob(5151, TaskKeys::scan('scan'), 'queued', 0);
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [],
             'activeJobs' => [$running, $watch],
@@ -85,7 +86,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testEachStatusFilterButAllLeadsWithAStatusDot(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [], 'activeJobs' => [], 'summary' => new TaskHistorySummary(['completed' => 2, 'failed' => 1]),
         ]);
@@ -113,7 +114,7 @@ final class TaskDashboardContentViewTest extends TestCase
     #[DataProvider('offeredPageSizes')]
     public function testThePagerShowsThePageSizeTheHistoryWasListedAt(int $pageSize): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [$this->createJob(5150, TaskKeys::scan('scan'), 'completed', 100)],
             'activeJobs' => [],
@@ -142,7 +143,7 @@ final class TaskDashboardContentViewTest extends TestCase
     public function testTaskLabelAppearsOnActiveCardAndHistoryRow(): void
     {
         $job = $this->createJob(5150, TaskKeys::of(MoveFiles::class), 'running', 50);
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [$job],
             'activeJobs' => [$job],
@@ -163,7 +164,7 @@ final class TaskDashboardContentViewTest extends TestCase
 
     public function testSearchAndFiltersOnlyReplaceHistoryResults(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [],
@@ -197,7 +198,7 @@ final class TaskDashboardContentViewTest extends TestCase
 
     public function testDashboardPageUsesOnlyTheLayoutModalAnchors(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('pages/tasks/dashboard.php', [
             'taskDefinitions' => [],
@@ -211,7 +212,7 @@ final class TaskDashboardContentViewTest extends TestCase
 
     public function testDashboardPagePassesItsErrorFilterToTheLazyLoadedPanel(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('pages/tasks/dashboard.php', [
             'taskDefinitions' => [],
@@ -291,7 +292,7 @@ final class TaskDashboardContentViewTest extends TestCase
     /** @param array<string, int|string|\BackedEnum> $link */
     private function renderPage(array $link): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/tasks/dashboard.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/tasks/dashboard.php', [
             'taskDefinitions' => [],
             'csrfToken' => 'test-csrf',
             'mercureUrl' => '',
@@ -319,7 +320,7 @@ final class TaskDashboardContentViewTest extends TestCase
     /** The combined list highlights both error statuses and preserves its filter through refreshes. */
     public function testCombinedErrorFilterIncludesBothChipsWithoutCheckingARadio(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [],
@@ -350,7 +351,7 @@ final class TaskDashboardContentViewTest extends TestCase
 
     public function testStatusPillsFormatThousands(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [],
@@ -381,7 +382,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testRetryIsRefusedForAWritingJobWhileAccessIsReadOnly(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', true);
 
         $html = $renderer->render('partials/task-dashboard-content.php', [
@@ -406,7 +407,7 @@ final class TaskDashboardContentViewTest extends TestCase
     /** A finder's failed run is retried exactly as it was, because it writes nothing. */
     public function testRetryStaysLiveForAJobThatWritesNothing(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', true);
 
         $html = $renderer->render('partials/task-dashboard-content.php', [
@@ -434,7 +435,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testAnUnknownTaskIsTreatedAsWriting(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', true);
 
         $html = $renderer->render('partials/task-dashboard-content.php', [
@@ -503,7 +504,7 @@ final class TaskDashboardContentViewTest extends TestCase
     /** Retry failed files is refused where the Failed row's Retry is, and keeps its place. */
     public function testRetryFailedFilesIsRefusedForAWritingJobWhileAccessIsReadOnly(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', true);
         $render = static fn(string $taskKey, bool $writes): string => $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [self::assertSucceeded(TaskJob::fromRow(['id' => 23086, 'task_key' => $taskKey, 'status' => 'completed_with_errors', 'updated_at' => '2026-10-16 10:00:00']))],
@@ -596,7 +597,7 @@ final class TaskDashboardContentViewTest extends TestCase
 
     public function testRunningJobRendersStableLiveUpdateTargets(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $job = $this->createJob(20444, TaskKeys::scan('scan'), 'running', 37);
 
         $html = $renderer->render('partials/task-dashboard-content.php', [
@@ -636,7 +637,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testCompletedSystemTaskShowsAccentBarNotEmptyTrack(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $job = $this->createJob(20443, TaskKeys::of(UpdateLibraryStatisticsSystemTask::class), 'completed', 100);
 
@@ -672,7 +673,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testCompletedSystemTaskWithDiscoveredFilesShowsAccentBarNotNeutral(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $job = $this->createJob(23186, TaskKeys::scan('scan-and-update'), 'completed', 100, resultTotal: 684195, resultEvaluated: 684195);
 
@@ -707,7 +708,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testFailedSystemTaskWithDiscoveredFilesDoesNotShowAccentBar(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $job = $this->createJob(23074, TaskKeys::scan('scan-and-update'), 'failed', 0, resultTotal: 12, resultEvaluated: 12);
 
@@ -742,7 +743,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testTheFailedRowCopiesTheWholeErrorMessage(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $error = 'Library scan failed: [LibraryScanner] Nothing to scan — none of these paths exist: '
             . '/srv/library/movies, /srv/library/tv, /srv/library/music, /srv/library/anime "quoted" & ampersand';
 
@@ -825,7 +826,7 @@ final class TaskDashboardContentViewTest extends TestCase
      */
     public function testTheKindFilterIsASegmentedControlThatReloadsTheWholeContent(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $render = static fn(TaskDashboardKind $kind): string => $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [],
             'activeJobs' => [],
@@ -911,7 +912,7 @@ final class TaskDashboardContentViewTest extends TestCase
     /** Renders the dashboard with one job shown both as an active card and in history. */
     private function renderDashboard(TaskJob $job): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [$job],
@@ -995,7 +996,7 @@ final class TaskDashboardContentViewTest extends TestCase
         ?TaskFailureReasons $failureReasons = null,
         ?TaskJobActions $jobActions = null,
     ): string {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-dashboard-content.php', [
             ...($jobActions !== null ? ['jobActions' => $jobActions] : []),
@@ -1244,7 +1245,7 @@ final class TaskDashboardContentViewTest extends TestCase
     /** With every error reviewed the empty line says so rather than "No matching tasks". */
     public function testTheEmptyErrorFilterSaysEveryErrorIsReviewed(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => [],
             'summary' => new TaskHistorySummary(['failed' => 4], ['failed' => 0], reviewedMatching: 4),
@@ -1319,7 +1320,7 @@ final class TaskDashboardContentViewTest extends TestCase
     /** The page URL's status reaches the lazily loaded content, and a review flag is not passed on. */
     public function testDashboardPagePassesTheStatusToTheLazyLoadedPanel(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('pages/tasks/dashboard.php', [
             'taskDefinitions' => [],

@@ -9,6 +9,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The task activity slot and the version share one foot, which holds them at the bottom of the
@@ -25,7 +26,7 @@ final class LayoutSidebarFootTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            return (new ViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
+            return (new CheckedViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
                 'activeNav'   => 'general',
                 'contentHtml' => '',
                 'csrfToken'   => 'test-token',

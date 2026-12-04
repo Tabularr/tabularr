@@ -10,6 +10,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Library Lists table on Settings → Backups.
@@ -69,7 +70,7 @@ final class LibraryListTableTest extends TestCase
 
     private function render(LibraryListTrigger $trigger = LibraryListTrigger::Manual, bool $removedOnly = false): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
 
         return $renderer->render('partials/settings/backups/library-list-table.php', [
             'exports' => [new LibraryListExport(

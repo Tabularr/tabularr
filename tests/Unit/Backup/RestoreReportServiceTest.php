@@ -18,6 +18,7 @@ use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The post-restore report's storage and its counting.
@@ -118,7 +119,7 @@ final class RestoreReportServiceTest extends TestCase
     {
         $library = static fn(string $id, string $name): Library => new Library($id, $name, '', [new LibraryPath('/media/' . $id, 'movie', 1, null, false)]);
         $removal = new HeldRemoval([$library('films', 'Films')], [$library('kids', 'Kids')], 1200, ['mtime' => 1, 'hash' => 'x']);
-        $views = new ViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views');
+        $views = new CheckedViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views');
         $with = $views->render('partials/restore-report-modal.php', ['outcome' => $this->outcome(), 'heldPanel' => new HeldLibrariesPanel($removal)]);
         $without = $views->render('partials/restore-report-modal.php', ['outcome' => $this->outcome(), 'heldPanel' => null]);
         $unread = $views->render('partials/restore-report-modal.php', ['outcome' => $this->outcome(), 'heldPanel' => new HeldLibrariesPanel(null, 'It could not be read.')]);

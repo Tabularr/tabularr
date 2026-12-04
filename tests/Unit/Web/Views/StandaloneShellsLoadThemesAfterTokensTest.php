@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Every shell loads tokens.css before the theme files, in the same `tokens` layer, as layout.php does.
@@ -61,7 +62,7 @@ final class StandaloneShellsLoadThemesAfterTokensTest extends TestCase
         $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
         $_SERVER['DOCUMENT_ROOT'] = self::ROOT . '/web';
         try {
-            return (new ViewRenderer(self::ROOT . '/src/Web/Views'))->render($layout, $data);
+            return (new CheckedViewRenderer(self::ROOT . '/src/Web/Views'))->render($layout, $data);
         } finally {
             if ($documentRoot === null) {
                 unset($_SERVER['DOCUMENT_ROOT']);

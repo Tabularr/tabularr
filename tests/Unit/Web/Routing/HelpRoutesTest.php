@@ -18,6 +18,7 @@ use App\Web\Security\PublicRouteRegistry;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 require_once __DIR__ . '/../../../../tools/build-help-core.php';
 
@@ -53,7 +54,7 @@ final class HelpRoutesTest extends TestCase
         $this->router = new Router();
         HelpRoutes::register($this->router, new HelpController(
             new HelpPages($out),
-            new ViewRenderer(self::VIEWS),
+            new CheckedViewRenderer(self::VIEWS),
             self::createStub(CsrfService::class),
             new MercureSettings('https://hub.test/.well-known/mercure', null, null, false),
             self::createStub(ResultHandler::class),

@@ -9,6 +9,7 @@ use App\Library\Extensions\OpeningRules\OpeningChoiceKind;
 use App\Web\Help\HelpDialog;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The choices of a Default Apps rule are names, and the one that opens a dialog has the dialog's name. */
 final class OpeningRuleOptionNamesTest extends TestCase
@@ -42,6 +43,6 @@ final class OpeningRuleOptionNamesTest extends TestCase
 
     private function dialog(): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/opening-rule-modal.php');
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/opening-rule-modal.php');
     }
 }

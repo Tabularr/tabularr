@@ -12,6 +12,7 @@ use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The shared footer offers actions for the job's current state in both monitor modes. */
 final class TaskMonitorFooterViewTest extends TestCase
@@ -163,7 +164,7 @@ final class TaskMonitorFooterViewTest extends TestCase
      */
     private function render(string $status, bool $dryRun = false, TaskMonitorMode $mode = TaskMonitorMode::Files, array $counts = [], bool $cancelRequested = false, string $exportUrl = '', int $deferred = 0, array $retryIds = [], int $detailedWaits = 0): DOMXPath
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/task-monitor-footer.php', [
             'jobId' => 42,
             'job' => self::assertSucceeded(TaskJob::fromRow([

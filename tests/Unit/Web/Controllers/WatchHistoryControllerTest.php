@@ -27,6 +27,7 @@ use App\Web\Templating\ViewRenderer;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\WatchHistoryDatabaseTest;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Watch History section: its table, its dialogs, and the runs they start. */
 final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
@@ -268,7 +269,7 @@ final class WatchHistoryControllerTest extends WatchHistoryDatabaseTest
         });
 
         return new WatchHistoryController(
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new WatchHistoryStore($this->logger),
             $this->servers(),
             $this->histories(),

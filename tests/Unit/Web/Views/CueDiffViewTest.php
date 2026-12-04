@@ -15,6 +15,7 @@ use App\Web\Presenters\Diff\DiffKind;
 use App\Web\Presenters\Diff\DiffTone;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The shared cue diff: a changed row's note line under both columns, its controls only where
@@ -64,7 +65,7 @@ final class CueDiffViewTest extends TestCase
     /** @param array<string, string> $diffView */
     private function render(array $diffView): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_cue-diff.php', ['diff' => self::diff(), 'diffView' => $diffView]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_cue-diff.php', ['diff' => self::diff(), 'diffView' => $diffView]);
     }
 
     /** A removed ad, an added cue, and an unchanged cue with markup. */

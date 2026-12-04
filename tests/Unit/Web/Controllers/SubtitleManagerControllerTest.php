@@ -46,6 +46,7 @@ use Tests\Support\Subtitles\BuildsSubtitleSyncStep;
 use Tests\Support\Subtitles\BuildsSubtitleTree;
 use Tests\Support\Subtitles\FixedSubtitleComparisons;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class SubtitleManagerControllerTest extends TestCase
 {
@@ -712,7 +713,7 @@ final class SubtitleManagerControllerTest extends TestCase
                 $mediaServers,
             ),
             $config,
-            $renderer ?? new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            $renderer ?? new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($this->logger),
             $this->logger,
             $mixed ?? new MixedEditSelectionResolver(self::createStub(MediaFileScopeRepository::class), self::createStub(TitlePathResolver::class)),

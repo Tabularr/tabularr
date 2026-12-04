@@ -17,6 +17,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Verifies shared panels and persistence failures through real views and SQLite. */
 final class PathListControllerTest extends TestCase
@@ -68,7 +69,7 @@ final class PathListControllerTest extends TestCase
         );
         $this->webSettingsConfig = $this->settingsConfig();
         $this->repository = new PathNavRepository($this->appSettingsRepository, $this->webSettings($this->appSettingsRepository, $this->webSettingsConfig));
-        $this->controller = new PathListController($this->repository, new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), $logger);
+        $this->controller = new PathListController($this->repository, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), $logger);
     }
 
     protected function tearDown(): void
@@ -152,7 +153,7 @@ final class PathListControllerTest extends TestCase
         // The reader hydrates once, so it is built again over the rows just written.
         $this->repository = new PathNavRepository($this->appSettingsRepository, $this->webSettings($this->appSettingsRepository, $this->settingsConfig()));
         $logger = self::createStub(LoggerInterface::class);
-        $this->controller = new PathListController($this->repository, new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), $logger);
+        $this->controller = new PathListController($this->repository, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), $logger);
         self::assertSucceeded($this->repository->addRecentPath('T:/Movies'));
 
         $body = $this->controller->recent(new Request('GET', '/', [

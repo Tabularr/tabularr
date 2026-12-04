@@ -21,6 +21,7 @@ use App\Web\Security\CsrfService;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\TagSyncFixture;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The app cards island with a notice or a refusal on its card, over the real partial. */
 final class TagAppsIslandTest extends TestCase
@@ -54,7 +55,7 @@ final class TagAppsIslandTest extends TestCase
                 new TagGroupService(new TagGroupRepository($main, $logger, $factory), $transaction),
                 $resultHandler,
             ),
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $csrf,
             $resultHandler,
         );

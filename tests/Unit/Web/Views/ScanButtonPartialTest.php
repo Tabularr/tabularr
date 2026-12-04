@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Scan Libraries button reports scan state; it must never gate it.
@@ -32,7 +33,7 @@ final class ScanButtonPartialTest extends TestCase
      */
     private function render(array $vars): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/scan-button.php', $vars);
     }

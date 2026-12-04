@@ -14,6 +14,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the rows the Edit title dialog renders from a form, for the records the lab
@@ -241,7 +242,7 @@ final class TitleEditDialogViewTest extends TestCase
 
     private function render(?MediaManagerTitleForm $form, string $loadError = '', bool $hasAutoTagRules = false, string $readOnlyReason = ''): DOMXPath
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/title-edit-dialog.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/title-edit-dialog.php', [
             'mediaTitleId'    => 10,
             'connectionId'    => 3,
             'titleName'       => 'Show',

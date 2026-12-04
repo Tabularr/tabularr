@@ -14,6 +14,7 @@ use App\Web\Help\HelpTopics;
 use App\Web\Presenters\OrderPreview;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The links that answer a question a dialog raises, each with the question as its text, which open
@@ -124,7 +125,7 @@ final class HelpQuestionLinksTest extends TestCase
     /** @param array<string, mixed> $data */
     private function render(string $view, array $data): string
     {
-        $renderer = new ViewRenderer(self::ROOT . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(self::ROOT . '/src/Web/Views');
         $renderer->setGlobal('helpTopics', new HelpTopics(array_map(static fn(HelpSubject $subject): string => $subject->topic(), HelpSubject::cases())));
 
         return $renderer->render($view, $data);

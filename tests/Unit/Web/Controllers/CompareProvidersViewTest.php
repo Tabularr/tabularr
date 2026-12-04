@@ -29,6 +29,7 @@ use App\Web\Services\ProviderMatchReview;
 use App\Web\Services\TitleModalArt;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Compare Providers over its real views: the side switch, each view's table or season table with
@@ -365,7 +366,7 @@ final class CompareProvidersViewTest extends TestCase
 
         return new ProviderMatchController(
             $review,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             self::createStub(CsrfService::class),
             new MercureSettings('', null, null, false),
             new ResultHandler($logger),

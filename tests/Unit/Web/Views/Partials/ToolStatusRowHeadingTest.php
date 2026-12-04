@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Each row of Tool Status on Settings → Media Tools puts its status chip on the tool's name line.
@@ -53,7 +54,7 @@ final class ToolStatusRowHeadingTest extends TestCase
     /** @param list<array<string, mixed>> $rows */
     private function render(array $rows): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-managed-tools.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-managed-tools.php', [
             'supported' => true,
             'rows' => $rows,
             'anythingMissing' => false,

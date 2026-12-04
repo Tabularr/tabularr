@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views\Partials;
 use App\Core\Utils\DateFormatter;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the Task Results menu's match count to the task's words and the standard count format. */
 final class TaskResultsListCountsTest extends TestCase
@@ -49,7 +50,7 @@ final class TaskResultsListCountsTest extends TestCase
         $job['scope'] = 'TV Shows and 2 more libraries';
         $job['scope_labels'] = ['TV Shows', 'Anime', 'Movies'];
         $job['finished_at'] = '2026-11-21 22:32:00';
-        $html = (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/task-results-list.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/task-results-list.php', [
             'jobs' => [$job],
             'dateFormatter' => new DateFormatter(DateFormatter::FORMAT_ISO, 'America/Los_Angeles'),
         ]);
@@ -87,6 +88,6 @@ final class TaskResultsListCountsTest extends TestCase
     /** @param list<array<string, mixed>> $jobs */
     private function render(array $jobs): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/task-results-list.php', ['jobs' => $jobs]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/task-results-list.php', ['jobs' => $jobs]);
     }
 }

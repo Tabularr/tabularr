@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The task log modal: the saved log it hands `app/task-log`, the pane and the live toolbar. */
 final class TaskLogModalViewTest extends TestCase
@@ -44,7 +45,7 @@ final class TaskLogModalViewTest extends TestCase
 
     private function xpath(bool $live, string $output = 'output'): DOMXPath
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-log-modal.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-log-modal.php', [
             'jobId' => 42,
             'job' => [],
             'liveLog' => $live,

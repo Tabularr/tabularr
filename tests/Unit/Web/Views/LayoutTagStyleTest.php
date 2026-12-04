@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Tag chips in General settings under Appearance reaches every chip through the root's `data-tag-style`.
@@ -22,7 +23,7 @@ final class LayoutTagStyleTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
             foreach ($globals as $key => $value) {
                 $renderer->setGlobal($key, $value);
             }

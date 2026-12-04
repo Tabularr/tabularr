@@ -10,6 +10,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Stored view data reports malformed JSON while retaining the page's empty display fallback. */
 final class MalformedStoredViewJsonTest extends TestCase
@@ -68,7 +69,7 @@ final class MalformedStoredViewJsonTest extends TestCase
             self::assertTrue($result->isSuccess());
             $data['storedFilters'] = $result->getValue();
         }
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render($template, $data);
         self::assertNotSame('', $html);
         self::assertStringNotContainsString('{broken', $html);

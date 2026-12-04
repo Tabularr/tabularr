@@ -46,6 +46,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\TagSyncFixture;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\TitleTagControllerState;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * {@see TitleTagSyncController} over the real sync services and the real partials.
@@ -120,7 +121,7 @@ final class TitleTagSyncControllerTest extends TestCase
 
             return Result::successWithBool(true);
         });
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $summaryQuery = new TagPageSummaryQuery($main, $logger, $factory, $fixture->settings, $fixture->engine, $groups, $resultHandler);
         $gateway = self::createStub(RemoteTagGateway::class);
         $gateway->method('membershipComesFromLibrarySync')->willReturnCallback(fn(): bool => $this->membershipFromLibrarySync);
@@ -345,7 +346,7 @@ final class TitleTagSyncControllerTest extends TestCase
             'message' => 'Add a filter before importing matching tags.',
             'refusalReason' => TagSyncSettingsRefusal::MissingFilters,
         ];
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/settings/tags/sync-preview.php', $data);
         self::assertStringContainsString('callout callout--warning callout--sm ttag-preview-notice', $html);
         self::assertStringContainsString('Add a filter before importing matching tags.', $html);

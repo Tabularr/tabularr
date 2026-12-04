@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Web\Presenters\ConnectionChangeHelp;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The connection dialog and cards share the catalog's scan request choices. */
 final class SettingsConnectionsFileChangeViewTest extends TestCase
@@ -213,6 +214,6 @@ final class SettingsConnectionsFileChangeViewTest extends TestCase
 
     private function renderer(): ViewRenderer
     {
-        return new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        return new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
     }
 }

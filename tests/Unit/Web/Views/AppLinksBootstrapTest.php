@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views;
 use App\Core\Utils\SettingsPath;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * JavaScript receives the same encoded page URLs and reference markup as PHP views.
@@ -19,7 +20,7 @@ final class AppLinksBootstrapTest extends TestCase
         $previousRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
         $_SERVER['DOCUMENT_ROOT'] = $root . '/web';
         try {
-            $html = (new ViewRenderer($root . '/src/Web/Views'))->render('layout.php', [
+            $html = (new CheckedViewRenderer($root . '/src/Web/Views'))->render('layout.php', [
                 'activeNav' => 'none', 'contentHtml' => '', 'csrfToken' => 'test-token', 'pageTitle' => 'App links', 'theme' => 'dark',
             ]);
         } finally {

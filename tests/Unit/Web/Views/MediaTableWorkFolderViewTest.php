@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A `work_folder_id` view names its work folder where the library dropdown stands, names it in
@@ -40,7 +41,7 @@ final class MediaTableWorkFolderViewTest extends TestCase
     {
         $_SESSION['_csrf_token'] = 'test-token';
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/media-table.php', [
                 'state'                  => $state,
                 'workFolderName'         => $workFolderName,

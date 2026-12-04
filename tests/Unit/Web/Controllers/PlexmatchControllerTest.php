@@ -26,6 +26,7 @@ use App\Web\Services\TaskLiveNotices;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Order tab's block and its two commands, over the real views. */
 final class PlexmatchControllerTest extends TestCase
@@ -187,7 +188,7 @@ final class PlexmatchControllerTest extends TestCase
             new TaskRegistry(),
             new TaskLiveNotices($warnings, $offer),
             $offer,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
             $logger,
         );

@@ -12,6 +12,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 use UnmanicuredFamily;
 use UnmanicuredFixtures;
 
@@ -192,7 +193,7 @@ final class SuggestedExclusionsTest extends TestCase
 
     private function scanningPage(): DOMXPath
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('pages/settings/scanning.php', [
             'values' => [],
             'defaults' => SettingsRegistry::SETTING_DEFAULTS,

@@ -11,6 +11,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Guards the General page's timezone picker presentation: the zone "Automatic"
@@ -237,7 +238,7 @@ final class GeneralSettingsViewTest extends TestCase
     {
         $_SESSION['_csrf_token'] = 'test-token';
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/settings/general.php', [
                 'values'        => $values,
                 'defaults'      => SettingsRegistry::SETTING_DEFAULTS,

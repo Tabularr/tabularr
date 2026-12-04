@@ -12,6 +12,7 @@ use App\Web\Models\TaskFailureReasons;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Adjacent error runs that failed the same way share one history row on the Task dashboard. */
 final class TaskDashboardRepeatedErrorsViewTest extends TestCase
@@ -115,7 +116,7 @@ final class TaskDashboardRepeatedErrorsViewTest extends TestCase
      */
     private function render(array $jobs, string $status = '', ?TaskFailureReasons $failureReasons = null): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-dashboard-content.php', [
             'jobs' => $jobs,

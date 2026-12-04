@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The pages drawn through layout-gate.php follow the theme a person chose, or the browser's
@@ -87,7 +88,7 @@ final class GateShellFollowsTheChosenThemeTest extends TestCase
         $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? null;
         $_SERVER['DOCUMENT_ROOT'] = self::ROOT . '/web';
         try {
-            return (new ViewRenderer(self::ROOT . '/src/Web/Views'))->render('layout-gate.php', ['pageTitle' => 'Updating the database', 'contentHtml' => '', 'refreshSeconds' => 0, 'cspNonce' => 'the-nonce']);
+            return (new CheckedViewRenderer(self::ROOT . '/src/Web/Views'))->render('layout-gate.php', ['pageTitle' => 'Updating the database', 'contentHtml' => '', 'refreshSeconds' => 0, 'cspNonce' => 'the-nonce']);
         } finally {
             if ($documentRoot === null) {
                 unset($_SERVER['DOCUMENT_ROOT']);

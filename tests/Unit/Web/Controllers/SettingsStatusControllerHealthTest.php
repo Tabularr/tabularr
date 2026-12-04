@@ -60,6 +60,7 @@ use Tests\Support\InMemoryNoticeRepository;
 use Tests\Support\StubHealthCheck;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Dismiss and Clear on Settings to Status: CSRF, no-op writes, and the OOB
@@ -392,7 +393,7 @@ final class SettingsStatusControllerHealthTest extends TestCase
         return new SettingsStatusController(
             $library,
             self::createStub(BackupService::class),
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $this->csrf,
             new MercureSettings('', null, null, false),
             $resultHandler,

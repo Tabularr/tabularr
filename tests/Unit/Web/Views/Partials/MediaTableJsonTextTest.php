@@ -10,6 +10,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Covers the results strip's task, date, outcome, and actions. */
 final class MediaTableJsonTextTest extends TestCase
@@ -91,7 +92,7 @@ final class MediaTableJsonTextTest extends TestCase
     /** @param array<string, mixed> $context */
     private function header(array $context, bool $readOnly = false): DOMXPath
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
         $html = $renderer->render('partials/media-table.php', [
             'task_result_context' => $context,
             'libraryReadOnly' => $readOnly,

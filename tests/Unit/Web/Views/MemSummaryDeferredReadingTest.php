@@ -20,6 +20,7 @@ use Override;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The layout never takes the memory reading itself, and the chip's own request never asks
@@ -74,7 +75,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
 
             return $renderer->render('layout.php', [
                 'activeNav'       => 'general',
@@ -131,7 +132,7 @@ final class MemSummaryDeferredReadingTest extends TestCase
     public function testTheFetchedChipCarriesNoRequestOfItsOwn(): void
     {
         $projectRoot = dirname(__DIR__, 4);
-        $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
 
         $html = $renderer->render('partials/mem-summary.php', [
             'memSummary' => '300 MB',

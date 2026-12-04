@@ -12,6 +12,7 @@ use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * What the five settings pages actually look like once the Show-advanced switch is off.
@@ -247,7 +248,7 @@ final class AdvancedSettingsVisibilityTest extends TestCase
     {
         $_SESSION['_csrf_token'] = 'test-token';
 
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         // Development mode on, so the Table-rendering section renders and its eight
         // advanced rows are part of what this test sees. The install that hides it is
         // covered by MediaTableSettingsViewTest.

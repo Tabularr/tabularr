@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A control Read Only turned off says so where the user meets it and links to the switch.
@@ -76,7 +77,7 @@ final class ReadOnlyRefusalsLinkToTheSwitchTest extends TestCase
     /** @param array<string, mixed> $data */
     private function render(string $view, array $data, bool $readOnly): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', $readOnly);
 
         return $renderer->render($view, $data);

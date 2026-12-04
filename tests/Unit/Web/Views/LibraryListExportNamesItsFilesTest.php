@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Export Library List dialog names the five files it writes as one list, with the serial
@@ -15,7 +16,7 @@ final class LibraryListExportNamesItsFilesTest extends TestCase
 {
     public function testTheListOfFilesHasTheSerialComma(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/backups/library-list-export-modal.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/settings/backups/library-list-export-modal.php', [
             'csrfToken'           => 't',
             'libraryListDir'      => '/data/exports',
             'libraryListToday'    => '2026-12-03',

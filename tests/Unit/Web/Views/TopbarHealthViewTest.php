@@ -10,6 +10,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The topbar badge always occupies #topbar-health so an OOB swap from Status
@@ -105,7 +106,7 @@ final class TopbarHealthViewTest extends TestCase
     /** @param list<HealthIssue> $issues */
     private function render(array $issues, bool $oob = false): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('partials/topbar-health.php', [
                 'healthIssues' => $issues,
                 'oob'          => $oob,

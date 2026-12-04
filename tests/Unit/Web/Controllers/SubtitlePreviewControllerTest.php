@@ -23,6 +23,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\BuildsSubtitlePreview;
 use Tests\Support\Subtitles\CueListLoaderFactory;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Covers {@see SubtitlePreviewController} through the real templates: the column for each
@@ -299,7 +300,7 @@ final class SubtitlePreviewControllerTest extends TestCase
             $this->inventoryService(),
             CueListLoaderFactory::real(),
             new ReceivedSubtitlePreviewFactory(),
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new MercureSettings(hubUrl: 'http://127.0.0.1:3000/.well-known/mercure', jwt: null, publisherKey: null, enabled: true),
             new ResultHandler($logger),
             $logger,

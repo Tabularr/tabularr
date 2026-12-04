@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The page for a configuration of a newer version and the page for a database file that needs its
@@ -19,7 +20,7 @@ final class GatePagesHeadTheirBoxAlikeTest extends TestCase
 
     public function testTheTwoPagesHeadTheirMessageBoxWhatToDo(): void
     {
-        $renderer = new ViewRenderer(self::ROOT . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(self::ROOT . '/src/Web/Views');
         foreach (['pages/config-schema.php', 'pages/database-renamed.php'] as $page) {
             $html = $renderer->render($page, ['message' => 'A message.']);
 

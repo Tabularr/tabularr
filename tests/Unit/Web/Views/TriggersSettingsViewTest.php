@@ -28,6 +28,7 @@ use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Connections\FakeMediaManagerWebhookReader;
 use Tests\Support\Connections\WebhookReadersFactory;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins the Triggers page: its list, its activity view and the trigger wizard it carries.
@@ -43,7 +44,7 @@ final class TriggersSettingsViewTest extends TestCase
     protected function setUp(): void
     {
         $_SESSION['_csrf_token'] = 'test-token';
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $this->renderer->setGlobal('developmentMode', false);
     }
 

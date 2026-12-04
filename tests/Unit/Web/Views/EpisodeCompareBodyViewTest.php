@@ -12,6 +12,7 @@ use App\Web\Presenters\EpisodeCompareRow;
 use App\Web\Presenters\EpisodeOrderLine;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The rows of Compare Episodes: which columns they have and what marks a file's list. */
 final class EpisodeCompareBodyViewTest extends TestCase
@@ -154,7 +155,7 @@ final class EpisodeCompareBodyViewTest extends TestCase
      */
     private function render(array $rows, array $lines = [], bool $setInPlex = false, string $wish = ''): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/episode-compare-body.php', [
             'titleId' => 1,
             'compared' => ['title' => 'Series', 'service' => 'themoviedb', 'provider' => 'TMDB', 'value' => 'aired:', 'lines' => $lines, 'rows' => $rows, 'free' => [], 'held' => [], 'answered' => false, 'setInPlex' => $setInPlex, 'wish' => $wish],
         ]);

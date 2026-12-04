@@ -16,6 +16,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The setup's Security and Safety steps as the visitor reads them: which choices show on each
@@ -313,7 +314,7 @@ final class SetupSecuritySafetyViewTest extends TestCase
     /** @param array<string, mixed> $data */
     private function render(string $template, SetupStep $step, array $data): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($template, ['step' => $step] + $data);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($template, ['step' => $step] + $data);
     }
 
     private function xpath(string $html): DOMXPath

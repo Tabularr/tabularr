@@ -47,6 +47,7 @@ use ReflectionNamedType;
 use Tests\Support\Connections\FakeConnectionModule;
 use Tests\Support\Connections\FakeServer\FakeServerModule;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A media server type declared by its module alone gets its own Update from action: the force
@@ -158,7 +159,7 @@ final class MediaServerUpdateExtensibilityTest extends TestCase
     public function testTheLibrariesPageOffersItsGetLatestItem(): void
     {
         $this->withFakeServer(false, function (): void {
-            $html = (new ViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'))->render('pages/settings/libraries.php', [
+            $html = (new CheckedViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'))->render('pages/settings/libraries.php', [
                 'libraries' => [['id' => 1, 'config_key' => 'movies', 'name' => 'Movies', 'description' => '', 'paths' => [
                     ['id' => 11, 'path' => '/media/movies', 'media_type' => 'movie', 'title_depth' => 1, 'media_servers' => ['fake_main']],
                 ]]],

@@ -16,12 +16,13 @@ use DOMDocument;
 use DOMElement;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\InMemoryNoticeRepository;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class TrackEditorDialogViewTest extends TestCase
 {
     public function testHiddenSelectorIsHiddenBeforeJavaScriptRuns(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $html = $renderer->render('partials/ctx-dialog-edit-tracks.php', ['selectorShown' => false]);
         $document = new DOMDocument();
         @$document->loadHTML($html);
@@ -38,7 +39,7 @@ final class TrackEditorDialogViewTest extends TestCase
 
     public function testPresetPreviewIsAutomaticAndFooterUsesTrackCountChips(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/ctx-dialog-edit-tracks.php', [
             'files' => [],
@@ -66,7 +67,7 @@ final class TrackEditorDialogViewTest extends TestCase
 
     public function testTheRenameSitsUnderItsRescanAndIsLiveOnlyWhileTheRescanIsChecked(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $render = static fn(bool $rescanChecked): string => $renderer->render('partials/ctx-dialog-edit-tracks.php', [
             'files' => [],
             'languageOptions' => [],
@@ -190,7 +191,7 @@ final class TrackEditorDialogViewTest extends TestCase
 
     public function testPreviewPayloadKeepsWarningsGroupedByFile(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/track-edit-preview.php', [
             'plan' => ['version' => 2, 'entries' => []],
@@ -325,7 +326,7 @@ final class TrackEditorDialogViewTest extends TestCase
 
     public function testTheFooterContentCheckOpensShownOnlyWhenAFileCanStartOne(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $group = static function (string ...$states) use ($renderer): DOMElement {
             $analysis = array_map(static fn(string $state): array => ['track_key' => 's' . $state, 'state' => $state, 'cache_key' => '', 'mercure_url' => '', 'label' => 'S1'], $states);
             $file = ['mediaFileId' => 7, 'path' => 'a.mkv', 'filename' => 'a.mkv', 'container' => 'mkv', 'iconHtml' => '', 'supported' => true, 'reason' => '', 'tracks' => [], 'analysis' => $analysis];
@@ -346,7 +347,7 @@ final class TrackEditorDialogViewTest extends TestCase
 
     public function testNoHeaderRendersWithoutFiles(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/ctx-dialog-edit-tracks.php', [
             'files' => [],
@@ -365,7 +366,7 @@ final class TrackEditorDialogViewTest extends TestCase
      */
     private function renderDialog(array $tracks, int $files = 1, array $extra = []): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $entries = [];
         for ($index = 0; $index < $files; $index++) {
             $entries[] = [
@@ -427,7 +428,7 @@ final class TrackEditorDialogViewTest extends TestCase
     /** The note about Staged Files starts hidden, because only an edit that writes a new video stages. */
     public function testTheStagedFilesNoteIsDrawnOnlyWithAutoAcceptOutputOff(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         self::assertStringContainsString(
             '<span class="et-footer-note" id="et-staged-note" hidden>Each new video waits in',

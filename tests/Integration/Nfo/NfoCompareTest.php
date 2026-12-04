@@ -24,6 +24,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\FixedInstallationId;
 use Tests\Support\NfoWriterDatabaseTest;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** What a dry run of Write NFO Files would make of one file, beside the file as it is. */
 final class NfoCompareTest extends NfoWriterDatabaseTest
@@ -341,7 +342,7 @@ final class NfoCompareTest extends NfoWriterDatabaseTest
     /** @param array<string, mixed> $compare */
     private function render(array $compare): string
     {
-        return new ViewRenderer(self::VIEWS)->render('partials/nfo-compare-modal.php', ['compare' => $compare]);
+        return new CheckedViewRenderer(self::VIEWS)->render('partials/nfo-compare-modal.php', ['compare' => $compare]);
     }
 
     private function firstVideo(): string

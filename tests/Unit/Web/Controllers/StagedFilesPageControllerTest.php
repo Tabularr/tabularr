@@ -31,6 +31,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Subtitles\SubtitleCompareReaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the staged page, its partials and its empty responses. */
 final class StagedFilesPageControllerTest extends TestCase
@@ -193,7 +194,7 @@ I don't think so.
     /** Renders production templates while recording the controller's inputs. */
     private function controller(): StagedFilesPageController
     {
-        $this->views = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->views = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer = self::createStub(ViewRenderer::class);
         $renderer->method('render')->willReturnCallback($this->renderTemplate(...));
         $csrf = self::createStub(CsrfService::class);

@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The settings sidebar's grouped, server-first navigation contract. */
 final class SettingsNavigationViewTest extends TestCase
@@ -26,7 +27,7 @@ final class SettingsNavigationViewTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $renderer = new ViewRenderer($projectRoot . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($projectRoot . '/src/Web/Views');
             foreach ($this->globals() as $key => $value) {
                 $renderer->setGlobal($key, $value);
             }

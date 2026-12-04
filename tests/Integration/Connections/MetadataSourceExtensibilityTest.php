@@ -22,6 +22,7 @@ use App\Web\Presenters\MediaServerTypes;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A media server type declared by its module alone ranks in metadata precedence, shows in the
@@ -77,7 +78,7 @@ final class MetadataSourceExtensibilityTest extends TestCase
             foreach (MetadataSource::cases() as $source) {
                 $counts[$source->value] = 1;
             }
-            $html = (new ViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'))->render('partials/settings/metadata/priority-list.php', [
+            $html = (new CheckedViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'))->render('partials/settings/metadata/priority-list.php', [
                 'metadata_precedence'    => MetadataSourcePrecedence::defaults($jsonProblem),
                 'metadata_source_counts' => $counts,
             ]);

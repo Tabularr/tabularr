@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * htmx is served from this app, and the integrity hash in the view is the hash of the
@@ -38,7 +39,7 @@ final class HtmxVendoringTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $this->projectRoot() . '/web';
 
         try {
-            $renderer = new ViewRenderer($this->projectRoot() . '/src/Web/Views');
+            $renderer = new CheckedViewRenderer($this->projectRoot() . '/src/Web/Views');
 
             return $renderer->render('layout.php', [
                 'activeNav' => 'none',

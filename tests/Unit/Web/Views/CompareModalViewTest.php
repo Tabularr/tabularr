@@ -9,6 +9,7 @@ use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\Web\Presenters\Diff\SubtitleCompareDiff;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The compare dialog and the History buttons that open it. */
 final class CompareModalViewTest extends TestCase
@@ -51,7 +52,7 @@ final class CompareModalViewTest extends TestCase
 
     public function testHistoryPutsCompareOnTheTaskAndOnAVersionReplacedOutsideTheApp(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/history-file-table.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/history-file-table.php', [
             'historyRows' => [
                 ['id' => 3, 'is_live' => true, 'version_number' => 3, 'status_key' => 'live', 'filename' => 'Episode.en.srt', 'tasks' => [
                     ['task_label' => 'Clean Subtitle Files', 'result_label' => 'Changed', 'compare_before' => 2, 'compare_title' => 'Compare v2 with v3'],
@@ -70,7 +71,7 @@ final class CompareModalViewTest extends TestCase
     /** @param array{diff: \App\Web\Presenters\Diff\CueDiff|null, error: string} $state */
     private function render(array $state): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/compare-modal.php', ['compare' => [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/compare-modal.php', ['compare' => [
             'before' => ['id' => 1, 'version_number' => 1, 'filename' => 'Episode.en.srt', 'is_live' => false, 'file_size_label' => '71 KB', 'file_mtime_label' => '2026-11-01'],
             'after' => ['id' => 2, 'version_number' => 2, 'filename' => 'Episode.en.srt', 'is_live' => true, 'file_size_label' => '70 KB', 'file_mtime_label' => '2026-11-03'],
             'task' => 'Clean Subtitle Files',

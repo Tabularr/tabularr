@@ -62,6 +62,7 @@ use Tests\Support\Files\FixedWritePolicy;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins library configuration and navigation against a migrated disposable database. */
 final class LibraryConfigCoverageTest extends TestCase
@@ -158,10 +159,10 @@ final class LibraryConfigCoverageTest extends TestCase
         );
         $this->webSettingsConfig = $this->settingsConfig();
         $this->pathListRepository = new PathNavRepository($this->settings, $this->webSettings($this->settings, $this->webSettingsConfig));
-        $this->pathLists = new PathListController($this->pathListRepository, new ViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'), $handler, $this->logger);
+        $this->pathLists = new PathListController($this->pathListRepository, new CheckedViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'), $handler, $this->logger);
         $this->nav = new PathNavController(
             new PathNavRepository($this->settings, $this->webSettings($this->settings, $this->webSettingsConfig)),
-            new ViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 3) . '/src/Web/Views'),
             $this->libraries,
             new TitleTagRepository($main, $this->logger, $factory),
             $handler,

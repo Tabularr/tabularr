@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The table options partial emits each setting's key, default, wrapper flag and state. */
 final class TableOptionsMenuViewTest extends TestCase
@@ -252,7 +253,7 @@ final class TableOptionsMenuViewTest extends TestCase
     /** @param array<string, mixed> $overrides */
     private function render(array $overrides = []): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('partials/media-table/table-options-menu.php', array_replace([
                 'autoExpandColumns'       => true,
                 'tableThinScrollbars'     => true,

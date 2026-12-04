@@ -14,6 +14,7 @@ use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Guards the Health island of Settings → Status: the whole section swaps, its header
@@ -308,7 +309,7 @@ final class StatusHealthViewTest extends TestCase
      */
     private function render(array $issues, array $extra = []): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))
             ->render('partials/settings/status/health.php', $extra + ['healthIssues' => $issues]);
     }
 

@@ -9,6 +9,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Libraries page's master and detail, as the settings shell contract draws it: a
@@ -23,7 +24,7 @@ final class SettingsLibrariesMasterDetailViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $_SESSION['_csrf_token'] = 'view-test-token';
     }
 

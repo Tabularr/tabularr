@@ -8,6 +8,7 @@ use App\Web\Config\BrowserFloor;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * One floor in every place that states it, and the message an older browser gets.
@@ -100,7 +101,7 @@ final class BrowserFloorTest extends TestCase
         $before = $_SERVER['HTTP_USER_AGENT'] ?? null;
         $_SERVER['HTTP_USER_AGENT'] = $userAgent;
         try {
-            return (new ViewRenderer(self::ROOT . '/src/Web/Views'))->render('partials/old-browser.php', []);
+            return (new CheckedViewRenderer(self::ROOT . '/src/Web/Views'))->render('partials/old-browser.php', []);
         } finally {
             if ($before === null) {
                 unset($_SERVER['HTTP_USER_AGENT']);

@@ -20,6 +20,7 @@ use App\Kernel\Definitions\ConnectionsDefinitions;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Connections\FakeConnectionModule;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The library rescan in a connection row's menu: offered for an enabled connection whose type
@@ -36,7 +37,7 @@ final class SettingsConnectionsRescanViewTest extends TestCase
             ];
             try {
                 ConnectionTypes::install([...ConnectionsDefinitions::MODULES, FakeConnectionModule::class]);
-                $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+                $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
                 $html = $renderer->render('partials/settings/connections/table.php', [
                     'connections' => [['id' => 'conn', 'name' => 'Lab', 'type' => 'fakekind', 'enabled' => true, 'address' => 'localhost']],
                     'rescan_types' => ['fakekind'],
@@ -99,7 +100,7 @@ final class SettingsConnectionsRescanViewTest extends TestCase
      */
     private function rescanLabels(string $type, bool $enabled, array $rescanTypes): array
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('dateFormatter', new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'));
         $html = $renderer->render('partials/settings/connections/table.php', [
             'connections' => [[

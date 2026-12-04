@@ -8,6 +8,7 @@ use App\Tasks\Execution\Models\RunSettingSource;
 use App\Web\Presenters\TaskMonitorSidePanel;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A long value in the Task Monitor's Settings card, such as the words of an export's Table View,
@@ -37,7 +38,7 @@ final class TaskMonitorLongOptionValueTest extends TestCase
 
     private static function render(string $value): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-option-row.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-option-row.php', [
             'row' => ['label' => 'Table View', 'value' => $value, 'tags' => [], 'source' => RunSettingSource::Run, 'hint' => 'Changed for this run.'],
         ]);
     }

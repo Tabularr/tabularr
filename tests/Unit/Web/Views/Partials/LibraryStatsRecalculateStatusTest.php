@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The status line the Recalculate now button swaps into the Performance section.
@@ -27,7 +28,7 @@ final class LibraryStatsRecalculateStatusTest extends TestCase
 
     public function testAFailedLaunchCarriesTheErrorStatusClass(): void
     {
-        $span = $this->statusSpan((new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render(
+        $span = $this->statusSpan((new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render(
             'partials/settings/media-table/library-stats-recalculate-status.php',
             ['message' => 'Recalculation did not start.', 'failed' => true],
         ));
@@ -45,7 +46,7 @@ final class LibraryStatsRecalculateStatusTest extends TestCase
 
     private function render(string $message): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
 
         return $renderer->render(
             'partials/settings/media-table/library-stats-recalculate-status.php',

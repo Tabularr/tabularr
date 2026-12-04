@@ -12,6 +12,7 @@ use App\Web\Presenters\NoBreakText;
 use App\Web\Presenters\RenumberedNote;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class TaskMonitorFilesViewTest extends TestCase
 {
@@ -254,7 +255,7 @@ final class TaskMonitorFilesViewTest extends TestCase
     /** Both footer retries are refused for a task that writes files while access is read only. */
     public function testTheFooterRetriesAreRefusedWhileAccessIsReadOnly(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('libraryReadOnly', true);
         $job = $this->createJob(scopeFileCount: 4, total: 4, evaluated: 1, skipped: 2, failed: 1, status: 'completed_with_errors', deferred: 2);
         $html = $renderer->render('partials/task-monitor-files.php', [
@@ -428,7 +429,7 @@ final class TaskMonitorFilesViewTest extends TestCase
         bool $showIllustrations = true,
         array $extra = [],
     ): string {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('showIllustrations', $showIllustrations);
 
         return $renderer->render('partials/task-monitor-files.php', [

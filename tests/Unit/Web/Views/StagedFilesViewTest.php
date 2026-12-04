@@ -21,6 +21,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Staged files page renders every row with the same four controls, plays an output by
@@ -416,7 +417,7 @@ final class StagedFilesViewTest extends TestCase
         $trash->method('unavailableReason')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/gone/') ? 'The folder /gone is not reachable.' : '');
         $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($rows, [], $beingAccepted, $query);
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/staged-files-content.php', ['staged' => $staged]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/staged-files-content.php', ['staged' => $staged]);
     }
 
     /**

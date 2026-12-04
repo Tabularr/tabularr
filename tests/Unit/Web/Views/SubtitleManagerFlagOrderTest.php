@@ -11,6 +11,7 @@ use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Edit Subtitles' Flags column draws a subtitle's flags in the order TrackFlag lists them, which
@@ -93,7 +94,7 @@ final class SubtitleManagerFlagOrderTest extends TestCase
         );
         $video = new SubtitleTreeVideo(1, 'S01E01', 'Show', 'Show - S01E01.mkv', [$track], true, true);
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-manager-video.php', ['video' => $video]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-manager-video.php', ['video' => $video]);
     }
 
     private function xpath(string $html): DOMXPath

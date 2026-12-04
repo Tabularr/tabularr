@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Verifies the file history row in the Storage card's refreshed partial. Its value is one plain
@@ -62,7 +63,7 @@ final class DatabaseSizeFileHistoryTest extends TestCase
     /** @param array{versions: int, count: string, share: string, size: string}|null $history */
     private function render(?array $history): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-database-size.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-database-size.php', [
             'rows' => [],
             'total' => '6.18 GB',
             'history' => $history,

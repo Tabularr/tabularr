@@ -9,6 +9,7 @@ use App\Web\Presenters\MetadataChoicesChanges;
 use App\Web\Presenters\MetadataChoicesDialog;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Metadata Choices dialog's form, and an answer that draws What Changes with each field's line. */
 final class MetadataChoicesDialogViewTest extends TestCase
@@ -87,6 +88,6 @@ final class MetadataChoicesDialogViewTest extends TestCase
     /** @param array<string, mixed> $data */
     private function render(string $template, array $data): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($template, $data);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($template, $data);
     }
 }

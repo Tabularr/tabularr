@@ -2368,7 +2368,13 @@ in `help-list-place` and its words in bold.
 
 Stylesheet `tooltip.css`, and one module, `app/tooltip`. It shows the help that says what a
 control does. A value a reader sees clipped, such as a long file name in a cell, keeps its
-native `title`, because that is a value rather than help.
+native `title`, because that is a value rather than help, and it is the only native `title`
+the app draws. A view writes it with `ValueTitle::attribute()`, and a script with
+`setValueTitle()` or `valueTitleHtml()` from `app/value-title`, and both mark the element with
+`data-title-value`. Every other native `title` is refused wherever it is set, whatever it says:
+the `tabularr/no-native-title` lint rule reads the scripts, `NativeTitleGuardTest` reads the
+views and the presenters, and CODING_STANDARDS "A native title is only for a clipped value"
+lists the checks that run when a page is drawn.
 
 - `data-tooltip` on any element is a hover, shown after 300 ms, at once on keyboard focus, and
   gone on leave, blur, or Escape. One `.tooltip` element on `body` serves every trigger, with

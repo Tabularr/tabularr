@@ -645,7 +645,7 @@ final class TaskPartialsControllerTest extends TestCase
     public function testTheSidebarsFailureAnswerStillRefreshesLikeTheEmptyWidget(): void
     {
         $this->taskJobRepository->method('listJobs')->willThrowException(new \RuntimeException('db gone'));
-        $empty = (new \App\Web\Templating\ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        $empty = (new \Tests\Support\Web\CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('partials/sidebar-scan-activity.php', ['cards' => []]);
 
         $failure = $this->controller->scanActivityPartial(new Request('GET', '/x'))->getBody();

@@ -19,6 +19,7 @@ use App\Web\Security\CsrfService;
 use App\Web\Services\TitleModalArt;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the lane the detail panel renders inline and the tags endpoint's answers. */
 final class TitleTagStripTest extends TestCase
@@ -48,7 +49,7 @@ final class TitleTagStripTest extends TestCase
             new TitleTagRepository($main, $logger, $factory),
             $csrf,
             $config,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
             \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory),
             self::createStub(TitleModalArt::class),
@@ -168,7 +169,7 @@ final class TitleTagStripTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingString')->willReturnMap([['ui.title_tags_in_detail', 'fit'], ['ui.title_tags_order_in_detail', 'alphabetical']]);
         $config->method('settingBool')->willReturn(false);
-        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
+        $strip = new TitleTagStrip(new TitleTagAssignmentRepository($main, $logger, $factory), new TitleTagRepository($main, $logger, $factory), self::createStub(CsrfService::class), $config, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), \Tests\Support\TitleAppTagEditorFactory::create($main, $logger, $factory), self::createStub(TitleModalArt::class));
         $html = $strip->laneHtml(7, false);
         self::assertMatchesRegularExpression('/title-tag-chip-label">Anime.*title-tag-chip-label">Zulu/s', $html);
         self::assertStringNotContainsString('title-tag-lane--sm', $html);

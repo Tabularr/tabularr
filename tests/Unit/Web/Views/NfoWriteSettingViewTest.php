@@ -9,6 +9,7 @@ use App\Core\Files\NfoWriteGate;
 use App\Web\Config\SettingsPage;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Allow Tabularr to Write NFO Files is on the Scanning settings page, which holds Tabularr's other NFO
@@ -18,7 +19,7 @@ final class NfoWriteSettingViewTest extends TestCase
 {
     public function testTheScanningPageOffersTheSwitchInTheSectionTheRefusalsName(): void
     {
-        $page = fn(string $value): string => new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')->render('pages/settings/scanning.php', [
+        $page = fn(string $value): string => new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views')->render('pages/settings/scanning.php', [
             'values' => [NfoWriteGate::SETTING => $value], 'defaults' => SettingsRegistry::SETTING_DEFAULTS,
         ]);
 

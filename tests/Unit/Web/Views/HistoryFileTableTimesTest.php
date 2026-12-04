@@ -8,6 +8,7 @@ use App\Core\Utils\DateFormatter;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The history timeline formats its times with the request's `$dateFormatter`, so a version dot
@@ -18,7 +19,7 @@ final class HistoryFileTableTimesTest extends TestCase
 {
     public function testVersionAndTaskDotsUseTheRequestsFormatter(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('dateFormatter', new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'de_DE'));
 
         $html = $renderer->render('partials/history-file-table.php', [
@@ -37,7 +38,7 @@ final class HistoryFileTableTimesTest extends TestCase
 
     public function testDetailsWordsTheReasonAndKeepsTheStoredValueInItsTooltip(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/history-file-table.php', [
             'history_rows' => [[

@@ -9,6 +9,7 @@ use App\Library\Extensions\OpeningRules\OpeningChoiceKind;
 use App\Library\Extensions\OpeningRules\OpeningRule;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Default Apps card: a line per rule, and what the scripts read from each row. */
 final class OpeningRulesCardTest extends TestCase
@@ -54,7 +55,7 @@ final class OpeningRulesCardTest extends TestCase
     public function testTheCardHandsTheGroupsToTheDialog(): void
     {
         $groups = [['name' => 'video', 'title' => 'Video', 'extensions' => ['mkv'], 'usedBy' => ['A "quoted" field']]];
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/opening-rules-settings.php', ['rows' => [], 'groups' => $groups]);
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/opening-rules-settings.php', ['rows' => [], 'groups' => $groups]);
 
         self::assertSame(1, preg_match('#data-opening-groups="([^"]*)"#', $html, $found));
         self::assertSame($groups, json_decode(html_entity_decode($found[1] ?? '', ENT_QUOTES), true));
@@ -72,7 +73,7 @@ final class OpeningRulesCardTest extends TestCase
     /** @param list<array<string, mixed>> $rows */
     private function card(array $rows): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/opening-rules-settings.php', ['rows' => $rows, 'groups' => []]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/opening-rules-settings.php', ['rows' => $rows, 'groups' => []]);
     }
 
     /** @return array<mixed, mixed> */

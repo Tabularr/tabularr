@@ -41,6 +41,7 @@ use App\Web\Services\TitleModalArt;
 use App\Web\Services\TopbarPagesNotifier;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Metadata Matches and the Match block over their real views: what each action answers with,
@@ -950,7 +951,7 @@ final class ProviderMatchControllerTest extends TestCase
 
         return new ProviderMatchController(
             $review,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             self::createStub(CsrfService::class),
             new MercureSettings('', null, null, false),
             new ResultHandler($logger),

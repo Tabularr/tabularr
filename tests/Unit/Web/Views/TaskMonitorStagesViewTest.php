@@ -13,6 +13,7 @@ use App\Web\Models\TaskMonitorMode;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The stage checklist's FIRST PAINT, which is the whole panel for a job that is over.
@@ -230,7 +231,7 @@ final class TaskMonitorStagesViewTest extends TestCase
 
     private function render(string $status, StageSnapshot $snapshot, string $line = ''): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/task-monitor-modal.php', [
             'jobId'      => 42,

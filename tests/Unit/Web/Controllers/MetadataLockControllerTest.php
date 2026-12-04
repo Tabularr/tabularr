@@ -19,6 +19,7 @@ use App\Web\Http\Response;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The sentence on the Sources tab, its Unlock, and the undo of a lock run, over the real view. */
 final class MetadataLockControllerTest extends TestCase
@@ -113,6 +114,6 @@ final class MetadataLockControllerTest extends TestCase
         $undo = self::createStub(LockUndoLauncher::class);
         $undo->method('launch')->willReturnCallback(fn(): Result => $this->refuses ? Result::invalidArgumentFailure('No.') : Result::successWithArray(['job_id' => 7]));
 
-        return new MetadataLockController($records, $targets, $handler, new TaskRegistry(), $undo, new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), $logger);
+        return new MetadataLockController($records, $targets, $handler, new TaskRegistry(), $undo, new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'), new ResultHandler($logger), $logger);
     }
 }

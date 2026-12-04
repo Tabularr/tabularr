@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 470 hints
+  that the browser showed late, in its own font, on one long line, such as the Column Builder's
+  sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
+  and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
+  a long file name, and a test fails when a page shows one anywhere else.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer

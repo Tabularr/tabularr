@@ -9,6 +9,7 @@ use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A finished run with files still waiting in Staged files says how many in its summary, and
@@ -40,7 +41,7 @@ final class TaskDashboardStagedCountViewTest extends TestCase
             'created_at' => '2026-09-24 09:00:00', 'updated_at' => '2026-09-24 09:10:00',
         ]));
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-dashboard-content.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-dashboard-content.php', [
             'jobs'         => [$job],
             'activeJobs'   => [],
             'summary'      => ['completed' => 1],

@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Presenters;
 use App\Web\Presenters\SiteIdLink;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * An ID that Metadata Matches shows with its site: only the site's name opens the site, so a
@@ -42,7 +43,7 @@ final class SiteIdLinkTest extends TestCase
     /** The IDs on Other Sites row of a title's Details, of a possible match, and of the comparison. */
     public function testTheIdsOnOtherSitesRowLinksOnlyEachSiteName(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-id-lines.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/provider-match-id-lines.php', [
             'idLinks' => [
                 ['label' => 'TVDB', 'id' => '73244', 'url' => 'https://thetvdb.com/dereferrer/series/73244'],
                 ['label' => 'IMDb', 'id' => 'tt0386676', 'url' => ''],

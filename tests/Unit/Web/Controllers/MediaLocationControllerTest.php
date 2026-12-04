@@ -22,6 +22,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Change Media Location dialog's three endpoints: the preview partial, the launch of the
@@ -231,7 +232,7 @@ final class MediaLocationControllerTest extends TestCase
             $mover ?? self::createStub(MediaLocationMover::class),
             $taskHandler ?? self::createStub(TaskHandler::class),
             $registry,
-            new ViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
+            new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
             new ResultHandler($logger),
             $logger,
         );

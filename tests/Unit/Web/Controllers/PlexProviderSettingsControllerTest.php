@@ -46,6 +46,7 @@ use Tests\Support\PlexProvider\PlexProviderCallersFactory;
 use Tests\Support\SeriesTextDatabaseTest;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
 {
@@ -497,7 +498,7 @@ final class PlexProviderSettingsControllerTest extends SeriesTextDatabaseTest
         $gate = new PlexProviderGate($config, $this->keyFile(), new ClaimGate(new ClaimCodeFile($this->runtime . '/claim-code.txt'), $this->logger, new ClaimCodeSwitch(static fn(): bool => true)), $this->activity(), PlexProviderCallersFactory::withoutConnections());
 
         return new PlexProviderSettingsController(
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $config,
             $store,
             $gate,

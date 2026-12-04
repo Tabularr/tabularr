@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Views;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The two push toggles must not open checked when the caller says nothing.
@@ -28,7 +29,7 @@ final class PushTogglePartialDefaultsTest extends TestCase
     /** @param array<string, mixed> $vars */
     private function render(string $partial, array $vars = []): string
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $renderer->render('partials/' . $partial, $vars);
     }

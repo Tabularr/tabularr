@@ -26,6 +26,7 @@ use App\Web\Services\TitleModalArt;
 use App\Web\Templating\ViewRenderer;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Set Episode Order in Plex, Pin to TheTVDB, and Undo Episode Order dialogs, and the run they start. */
 final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
@@ -507,7 +508,7 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         return new SetEpisodeOrderController(
             $this->preview($review),
             $review,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $handler,
             new TaskRegistry(),
             new ResultHandler($this->logger),

@@ -11,6 +11,7 @@ use App\Library\Cleanup\HeldRemoval;
 use App\Web\Presenters\HeldLibrariesPanel;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * A person who meets libraries on hold has to know which of the two buttons fits their case, so
@@ -65,6 +66,6 @@ final class HeldLibrariesSayWhichAnswerIsForWhatTest extends TestCase
 
     private function views(): ViewRenderer
     {
-        return new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        return new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
     }
 }

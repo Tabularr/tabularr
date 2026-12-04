@@ -8,6 +8,7 @@ use App\MediaTable\Fields\MediaColumnReferenceCatalog;
 use App\Web\Presenters\DefaultSortFields;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class DefaultSortFieldsTest extends TestCase
 {
@@ -28,7 +29,7 @@ final class DefaultSortFieldsTest extends TestCase
     {
         $_SESSION['_csrf_token'] = 'view-test-token';
         try {
-            $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/settings/media-table.php', [
+            $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/settings/media-table.php', [
                 'values' => [], 'defaults' => \App\Config\SettingsRegistry::SETTING_DEFAULTS, 'columnPresets' => [], 'filterPresets' => [],
                 'stylePresets' => [], 'libraries' => [], 'client_mounts' => [], 'client_filesystem' => 'windows', 'csrfToken' => 'view-test-token',
             ]);

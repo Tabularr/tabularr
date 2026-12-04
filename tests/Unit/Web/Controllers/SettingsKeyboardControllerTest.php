@@ -23,6 +23,7 @@ use App\Web\Services\KeyboardShortcuts\KeyboardShortcutBindings;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Mirrors: src/Web/Controllers/SettingsKeyboardController.php
@@ -62,7 +63,7 @@ final class SettingsKeyboardControllerTest extends TestCase
         $this->bindings = new KeyboardShortcutBindings($settings, $resultHandler);
         $this->controller = new SettingsKeyboardController(
             $this->bindings,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             self::createStub(CsrfService::class),
             (new ReflectionClass(MercureSettings::class))->newInstanceWithoutConstructor(),
             $resultHandler,
@@ -174,7 +175,7 @@ final class SettingsKeyboardControllerTest extends TestCase
     /** Reset All takes back every key a person set, which nothing brings back, so it asks in red. */
     public function testResetAllAsksAsADeletion(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/settings/keyboard.php', ['bindings' => $this->bindings->effective()]);
 
         self::assertMatchesRegularExpression('~data-confirm-title="Reset All Keys"[^>]*data-confirm-variant="danger"~', $html);

@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Media Table page carries the table flags and page-level options menu. */
 final class MediaTableTableOptionsPageTest extends TestCase
@@ -13,7 +14,7 @@ final class MediaTableTableOptionsPageTest extends TestCase
     public function testMenuAndWrapperFlagsRenderWithoutTheToolbarSelectButton(): void
     {
         $_SESSION['_csrf_token'] = 'test-token';
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/media-table.php', [
                 'state'                   => ['view' => 'flat'],
                 'deferInitialTableFetch'  => true,
@@ -33,7 +34,7 @@ final class MediaTableTableOptionsPageTest extends TestCase
     public function testThePanelToggleIsAPlainButton(): void
     {
         $_SESSION['_csrf_token'] = 'test-token';
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/media-table.php', ['state' => ['view' => 'flat'], 'deferInitialTableFetch' => true]);
 
         self::assertMatchesRegularExpression('/class="btn btn--icon toolbar-panel-toggle-btn"\s+id="detail-shell-toggle-btn"/', $html);

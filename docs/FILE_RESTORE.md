@@ -369,7 +369,7 @@ states its rules.
 A version with no trash entry and no stored track edit never had a copy, so it shows no control
 and reads "No copy was kept", and so does a task monitor row in that state. A version that kept
 a copy which is gone, or one library access refuses, still shows the control, inert, with the
-reason as its `title`. It uses `aria-disabled` rather than
+reason as its tooltip. It uses `aria-disabled` rather than
 `disabled`, because Chrome suppresses pointer events on a disabled control and with them the
 tooltip that carries the reason. A moved or renamed version shows no control, because its
 successor holds the same bytes.

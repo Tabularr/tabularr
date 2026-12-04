@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Save Watch History in the header of the Watch History section on Settings → Backups. With no
@@ -39,7 +40,7 @@ final class SaveWatchHistoryButtonTest extends TestCase
 
     private function button(string $unavailable): DOMElement
     {
-        $html = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views')->render('partials/settings/backups/section-watch-history.php', [
+        $html = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views')->render('partials/settings/backups/section-watch-history.php', [
             'sectionHead' => static fn(string $id, string $actions = ''): string => '<header>' . $actions . '</header>',
             'watchHistoryUnavailable' => $unavailable,
         ]);

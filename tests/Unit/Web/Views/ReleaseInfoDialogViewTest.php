@@ -7,12 +7,13 @@ namespace Tests\Unit\Web\Views;
 use App\MediaManager\Models\MediaManagerQualityChoice;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 final class ReleaseInfoDialogViewTest extends TestCase
 {
     public function testFormPostsReleaseFieldsAndHidesTheRenameCheckbox(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         $html = $renderer->render('partials/ctx-dialog-release-info.php', [
             'fileIds' => [7],
@@ -52,7 +53,7 @@ final class ReleaseInfoDialogViewTest extends TestCase
     /** Sonarr and Radarr refuse a file without a quality, so the note leaves Quality out. */
     public function testTheNoteLeavesQualityOutWhenSonarrOrRadarrCanBeUpdated(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-release-info.php', [
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-release-info.php', [
             'fileIds' => [7],
             'qualityChoices' => ['webdl-1080p' => new MediaManagerQualityChoice('webdl-1080p', 'WEBDL-1080p', 'webdl', 1080, 'WEBDL-1080p')],
         ]);

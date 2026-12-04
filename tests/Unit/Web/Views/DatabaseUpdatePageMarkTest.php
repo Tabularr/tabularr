@@ -9,6 +9,7 @@ use App\Web\Presenters\Spinner;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The database update page leads its title with the logo mark, and its shell brings the mark's
@@ -42,7 +43,7 @@ final class DatabaseUpdatePageMarkTest extends TestCase
     #[Test]
     public function aFailedStepIsNamedByItsNumberAndItsName(): void
     {
-        $html = (new ViewRenderer(self::ROOT . '/src/Web/Views'))->render('pages/migration.php', [
+        $html = (new CheckedViewRenderer(self::ROOT . '/src/Web/Views'))->render('pages/migration.php', [
             'status' => MigrationStatus::Failed->value, 'stepLine' => 'Step 3 of 10', 'stepLabel' => 'Recording when a library scan first indexed a file of each library path', 'cspNonce' => 'x',
         ]);
 
@@ -92,11 +93,11 @@ final class DatabaseUpdatePageMarkTest extends TestCase
 
     private function shell(): string
     {
-        return (new ViewRenderer(self::ROOT . '/src/Web/Views'))->render('layout-gate.php', ['pageTitle' => 'Updating the database', 'contentHtml' => '', 'refreshSeconds' => 0, 'cspNonce' => 'x']);
+        return (new CheckedViewRenderer(self::ROOT . '/src/Web/Views'))->render('layout-gate.php', ['pageTitle' => 'Updating the database', 'contentHtml' => '', 'refreshSeconds' => 0, 'cspNonce' => 'x']);
     }
 
     private function page(MigrationStatus $status): string
     {
-        return (new ViewRenderer(self::ROOT . '/src/Web/Views'))->render('pages/migration.php', ['status' => $status->value, 'stepLine' => 'Step 2 of 4', 'cspNonce' => 'x']);
+        return (new CheckedViewRenderer(self::ROOT . '/src/Web/Views'))->render('pages/migration.php', ['status' => $status->value, 'stepLine' => 'Step 2 of 4', 'cspNonce' => 'x']);
     }
 }

@@ -32,6 +32,7 @@ use Tests\Support\AssertsResults;
 use Tests\Support\InMemoryNoticeRepository;
 use Tests\Support\Library\InMemoryLibraryFirstScans;
 use Tests\Support\Tasks\FirstScanHoldFactory;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Dismissing an owed refresh or a help tip, and showing the help tips again.
@@ -277,7 +278,7 @@ final class NoticeControllerTest extends TestCase
             $reader,
             $this->notices,
             new SystemHealthService([new OwedRefreshHealthCheck($reader, $resultHandler)], $this->notices, $resultHandler),
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $resultHandler,
             self::createStub(LoggerInterface::class),
             new FirstScanNotice(FirstScanHoldFactory::over($this->notStarted ?? InMemoryLibraryFirstScans::none()), $unfinished, $resultHandler),
