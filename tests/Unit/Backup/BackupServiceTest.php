@@ -2087,6 +2087,32 @@ final class BackupServiceTest extends TestCase
     }
 
     /**
+     * A restore holds the staging lock from the moment it names its copy beside the database until
+     * the copy is gone or in place, and a backup that runs meanwhile, such as the scheduled one or
+     * the restore's own safety backup, keeps the copy whatever its age. A copy no restore holds is
+     * one a stopped restore left, and the backup deletes it.
+     */
+    public function testABackupKeepsTheStagingCopyOfARestoreThatIsStillRunning(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $livePath = $this->liveDir . '/live.db';
+        file_put_contents($livePath, 'outgoing database');
+        $held = SqliteFileSwap::stagingPath($livePath);
+        file_put_contents($held, 'the copy a running restore reads');
+        touch($held, time() - SettingsRegistry::BACKUP_SCRATCH_TTL_SECONDS - 60);
+
+        try {
+            self::assertTrue($this->createService($this->backupDir, $livePath)->createBackup('beside a restore')->isSuccess());
+            self::assertFileExists($held, 'A backup deleted the copy a running restore still needs.');
+        } finally {
+            SqliteFileSwap::releaseStaging($held);
+        }
+
+        self::assertTrue($this->createService($this->backupDir, $livePath)->createBackup('after the restore stopped')->isSuccess());
+        self::assertFileDoesNotExist($held, 'The copy no restore holds is one a stopped restore left.');
+    }
+
+    /**
      * Compression writes to a working name and renames into place, so a process killed
      * mid-deflate strands a sweepable `.tmp` rather than a half-written `.db.gz` that is
      * indistinguishable from a complete archive.

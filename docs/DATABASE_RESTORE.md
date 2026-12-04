@@ -233,7 +233,8 @@ test pass for the wrong reason.
    place. The next start of any process that finds no swap journal, or settles the one it finds,
    deletes every copy and its sidecars when it can hold that lock exclusively, which is when no
    restore is running, so the copy a killed restore left goes at the next start. The next restore
-   or backup also removes one that is an hour old.
+   or backup removes such a copy the same way, by the lock and never by its age, so a copy whose
+   restore still runs stays however long that restore takes.
 2. Gate and snapshot. A restore refuses while a task runs, and names the tasks, before
    anything is staged and again after the backup before the restore. A backup from a newer
    schema is refused, and an uncompressed one is refused before it is staged, so a refusal
@@ -454,11 +455,14 @@ database.
   reads the whole file, tens of seconds on a 5.9 GB library, which is worth it for a rare and
   deliberate operation.
 - It has to hold no path with a NUL byte, which no file name can hold, because Tabularr refuses
-  such a path wherever it takes one in, and a restore cannot leave one row out. The plain path
-  columns of `MediaLocationMoveRepository::PATH_COLUMNS` in tabularr.db are read as bytes, and its
-  JSON columns and `app_settings` for `\u0000`, as [PATHS.md](./PATHS.md#names-with-a-nul-byte)
-  says. The refusal names each column and how many it holds. The read took about 10.5 seconds on a
-  copy of 1,076,730 files.
+  such a path wherever it takes one in, and a restore cannot leave one row out. Every column of
+  tabularr.db that holds a path or a file name, which `BackupStaging::nulByteColumns()` lists, is
+  read as bytes, and every JSON column that holds paths, the settings snapshot whose libraries the
+  restore writes into config.json, and `app_settings` for `\u0000`, as
+  [PATHS.md](./PATHS.md#names-with-a-nul-byte) says. `RestoreNulByteColumnsTest` fails on a column
+  of the current schema whose name says it holds a path and that the read leaves out. The refusal
+  names each column and how many it holds. The read of `media_files.file_path` and
+  `nfo_files.file_path`, the two largest, took about 10.5 seconds on a copy of 1,076,730 files.
 - Its `-wal` comes too. A hand copy taken while the app was up has its recent hours in the
   sidecar. A `<backup>.db-wal` is copied to `<staging>-wal` and checkpointed in, and both
   sidecars are then removed. This is the mirror image of the stale-WAL fault, and the

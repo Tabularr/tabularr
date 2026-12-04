@@ -676,10 +676,11 @@ class BackupService
         // scratch copy has no row.
         $this->sweepAbandonedScratch($backupDir . '/*' . BackupArchive::SCRATCH_SUFFIX);
         // A restore stopped while it staged left a copy of a whole database beside the live
-        // one. A later restore sweeps it too, and the scheduled backup is the one that comes.
+        // one. A later restore sweeps it too, and the scheduled backup is the one that comes. A
+        // copy whose restore still runs is held by that restore's lock, which the sweep reads.
         $livePath = $this->mainDatabase->getDatabasePath();
         if ($livePath !== '') {
-            $this->sweepAbandonedScratch(SqliteFileSwap::stagingGlob($livePath));
+            SqliteFileSwap::deleteAbandonedStaging($livePath);
         }
         $workingFolder = $this->workingFolder();
         BackupWorkingFolder::sweepAbandoned($workingFolder);
@@ -1035,16 +1036,14 @@ class BackupService
     /**
      * Delete working files matching `$glob` left behind by a run that did not finish.
      *
-     * Two kinds of file in two directories: the backup directory's half-deflated archives,
-     * and the staging copies a restore builds beside the live database
-     * ({@see SqliteFileSwap::stagingGlob()}), which a backup and a restore both sweep. Both
-     * are up to the size of the whole database and neither has a `system_backups` row, so
-     * retention cannot reach them and this sweep is the only thing that will.
+     * They are the backup directory's half-deflated archives, which are up to the size of the
+     * whole database and have no `system_backups` row, so retention cannot reach them and this
+     * sweep is the only thing that will. The staging copies a restore builds beside the live
+     * database are swept by {@see SqliteFileSwap::deleteAbandonedStaging()}, which reads the lock
+     * their restore holds.
      *
      * Only files older than {@see SettingsRegistry::BACKUP_SCRATCH_TTL_SECONDS} are
-     * touched, which is what makes this safe to call while another backup or restore is in
-     * flight. That includes the pre-restore auto-backup, which runs and reaches this sweep
-     * while the restore's own scratch copy sits in the same directory.
+     * touched, which is what makes this safe to call while another backup is in flight.
      */
     private function sweepAbandonedScratch(string $glob): void
     {
@@ -1264,10 +1263,10 @@ class BackupService
             return Result::runtimeFailure('The live database path is unknown; refusing to restore.')->withCategory(LogCategory::forClass(self::class));
         }
 
-        // Collect anything a killed restore stranded beside the database. Nothing else
-        // ever will: these files have no `system_backups` row, so retention cannot see
-        // them, and each one is the size of the whole database.
-        $this->sweepAbandonedScratch(SqliteFileSwap::stagingGlob($dbPath));
+        // Collect anything a killed restore stranded beside the database: these files have no
+        // `system_backups` row, so retention cannot see them, and each one is the size of the
+        // whole database. A copy another restore still holds stays.
+        SqliteFileSwap::deleteAbandonedStaging($dbPath);
 
         $stagingPath = SqliteFileSwap::stagingPath($dbPath);
 
