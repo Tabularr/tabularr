@@ -47,6 +47,12 @@ use App\Web\Presenters\ViewEscape;
  * them. The strip keeps that number in `data-missing`, and Checked and Ignore send it as
  * `missing`, so the strip of every step of the walk says it.
  *
+ * An alert that a step of Edit Subtitles fixes is a button that opens that step on the subtitle,
+ * as the alert on the row does, and the strip names every such step in `data-alert-steps`, which
+ * the dialog marks in its bar of steps each time the strip is drawn, so a person who came in
+ * through Review sees which steps answer the subtitle's alerts, and the next subtitle of a walk
+ * marks its own.
+ *
  * A mark, an ignore, or a request answers with the strip again, which then says what was done,
  * and raises `new-subtitles-changed`, so the page's rows and the top bar count follow. The dialog
  * draws the strip again from GET /partials/new-subtitles/strip/{id}, by its `data-new-subtitle-id`,
@@ -54,6 +60,7 @@ use App\Web\Presenters\ViewEscape;
  *
  * @param int    $newSubtitleId The row the dialog opened from.
  * @param list<NewSubtitleAlert> $alerts What asks for a look, as the row's Alerts column labels it.
+ * @param list<string> $steps  Every step of Edit Subtitles that fixes one of the row's alerts, by its action's value.
  * @param string $reason        The whole sentence of why the row waits again, or empty.
  * @param string $state         What a row that does not wait is, checked or ignored, a whole sentence, or empty.
  * @param bool   $waiting       Whether the row still waits, which offers Checked and Ignore.
@@ -75,6 +82,7 @@ use App\Web\Presenters\ViewEscape;
 
 $newSubtitleId = is_int($newSubtitleId ?? null) ? $newSubtitleId : 0;
 $alerts = array_values(array_filter(is_array($alerts ?? null) ? $alerts : [], static fn(mixed $alert): bool => $alert instanceof NewSubtitleAlert));
+$steps = array_values(array_filter(is_array($steps ?? null) ? $steps : [], 'is_string'));
 $reason = is_string($reason ?? null) ? $reason : '';
 $state = is_string($state ?? null) ? $state : '';
 $waiting = ($waiting ?? false) === true;
@@ -109,8 +117,15 @@ $refused = ' disabled data-tooltip="' . ViewEscape::escape($refusal) . '"';
 $ask = LearnMore::html(HelpSubject::NewSubtitleWaitsAgain->topic(), $helpTopics ?? null, 'Why does a checked subtitle wait again?');
 $shown = $reason === '' ? '' : '<span class="ns-strip-reason">' . ViewEscape::escape($reason) . ($ask === '' ? '' : ' ' . $ask) . '</span>';
 foreach ($alerts as $alert) {
-    $shown .= '<span class="ns-alert" data-tooltip="' . ViewEscape::escape($alert->sentence) . '" tabindex="0" role="img" aria-label="' . ViewEscape::escape($alert->label . '. ' . $alert->sentence) . '">'
-        . Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) . '</span>';
+    $badge = Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']);
+    if ($alert->step === null) {
+        $shown .= '<span class="ns-alert" data-tooltip="' . ViewEscape::escape($alert->sentence) . '" tabindex="0" role="img" aria-label="' . ViewEscape::escape($alert->label . '. ' . $alert->sentence) . '">' . $badge . '</span>';
+        continue;
+    }
+    $tooltip = $alert->sentence . ' ' . $alert->stepSentence();
+    $values = ($alert->speed === null ? '' : ' data-speed="' . ViewEscape::escape($alert->speed->value) . '"') . ($alert->offsetMs === null ? '' : ' data-offset="' . ViewEscape::escape((string) $alert->offsetMs) . '"');
+    $shown .= '<button type="button" class="ns-alert ns-opens-step" data-action="subtitles.open-step" data-step="' . ViewEscape::escape($alert->step->value) . '"' . $values
+        . ' data-tooltip="' . ViewEscape::escape($tooltip) . '" aria-label="' . ViewEscape::escape($alert->label . '. ' . $tooltip) . '">' . $badge . '</button>';
 }
 if ($request !== '') {
     $shown .= '<span class="ns-strip-request">' . ViewEscape::escape($request) . '</span>';
@@ -156,7 +171,7 @@ if ($waiting) {
         : '<button type="button" class="btn btn--sm btn--primary"' . $check . ' hx-vals="' . $vals('marked') . '" data-tooltip="' . ViewEscape::escape($walk === [] ? 'Mark this subtitle as checked, which takes it off Waiting' : 'Mark this subtitle as checked' . $then) . '">' . Icon::SubtitleMarkChecked->html() . ' Checked</button>';
 }
 ?>
-<div class="ns-strip" id="new-subtitles-strip" data-new-subtitle-id="<?= ViewEscape::escape($newSubtitleId) ?>"<?= $walk === [] ? '' : ' data-walk="' . ViewEscape::escape(implode(' ', $walk)) . '"' ?><?= $missing > 0 ? ' data-missing="' . ViewEscape::escape($missing) . '"' : '' ?> role="region" aria-label="New Subtitles" aria-live="polite">
+<div class="ns-strip" id="new-subtitles-strip" data-new-subtitle-id="<?= ViewEscape::escape($newSubtitleId) ?>" data-alert-steps="<?= ViewEscape::escape(implode(' ', $steps)) ?>"<?= $walk === [] ? '' : ' data-walk="' . ViewEscape::escape(implode(' ', $walk)) . '"' ?><?= $missing > 0 ? ' data-missing="' . ViewEscape::escape($missing) . '"' : '' ?> role="region" aria-label="New Subtitles" aria-live="polite">
     <?php if ($missingLine !== ''): ?>
         <?= Callout::html(ViewEscape::escape($missingLine), CalloutTone::Warning, Icon::StatusWarning, small: true, extra: 'ns-strip-callout') ?>
     <?php endif; ?>

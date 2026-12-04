@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
+use App\MediaProcessing\Subtitles\Facts\SubtitleContentCheck;
 use App\MediaProcessing\Subtitles\Facts\SubtitleRowFacts;
+use App\MediaProcessing\Subtitles\Facts\SubtitleTimingKind;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
+use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /**
  * What the Alerts column of one New Subtitles row says, which the strip of Edit Subtitles
@@ -19,6 +22,10 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
  * its tooltip and nowhere else. A subtitle with nothing to say shows a check, whose tooltip holds
  * what was measured. The labels and sentences are {@see SubtitleRowFacts}'s and
  * {@see NewSubtitleRowText}'s own words, and every label follows CODING_STANDARDS "Alert labels".
+ *
+ * Each alert names the step of Edit Subtitles that fixes what it found, through {@see stepOf()}:
+ * Basic Sync for the timing, Label for the language, Clean for ads, and Fix for long lines and text
+ * errors. An alert that no step fixes, such as Not read yet or File replaced, names none.
  */
 final readonly class NewSubtitleAlerts
 {
@@ -40,28 +47,64 @@ final readonly class NewSubtitleAlerts
         $alerts = [];
         $reasonSentence = NewSubtitleRowText::reasonSentence($reason);
         if ($reasonSentence !== '') {
-            $alerts[] = new NewSubtitleAlert(NewSubtitleRowText::reasonLabel($reason), $reasonSentence, BadgeTone::Warning);
+            $alerts[] = new NewSubtitleAlert(NewSubtitleRowText::reasonLabel($reason), $reasonSentence, BadgeTone::Warning, step: $reason === NewSubtitleReason::SubtitleReplaced ? null : SubtitleAction::Sync);
         }
         $sentences = [];
         $linedUp = '';
         foreach ($facts->facts() as $fact) {
             $sentences[] = $fact['sentence'];
+            $step = $fact['pending'] ? null : self::stepOf($fact['kind']);
             if ($fact['kind'] === SubtitleRowFacts::CLEAN_KIND || str_starts_with($fact['kind'], SubtitleRowFacts::CHECK_KIND_PREFIX)) {
                 if ($fact['warns']) {
-                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info);
+                    $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Info, step: $step);
                 }
             } elseif ($fact['warns']) {
-                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset']);
+                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Warning, SubtitleSpeed::tryFrom((string) $fact['speed']), $fact['offset'], $step);
             } elseif ($fact['pending']) {
                 $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Muted);
             } elseif ($fact['notes']) {
-                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral);
+                // A note fixes nothing unless it is about the language, which Label sets.
+                $alerts[] = new NewSubtitleAlert($fact['label'], $fact['sentence'], BadgeTone::Neutral, step: $fact['kind'] === SubtitleRowFacts::LANGUAGE_KIND ? $step : null);
             } elseif ($fact['kind'] === SubtitleRowFacts::COMPARE_KIND) {
                 $linedUp = $fact['sentence'];
             }
         }
 
         return new self(self::withLinedUp($alerts, $linedUp, $reasonSentence !== ''), implode(' ', $sentences), $facts->read, $reasonSentence);
+    }
+
+    /**
+     * The step of Edit Subtitles that fixes what a fact of the kind found, or null when none does:
+     * Clean removes ads, Fix wraps long lines and repairs text errors, Label sets the language
+     * tag, and Basic Sync moves the cues of a subtitle whose timing does not fit its video. A
+     * subtitle with no cues, or one whose cues cannot be read, has nothing a step can fix.
+     */
+    private static function stepOf(string $kind): ?SubtitleAction
+    {
+        return match ($kind) {
+            SubtitleRowFacts::CLEAN_KIND => SubtitleAction::Clean,
+            SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::LongLines->value,
+            SubtitleRowFacts::CHECK_KIND_PREFIX . SubtitleContentCheck::TextErrors->value => SubtitleAction::Fix,
+            SubtitleRowFacts::LANGUAGE_KIND => SubtitleAction::Label,
+            SubtitleRowFacts::COMPARE_KIND,
+            SubtitleTimingKind::EndsAfterVideo->value,
+            SubtitleTimingKind::StartsAfterVideo->value,
+            SubtitleTimingKind::EndsEarly->value => SubtitleAction::Sync,
+            default => null,
+        };
+    }
+
+    /**
+     * Every step that fixes one of the alerts, once each, in the order the bar of Edit Subtitles
+     * lists its steps, which Review marks there.
+     *
+     * @return list<SubtitleAction>
+     */
+    public function steps(): array
+    {
+        $named = array_map(static fn(NewSubtitleAlert $alert): ?SubtitleAction => $alert->step, $this->alerts);
+
+        return array_values(array_filter(SubtitleAction::cases(), static fn(SubtitleAction $action): bool => in_array($action, $named, true)));
     }
 
     /**
@@ -98,7 +141,7 @@ final readonly class NewSubtitleAlerts
                 continue;
             }
             if ($alert->asksForALook()) {
-                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs);
+                $alerts[$i] = new NewSubtitleAlert($alert->label, $alert->sentence . ' ' . $linedUp, $alert->tone, $alert->speed, $alert->offsetMs, $alert->step);
                 break;
             }
         }

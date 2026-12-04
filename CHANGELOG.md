@@ -24,6 +24,13 @@ All notable changes to this project are documented here. The format follows
   Settings sidebar showed no sign of an update before. A dismissed reminder comes back when a newer
   release is found, and installing the update clears it. The dot beside the version in the
   Settings sidebar and the update card stay as they were.
+- **UI — An alert on New Subtitles opens the step of Edit Subtitles that fixes it.** Pressing
+  *Ads found* opens *Clean*, *Long lines* and *Text errors* open *Fix*, a language alert opens
+  *Label*, and a timing alert such as *Ends 44 s late* opens *Basic Sync*, on the subtitle and with
+  any offset or speed the alert names filled in, and each alert's tooltip names the step it opens.
+  *Review* highlights every step that fixes one of the subtitle's alerts in the bar under the list,
+  and *More* with them when *Basic Sync* is one, and each highlighted step's tooltip names the
+  alerts it answers. The alerts in the strip of *Edit Subtitles* open their steps too.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -202,6 +209,14 @@ All notable changes to this project are documented here. The format follows
 - **UI — The log line of a task's popover wraps between words.** In the popover a running task's
   chip opens, a narrow popover broke a word of the log line in the middle, as "r" and "eads". The
   line now wraps between words, and a word wider than the popover ends in an ellipsis.
+- **Processing — The timing line of another cue left inside a cue's text is removed, not
+  wrapped.** A subtitle whose blocks were malformed can hold the number and timing of another cue
+  in a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* wrapped the line as a long one, and New
+  Subtitles showed it as *Long lines*. The new text correction *Remove Malformed Timing Lines*, on
+  by default in the Clean and Fix tasks, removes the number and the timing before any line is
+  wrapped or measured, so New Subtitles counts such a cue as a *Text error* and *Fix* proposes no
+  wrap for it. A cue that only mentions a time or a number, such as "Meet me at 10:30" or "Room
+  299", keeps its text.
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
   scan runs for each title it changed plans from true figures at once. On a large library whose

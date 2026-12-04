@@ -37,7 +37,7 @@ final class SubtitleStepOptionsTest extends TestCase
 
         self::assertSame(
             ['cleaning_languages', 'purge_threshold', 'ad_block_gap_seconds', 'opening_grace_seconds', 'remove_advertisements',
-                'fix_music_notes', 'repair_broken_characters', 'remove_escape_codes', 'remove_stray_cue_numbers', 'strings_to_keep', 'strings_to_remove',
+                'fix_music_notes', 'repair_broken_characters', 'remove_escape_codes', 'remove_stray_cue_numbers', 'remove_malformed_timing_lines', 'strings_to_keep', 'strings_to_remove',
                 'keep_companies', 'keep_websites', 'keep_phrases', 'flag_credits', 'flag_phrases',
                 'score_credits', 'score_names', 'score_websites', 'score_phrases', 'score_spam', 'score_release_tags', 'score_symbols',
                 'remove_credits', 'remove_names', 'remove_websites', 'remove_email', 'remove_phrases', 'remove_spam', 'remove_release_tags', 'subtitle_formats'],
@@ -53,6 +53,7 @@ final class SubtitleStepOptionsTest extends TestCase
             'repair_broken_characters' => true,
             'remove_escape_codes' => true,
             'remove_stray_cue_numbers' => true,
+            'remove_malformed_timing_lines' => true,
             'strings_to_keep' => [],
             'strings_to_remove' => [],
             'keep_companies' => true,

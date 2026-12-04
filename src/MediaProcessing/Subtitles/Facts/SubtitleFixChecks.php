@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Facts;
 
+use App\MediaProcessing\Subtitles\Cleaning\SubtitleCleaningOptions;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Fixing\FixPreview;
 use App\MediaProcessing\Subtitles\Fixing\FixReason;
@@ -18,10 +19,13 @@ use App\MediaProcessing\Subtitles\Fixing\SubFixerTaskOptionsMapper;
  * the group's reasons counts toward, through {@see REASONS}. Wrap Long Lines runs with Keep Line
  * Breaks on, so a cue counts only when one of its lines is longer than the wrap length, and a cue
  * the fixer would only balance does not. Repair Text Errors runs, and the cues that the cleaner's
- * text corrections change, such as a broken character or an escape code, count as text errors
- * too. The caller passes those, because it already ran the cleaner for its count of ads, and a cue
- * that both change counts once. The fixer's own clean stays off, so an ad never counts here, and
- * the cleaner's count of ads is {@see SubtitleContentCheck::Ads}.
+ * text corrections change, such as a broken character, an escape code, or a malformed timing
+ * line, count as text errors too. The fixer's clean runs with Advertisements off, which leaves
+ * only the text corrections, as Fix Subtitles runs them before it wraps a line, so a cue whose
+ * line is long only because of a malformed timing line is a text error and not a long line. The
+ * caller passes the corrected cues as well, because it already ran the cleaner for its count of
+ * ads, and a cue that both name counts once. No ad is removed or counted here, and the cleaner's
+ * count of ads is {@see SubtitleContentCheck::Ads}.
  *
  * A cue the cleaner would remove still counts toward a check it fails, because the count says
  * what the subtitle holds now. The example of a finding is the first of its cues that the cleaner
@@ -39,12 +43,16 @@ class SubtitleFixChecks
         'break_long_lines' => true,
         'keep_line_breaks' => true,
         'normalize_text'   => true,
+        SubFixerTaskOptionsMapper::CLEAN_FIRST_OPTION => true,
+        SubtitleCleaningOptions::ADVERTISEMENTS => false,
+        SubFixerTaskOptionsMapper::CLEANING_LANGUAGES_OPTION => [],
     ];
 
     /** The check each reason of the fixer counts toward, by {@see FixReason}'s value. */
     private const array REASONS = [
         FixReason::LongLinesWrapped->value => SubtitleContentCheck::LongLines,
         FixReason::TextNormalized->value   => SubtitleContentCheck::TextErrors,
+        FixReason::Cleaned->value          => SubtitleContentCheck::TextErrors,
     ];
 
     public function __construct(private readonly FixPreview $preview) {}

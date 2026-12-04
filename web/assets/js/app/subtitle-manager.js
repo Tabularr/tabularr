@@ -64,7 +64,7 @@ import {
     toggleMenu,
 } from "app/subtitle-tree";
 import {forgetAudioPicks} from "app/subtitle-audio";
-import {drawStrip, labelCheckedRows} from "app/new-subtitle-walk";
+import {drawStrip, labelCheckedRows, markAlertSteps} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
 
@@ -202,8 +202,10 @@ function renderAction(button, rows) {
         part.hidden = refused.length === 0 || able === 0;
         part.textContent = `${formatCount(able)}/${formatCount(rows.length)}`;
     }
+    // A step that fixes one of the alerts of the subtitle Review opened says so first.
+    const note = String(button.dataset.alertNote || "");
     if (rows.length === 0) {
-        button.title = "Select subtitles first";
+        button.title = [note, "Select subtitles first"].filter((line) => line !== "").join("\n");
         return;
     }
     const lines = refused.slice(0, TOOLTIP_REFUSALS)
@@ -214,7 +216,7 @@ function renderAction(button, rows) {
     const lead = able === 0
         ? `None of the selected subtitles can be ${button.dataset.verb || "changed"}.`
         : refused.length > 0 ? `${countText(refused.length, "subtitle", "subtitles")} will be left out.` : "";
-    button.title = [lead, ...lines].filter((line) => line !== "").join("\n");
+    button.title = [note, lead, ...lines].filter((line) => line !== "").join("\n");
 }
 
 // The preview column.
@@ -874,6 +876,8 @@ function mount(root) {
             previewFailed(target);
         }
     });
+    // Opened by Review, every step that fixes one of the subtitle's alerts is marked in the bar.
+    markAlertSteps(root);
     renderSelection([]);
     // Opened by Review, each tree row whose subtitle is already checked carries the Checked label.
     labelCheckedRows(root);
@@ -886,7 +890,32 @@ function mount(root) {
         const offset = Number(root.dataset.openOffset ?? "");
         const values = root.dataset.openOffset !== undefined && Number.isFinite(offset) ? {[SPEED]: speed, [OFFSET]: Math.trunc(offset)} : {[SPEED]: speed};
         root.addEventListener("subtitles:opened", () => openStep("sync", values), {once: true});
+    } else if (root.dataset.openStep) {
+        // A click on another alert of New Subtitles opens the step that fixes what it found.
+        const step = root.dataset.openStep;
+        root.addEventListener("subtitles:opened", () => openStep(step), {once: true});
     }
+}
+
+/**
+ * Opens the step that an alert of the New Subtitles strip names on the checked subtitle, with the
+ * Basic Sync speed and offset the alert carries, when it carries them.
+ *
+ * @param {HTMLElement} element
+ */
+function openStepFromAlert(element) {
+    const step = String(element.dataset.step || "");
+    /** @type {Record<string, string | number>} */
+    const values = {};
+    if (step === "sync" && element.dataset.speed) {
+        values[SPEED] = element.dataset.speed;
+    }
+    const offset = Number(element.dataset.offset ?? "");
+    if (step === "sync" && element.dataset.offset !== undefined && Number.isFinite(offset)) {
+        values[SPEED] ??= "none";
+        values[OFFSET] = Math.trunc(offset);
+    }
+    openStep(step, values);
 }
 
 /**
@@ -903,6 +932,7 @@ function openSyncFromStrip(element) {
 registerActions({
     "subtitles.mount": (element) => mount(element),
     "subtitles.open-sync": (element) => openSyncFromStrip(element),
+    "subtitles.open-step": (element) => openStepFromAlert(element),
     "subtitles.clear": () => clearSelection(),
     "subtitles.toggle-preview": () => {
         setPreviewCollapsed(!managerRoot()?.querySelector("[data-subtitle-body]")?.classList.contains("is-preview-collapsed"));

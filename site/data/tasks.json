@@ -3985,6 +3985,15 @@
                     "folded": true
                 },
                 {
+                    "key": "remove_malformed_timing_lines",
+                    "label": "Remove Malformed Timing Lines",
+                    "type": "checkbox",
+                    "description": "The number and the timing of another cue, which a malformed subtitle file left inside the text of a cue, such as 299 00:15: 00:15:14,145, are removed before any line is wrapped or measured. A cue that only mentions a time or a number, such as Meet me at 10:30, is kept as it is.",
+                    "default": true,
+                    "heading": "Cleaning",
+                    "folded": true
+                },
+                {
                     "key": "strings_to_keep",
                     "label": "Strings to Keep",
                     "type": "tag-input",
@@ -6707,6 +6716,15 @@
                     "folded": true
                 },
                 {
+                    "key": "remove_malformed_timing_lines",
+                    "label": "Remove Malformed Timing Lines",
+                    "type": "checkbox",
+                    "description": "The number and the timing of another cue, which a malformed subtitle file left inside the text of a cue, such as 299 00:15: 00:15:14,145, are removed before any line is wrapped or measured. A cue that only mentions a time or a number, such as Meet me at 10:30, is kept as it is.",
+                    "default": true,
+                    "heading": "Fix Cleaning",
+                    "folded": true
+                },
+                {
                     "key": "strings_to_keep",
                     "label": "Strings to Keep",
                     "type": "tag-input",
@@ -8148,6 +8166,14 @@
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
                     "description": "A cue number left on the last row of a cue is removed.",
+                    "default": true,
+                    "heading": "Text Corrections"
+                },
+                {
+                    "key": "remove_malformed_timing_lines",
+                    "label": "Remove Malformed Timing Lines",
+                    "type": "checkbox",
+                    "description": "The number and the timing of another cue, which a malformed subtitle file left inside the text of a cue, such as 299 00:15: 00:15:14,145, are removed before any line is wrapped or measured. A cue that only mentions a time or a number, such as Meet me at 10:30, is kept as it is.",
                     "default": true,
                     "heading": "Text Corrections"
                 },
@@ -15968,6 +15994,14 @@
                     "heading": "Text Corrections"
                 },
                 {
+                    "key": "remove_malformed_timing_lines",
+                    "label": "Remove Malformed Timing Lines",
+                    "type": "checkbox",
+                    "description": "The number and the timing of another cue, which a malformed subtitle file left inside the text of a cue, such as 299 00:15: 00:15:14,145, are removed before any line is wrapped or measured. A cue that only mentions a time or a number, such as Meet me at 10:30, is kept as it is.",
+                    "default": true,
+                    "heading": "Text Corrections"
+                },
+                {
                     "key": "strings_to_keep",
                     "label": "Strings to Keep",
                     "type": "tag-input",
@@ -16599,6 +16633,15 @@
                     "label": "Remove Stray Cue Numbers",
                     "type": "checkbox",
                     "description": "A cue number left on the last row of a cue is removed.",
+                    "default": true,
+                    "heading": "Cleaning",
+                    "folded": true
+                },
+                {
+                    "key": "remove_malformed_timing_lines",
+                    "label": "Remove Malformed Timing Lines",
+                    "type": "checkbox",
+                    "description": "The number and the timing of another cue, which a malformed subtitle file left inside the text of a cue, such as 299 00:15: 00:15:14,145, are removed before any line is wrapped or measured. A cue that only mentions a time or a number, such as Meet me at 10:30, is kept as it is.",
                     "default": true,
                     "heading": "Cleaning",
                     "folded": true
