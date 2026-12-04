@@ -83,6 +83,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Performance — Metadata Matches opens at once after a restart and while a library scan runs.**
+  The counts that the Metadata Matches pages, their Matches list, and the top bar's Matches count
+  show were kept in the memory of each of Tabularr's web workers, so after a restart, and after each
+  write a library scan made, every worker counted them again, which took 1.5 to 2.9 seconds a page
+  on a large library, and a page whose Matches list then refreshed in another worker took about 5
+  seconds in all. The counts are now stored once for every worker and counted again by the task
+  that changed what they count as it ends, or by your own decision as you make it. While a scan
+  runs, the pages show the counts from before it until it ends. The counts also read two new
+  indexes, so the episodes each media server shows add up in a few milliseconds instead of more
+  than a second.
 - **Backup — Tabularr no longer stays on *Database from a newer release* once the database reads
   again.** When the record of the last database update said a newer version wrote the database
   while the database itself was one this version reads, every page answered that the database comes
