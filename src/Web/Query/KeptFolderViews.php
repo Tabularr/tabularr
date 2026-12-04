@@ -153,7 +153,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
     {
         $category = LogCategory::forClass(self::class);
         $rows = $this->ok($this->runner->fetchAll(
-            'SELECT view_key, full_sql, full_bindings, changed_sql, changed_bindings FROM "runtime"."cache_folder_view_reads"
+            'SELECT view_key, full_sql, full_bindings_json, changed_sql, changed_bindings_json FROM "runtime"."cache_folder_view_reads"
              WHERE read_at >= :since ORDER BY read_at DESC LIMIT :max',
             [':since' => [time() - self::BUILD_READ_WITHIN_SECONDS, SQLITE3_INTEGER], ':max' => [SettingsRegistry::KEPT_FOLDER_VIEWS_MAX, SQLITE3_INTEGER]],
             'kept folder views read in the last day',
@@ -161,8 +161,8 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         ));
         foreach ($rows ?? [] as $row) {
             $key = RowCast::string($row['view_key'] ?? null);
-            $full = self::storedQuery(RowCast::string($row['full_sql'] ?? null), RowCast::string($row['full_bindings'] ?? null));
-            $changed = self::storedQuery(RowCast::string($row['changed_sql'] ?? null), RowCast::string($row['changed_bindings'] ?? null));
+            $full = self::storedQuery(RowCast::string($row['full_sql'] ?? null), RowCast::string($row['full_bindings_json'] ?? null));
+            $changed = self::storedQuery(RowCast::string($row['changed_sql'] ?? null), RowCast::string($row['changed_bindings_json'] ?? null));
             if ($full === null || $changed === null) {
                 $this->forgetRead($key);
                 continue;
@@ -198,16 +198,16 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
         }
         $changed = $membership(true);
         $written = $this->runner->execute(
-            'INSERT INTO "runtime"."cache_folder_view_reads" (view_key, full_sql, full_bindings, changed_sql, changed_bindings, read_at)
-             VALUES (:key, :full_sql, :full_bindings, :changed_sql, :changed_bindings, :now)
-             ON CONFLICT (view_key) DO UPDATE SET full_sql = excluded.full_sql, full_bindings = excluded.full_bindings,
-                 changed_sql = excluded.changed_sql, changed_bindings = excluded.changed_bindings, read_at = excluded.read_at',
+            'INSERT INTO "runtime"."cache_folder_view_reads" (view_key, full_sql, full_bindings_json, changed_sql, changed_bindings_json, read_at)
+             VALUES (:key, :full_sql, :full_bindings_json, :changed_sql, :changed_bindings_json, :now)
+             ON CONFLICT (view_key) DO UPDATE SET full_sql = excluded.full_sql, full_bindings_json = excluded.full_bindings_json,
+                 changed_sql = excluded.changed_sql, changed_bindings_json = excluded.changed_bindings_json, read_at = excluded.read_at',
             [
                 ':key' => [$key, SQLITE3_TEXT],
                 ':full_sql' => [$full->sql, SQLITE3_TEXT],
-                ':full_bindings' => [Json::encodeValue($full->bindings) ?? '{}', SQLITE3_TEXT],
+                ':full_bindings_json' => [Json::encodeValue($full->bindings) ?? '{}', SQLITE3_TEXT],
                 ':changed_sql' => [$changed->sql, SQLITE3_TEXT],
-                ':changed_bindings' => [Json::encodeValue($changed->bindings) ?? '{}', SQLITE3_TEXT],
+                ':changed_bindings_json' => [Json::encodeValue($changed->bindings) ?? '{}', SQLITE3_TEXT],
                 ':now' => [$now, SQLITE3_INTEGER],
             ],
             'kept folder view read noted',

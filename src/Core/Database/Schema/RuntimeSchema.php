@@ -1588,12 +1588,12 @@ final class RuntimeSchema
     {
         return [
             'CREATE TABLE IF NOT EXISTS "runtime"."cache_folder_view_reads" (
-                view_key         TEXT    NOT NULL PRIMARY KEY,
-                full_sql         TEXT    NOT NULL,
-                full_bindings    TEXT    NOT NULL,
-                changed_sql      TEXT    NOT NULL,
-                changed_bindings TEXT    NOT NULL,
-                read_at          INTEGER NOT NULL
+                view_key              TEXT    NOT NULL PRIMARY KEY,
+                full_sql              TEXT    NOT NULL,
+                full_bindings_json    TEXT    NOT NULL,
+                changed_sql           TEXT    NOT NULL,
+                changed_bindings_json TEXT    NOT NULL,
+                read_at               INTEGER NOT NULL
             ) WITHOUT ROWID',
         ];
     }
