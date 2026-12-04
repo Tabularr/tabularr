@@ -69,6 +69,13 @@ All notable changes to this project are documented here. The format follows
   *Review* highlights every step that fixes one of the subtitle's alerts in the bar under the list,
   and *More* with them when *Basic Sync* is one, and each highlighted step's tooltip names the
   alerts it answers. The alerts in the strip of *Edit Subtitles* open their steps too.
+- **Performance — The Posters view opens in about a second the first time after an idle spell.**
+  On a library of a million files, the first visit to the Posters view read the whole table of
+  files from the disk and took 5 to 10 seconds, and the grid's first block, served by Tabularr's
+  other worker, built the same list of titles again. The list now reads an index of a few
+  megabytes, and Tabularr stores it once for every worker, so the other worker, a restart, and an
+  idle spell read the stored list until a file changes. The update adds the index, which takes a
+  few seconds on a large library.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
