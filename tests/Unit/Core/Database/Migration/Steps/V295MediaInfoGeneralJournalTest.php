@@ -4,29 +4,29 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
-use App\Core\Database\Migration\Steps\V294MediaInfoGeneralJournal;
+use App\Core\Database\Migration\Steps\V295MediaInfoGeneralJournal;
 use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\RowCast;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V294MediaInfoGeneralJournal.php
+ * Mirrors: src/Core/Database/Migration/Steps/V295MediaInfoGeneralJournal.php
  *
- * V294 gives a database of V293 the triggers that write to the journal of changed files the id of
+ * V295 gives a database of V294 the triggers that write to the journal of changed files the id of
  * each file whose general MediaInfo row is added, changed, or removed, which a fresh database has.
  * A write of the values a row holds writes nothing, a change of a column no filter reads writes
  * nothing, and a second run of the step changes nothing.
  */
-final class V294MediaInfoGeneralJournalTest extends LibraryMutationDatabaseTest
+final class V295MediaInfoGeneralJournalTest extends LibraryMutationDatabaseTest
 {
     public function testTheStepNamesItsOwnTable(): void
     {
-        $file = (new \ReflectionClass(V294MediaInfoGeneralJournal::class))->getFileName();
+        $file = (new \ReflectionClass(V295MediaInfoGeneralJournal::class))->getFileName();
         self::assertIsString($file);
 
         self::assertStringNotContainsString('MediaChangeJournal::TABLES', (string) file_get_contents($file), 'The step reads the live list of tables.');
-        $tables = (new \ReflectionClassConstant(V294MediaInfoGeneralJournal::class, 'TABLES'))->getValue();
+        $tables = (new \ReflectionClassConstant(V295MediaInfoGeneralJournal::class, 'TABLES'))->getValue();
         self::assertSame(array_intersect_key(MediaChangeJournal::TABLES, ['mediainfo_general_tracks' => true]), $tables, 'The step writes the triggers a fresh database has.');
     }
 
@@ -38,8 +38,8 @@ final class V294MediaInfoGeneralJournalTest extends LibraryMutationDatabaseTest
             $this->exec('DROP TRIGGER ' . $name);
         }
 
-        $step = new V294MediaInfoGeneralJournal();
-        self::assertSame(294, $step->targetVersion());
+        $step = new V295MediaInfoGeneralJournal();
+        self::assertSame(295, $step->targetVersion());
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger)->isSuccess(), 'Run ' . $run);
             self::assertSame($fresh, $this->triggers(), 'Run ' . $run);

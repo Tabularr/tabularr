@@ -14,7 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v293 to v294: adds the triggers that write to `media_changes` the id of each file whose general
+ * v294 to v295: adds the triggers that write to `media_changes` the id of each file whose general
  * MediaInfo row is added, changed, or removed, so a Folder view whose filter reads that row, such as
  * one of the files with no subtitles, is kept across a scan's writes rather than counted again
  * after each one, see {@see MediaChangeJournal}.
@@ -22,7 +22,7 @@ use App\Core\Models\Result;
  * The step adds three triggers and changes no row, so it takes a moment on any library. Each
  * statement can run again and then changes nothing, and one transaction covers them.
  */
-final class V294MediaInfoGeneralJournal implements MigrationStep
+final class V295MediaInfoGeneralJournal implements MigrationStep
 {
     /**
      * The tables this step writes triggers on, copied from the list {@see MediaChangeJournal} keeps when
@@ -42,7 +42,7 @@ final class V294MediaInfoGeneralJournal implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 294;
+        return 295;
     }
 
     public function describe(): string

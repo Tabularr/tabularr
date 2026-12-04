@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Migration\RuntimeSteps;
 
-use App\Core\Database\Migration\RuntimeSteps\R95KeptFolderViewReads;
+use App\Core\Database\Migration\RuntimeSteps\R97KeptFolderViewReads;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
@@ -12,12 +12,12 @@ use App\Core\Logging\LoggerInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Mirrors: src/Core/Database/Migration/RuntimeSteps/R95KeptFolderViewReads.php
+ * Mirrors: src/Core/Database/Migration/RuntimeSteps/R97KeptFolderViewReads.php
  *
  * The step creates the table of the Folder views a page read as a fresh runtime.db has it, and a
  * second run changes nothing.
  */
-final class R95KeptFolderViewReadsTest extends TestCase
+final class R97KeptFolderViewReadsTest extends TestCase
 {
     public function testTheStepCreatesTheTablesAFreshRuntimeDatabaseHas(): void
     {
@@ -26,8 +26,8 @@ final class R95KeptFolderViewReadsTest extends TestCase
         (new RuntimeSchema())->ensure($fresh);
         $main = new SqliteConnection(':memory:');
         self::assertTrue($main->exec("ATTACH DATABASE ':memory:' AS runtime"));
-        $step = new R95KeptFolderViewReads();
-        self::assertSame(95, $step->targetVersion());
+        $step = new R97KeptFolderViewReads();
+        self::assertSame(97, $step->targetVersion());
 
         foreach ([1, 2] as $run) {
             self::assertTrue($step->apply($main, new RuntimeDdlOperations(), self::createStub(LoggerInterface::class))->isSuccess(), 'Run ' . $run);

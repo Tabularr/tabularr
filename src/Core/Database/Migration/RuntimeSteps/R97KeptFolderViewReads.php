@@ -19,11 +19,11 @@ use App\Core\Models\Result;
  * {@see \App\Web\Query\KeptFolderViews::buildBeforeRun()}. It starts empty, so a view is built
  * before a run once a page read it after the update.
  */
-final class R95KeptFolderViewReads implements RuntimeMigrationStep
+final class R97KeptFolderViewReads implements RuntimeMigrationStep
 {
     public function targetVersion(): int
     {
-        return 95;
+        return 97;
     }
 
     public function describe(): string

@@ -237,7 +237,7 @@ more, and a key a page still asks for is counted and stored again.
 `cache_folder_views`, `cache_folder_view_dirs`, and `cache_folder_view_members` in `runtime.db` hold the Folder
 views kept across a scan's writes, which CACHING.md "Kept Folder views" describes. `RuntimeSchema`
 creates them, and R94 adds them to an existing `runtime.db`. `cache_folder_view_reads` holds the
-views a page read, with the queries a task run builds each one from as it starts, and R95 adds it.
+views a page read, with the queries a task run builds each one from as it starts, and R97 adds it.
 They are safe to empty, because a view that is not kept is counted the usual way.
 
 ### Change counts
@@ -292,7 +292,7 @@ of those columns a new value, and a delete writes the ID it removes. A new file 
 because a reader takes every `media_files` ID above the highest it saw, and so a scan's inserts take
 no statement journal for a trigger. A file's general MediaInfo row is the exception, because a
 scan writes it after the file's own row, so a new one writes the file's ID as well. V292 creates
-the table and its triggers, V294 adds the triggers of `mediainfo_general_tracks`, and a fresh
+the table and its triggers, V295 adds the triggers of `mediainfo_general_tracks`, and a fresh
 database gets them all from `CurrentSchema`. The journal stays in the main database because a trigger cannot
 write to another one.
 
