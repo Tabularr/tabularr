@@ -88,6 +88,10 @@ All notable changes to this project are documented here. The format follows
   while the database itself was one this version reads, every page answered that the database comes
   from a newer release until Tabularr was restarted. The next request now finds the record wrong,
   clears it, and opens the database.
+- **UI — The video preview no longer says "This browser draws them" beside the badge that says
+  this browser could not draw the subtitles.** When the browser cannot draw a bitmap subtitle
+  track, the Bitmap Subtitles hint is hidden while the badge shows the error, and it shows again
+  once another track draws.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
   Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
