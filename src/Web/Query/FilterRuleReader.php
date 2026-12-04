@@ -49,7 +49,7 @@ final class FilterRuleReader
      */
     public static function read(array $rule, ?TaskResultColumnSql $run = null, ?FilterValueChoices $choices = null): array
     {
-        if (self::matchesNothing($rule) || FieldComparisonRuleValidator::claimsComparison($rule)) {
+        if (self::matchesNothing($rule) || FieldComparisonRuleValidator::claimsComparison($rule) || MediaManagerGate::isGate($rule)) {
             return $rule;
         }
         $reason = self::problem($rule, $run);

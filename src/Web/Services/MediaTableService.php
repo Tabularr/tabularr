@@ -579,6 +579,7 @@ class MediaTableService
         $missing = $resolved['missing'];
         $notices = $missing === [] ? [] : ['Not connected: ' . ListWords::joined($missing) . '. The filter\'s conditions on '
             . (count($missing) === 1 ? 'it' : 'them') . ' match no file.'];
+        $notices = [...$notices, ...self::unusableManagersNotice($resolved['unusable_managers'], 'The filter\'s conditions on the media manager columns match none of')];
         foreach ($resolved['missing_details'] as $sentence) {
             $notices[] = $sentence . ', so the filter\'s conditions on its Details group match no file.';
         }
@@ -606,11 +607,26 @@ class MediaTableService
         ['missing' => $missing, 'missing_details' => $details] = MediaFilterRuleResolver::missingFrom($evaluator->unconnectedSourcesOn($columnKeys));
         $notices = $missing === [] ? [] : ['Not connected: ' . ListWords::joined($missing) . '. The styles on '
             . (count($missing) === 1 ? 'its' : 'their') . ' columns mark nothing.'];
+        $notices = [...$notices, ...self::unusableManagersNotice($evaluator->unusableManagersOn($columnKeys), 'The styles on the media manager columns mark none of')];
         foreach ($details as $sentence) {
             $notices[] = $sentence . ', so the styles on its Details group mark nothing.';
         }
 
         return implode(' ', $notices);
+    }
+
+    /**
+     * The sentence that names the media managers that cannot be used while another one can, whose
+     * files the media manager columns are not read for, or none. `$effect` is the sentence's second
+     * half up to the files it names.
+     *
+     * @param list<string> $managers
+     * @return list<string>
+     */
+    private static function unusableManagersNotice(array $managers, string $effect): array
+    {
+        return $managers === [] ? [] : ['Not connected: ' . ListWords::joined($managers) . '. ' . $effect . ' '
+            . (count($managers) === 1 ? 'its' : 'their') . ' files.'];
     }
 
     /**

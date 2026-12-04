@@ -15,4 +15,9 @@ final readonly class EverySourceVisible implements SourceGroupVisibility
     {
         return true;
     }
+
+    public function unusableConnections(string $groupKey): array
+    {
+        return [];
+    }
 }

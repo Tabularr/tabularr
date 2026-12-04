@@ -20,6 +20,7 @@ use App\Web\Models\StyleRule;
 use App\Web\Models\StyleShapeDraw;
 use App\Web\Query\FilterRuleReader;
 use App\Web\Query\FilterValueConditions;
+use App\Web\Query\MediaManagerGate;
 use App\Web\Query\TrackFilterConditions;
 
 /**
@@ -36,7 +37,12 @@ use App\Web\Query\TrackFilterConditions;
  * A style on a date column is decided by the database, as a group of its own condition, because
  * SQLite reads the date text a filter compares.
  *
- * @phpstan-type IndexedStyle array{rule: StyleRule, when: string|null, decided: string|null, scale: StyleScale|null}
+ * A style on a media manager column marks a file only when the file's own manager can be used,
+ * which the database answers as a group of {@see MediaManagerGate} alone, the rule a filter on the
+ * column carries too. So while Sonarr's key is blank and Radarr's is set, Sonarr's episodes show
+ * their stored values unmarked and Radarr's movies keep their marks.
+ *
+ * @phpstan-type IndexedStyle array{rule: StyleRule, when: string|null, decided: string|null, gate: string|null, scale: StyleScale|null}
  * @phpstan-type WhenGroup array{rules: list<array<string, mixed>>, cell_source: string|null}
  */
 final class StyleEvaluator
@@ -54,6 +60,14 @@ final class StyleEvaluator
      * @var array<string, string>
      */
     private array $unconnected = [];
+
+    /**
+     * The media managers that cannot be used while another one can, by the column key of each
+     * enabled style's column, as config.json key to name. The style marks none of their files.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private array $unusableManagers = [];
 
     /** @var array<string, WhenGroup> the Only When groups by the key the index names them with */
     private array $whenGroups = [];
@@ -141,7 +155,7 @@ final class StyleEvaluator
         $groups = [];
         foreach ($columnKeys as $columnKey) {
             foreach ($this->index[$columnKey] ?? [] as $entry) {
-                foreach ([$entry['when'], $entry['decided']] as $key) {
+                foreach ([$entry['when'], $entry['decided'], $entry['gate']] as $key) {
                     if ($key !== null) {
                         $groups[$key] = $this->whenGroups[$key];
                     }
@@ -234,6 +248,9 @@ final class StyleEvaluator
                 continue;
             }
             if ($when !== null && !$this->whenMatches($when, $files, $partIndex)) {
+                continue;
+            }
+            if ($entry['gate'] !== null && !$this->whenMatches($entry['gate'], $files, $partIndex)) {
                 continue;
             }
 
@@ -353,6 +370,23 @@ final class StyleEvaluator
     }
 
     /**
+     * The media managers that cannot be used while another one can, for the enabled styles on these
+     * columns, so the page can say that the styles mark none of their files.
+     *
+     * @param list<string> $columnKeys
+     * @return list<string> the managers' names, each once, in the order of the columns
+     */
+    public function unusableManagersOn(array $columnKeys): array
+    {
+        $names = [];
+        foreach ($columnKeys as $columnKey) {
+            $names = [...$names, ...array_values($this->unusableManagers[$columnKey] ?? [])];
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
      * True when the given columnKey has any registered styles.
      */
     public function hasStyles(string $columnKey): bool
@@ -385,10 +419,15 @@ final class StyleEvaluator
                     if ($read === null) {
                         continue;
                     }
+                    $unusable = $this->sourceGroupVisibility->unusableConnections($column['source']);
+                    if ($unusable !== []) {
+                        $this->unusableManagers[$column['source'] . '.' . $column['field']] = $unusable + ($this->unusableManagers[$column['source'] . '.' . $column['field']] ?? []);
+                    }
                     $this->index[$column['source'] . '.' . $column['field']][] = [
                         'rule' => $this->forColumn($read, $column),
                         'when' => $this->whenGroup($style, $column['source']),
                         'decided' => $this->dateGroup($style, $column),
+                        'gate' => $this->gateGroup($unusable),
                         'scale' => $style->display === null ? null : StyleScale::forColumn($style->display, $column['source'], $column['field']),
                     ];
                 }
@@ -456,6 +495,24 @@ final class StyleEvaluator
         }
         $key = 'value:' . serialize($rule);
         $this->whenGroups[$key] = ['rules' => [$rule], 'cell_source' => $cellSource];
+
+        return $key;
+    }
+
+    /**
+     * The key of the group that holds {@see MediaManagerGate} for these managers, or null when no
+     * manager is left out. Every style on a column of the same managers shares the group.
+     *
+     * @param array<string, string> $unusable the managers by config.json key
+     */
+    private function gateGroup(array $unusable): ?string
+    {
+        if ($unusable === []) {
+            return null;
+        }
+        $keys = array_map(strval(...), array_keys($unusable));
+        $key = 'gate:' . implode("\0", $keys);
+        $this->whenGroups[$key] = ['rules' => [MediaManagerGate::rule($keys)], 'cell_source' => null];
 
         return $key;
     }

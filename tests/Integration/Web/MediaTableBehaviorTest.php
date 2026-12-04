@@ -1697,4 +1697,72 @@ final class MediaTableBehaviorTest extends TestCase
         self::assertStringContainsString('"folders":{}', $none->getBody());
         self::assertSame(422, $tooMany->getStatusCode());
     }
+
+    /**
+     * A media manager column is read per file, by the file's own manager. While Sonarr's key is
+     * blank and Radarr's is set, a filter on the column finds Radarr's movie and none of Sonarr's
+     * episodes, a style marks the movie and not the episode, and both notices name Sonarr.
+     */
+    public function testAMediaManagerColumnIsReadByEachFilesOwnManager(): void
+    {
+        $this->value($this->service(LibraryConfigSyncService::class)->saveConnections([
+            'radarr' => ['name' => 'Radarr', 'type' => 'radarr', 'address' => 'localhost', 'api_key' => 'a key of a test'],
+            'sonarr' => ['name' => 'Sonarr', 'type' => 'sonarr', 'address' => 'localhost', 'api_key' => ''],
+        ]));
+        foreach (['Alpha one.mkv' => 'radarr', 'Zulu.mkv' => 'sonarr'] as $file => $manager) {
+            $this->insert('INSERT INTO media_titles (title, title_path, kind, release_year, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', [$file, $this->library . '/' . $file, $manager === 'radarr' ? 'movie' : 'series', 2001, '2026-01-01', '2026-01-01']);
+            $title = $this->db->lastInsertRowID();
+            $this->insert('INSERT INTO media_items (media_title_id, created_at, updated_at) VALUES (?, ?, ?)', [$title, '2026-01-01', '2026-01-01']);
+            $this->insert('UPDATE media_files SET media_item_id = ? WHERE id = ?', [$this->db->lastInsertRowID(), $this->ids[$file]]);
+            $connection = (int) $this->db->querySingle("SELECT id FROM connections WHERE config_key = '" . $manager . "'");
+            self::assertGreaterThan(0, $connection);
+            $this->insert('INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, title, year, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [$title, $connection, $manager, '7', 'Stored ' . $manager, 2001, '2026-01-01', '2026-01-01']);
+        }
+        // Every preset is saved before the first request, which reads the list once.
+        $this->insert('INSERT INTO ui_presets (kind, name, config_json) VALUES (?, ?, ?)', ['style', 'Stored manager titles', json_encode(['version' => 2, 'styles' => [[
+            'id' => 'manager_title', 'enabled' => true, 'columns' => [['source' => 'mediamanager_title', 'field' => 'title']], 'operator' => 'is_not_null', 'values' => [],
+            'when' => [], 'decoration' => ['icon' => 'fa-star'],
+        ]]], JSON_THROW_ON_ERROR)]);
+        $styled = ['style_preset_ids' => (string) $this->db->lastInsertRowID(), 'column_draft' => '__none__:file.filename,mediamanager_title.title'];
+        $alpha = $this->ids['Alpha one.mkv'];
+        $others = array_values(array_intersect_key($this->ids, array_flip(['Beta café.mkv'])));
+
+        foreach ([
+            [['source' => 'mediamanager_title', 'field' => 'year', 'operator' => 'eq', 'values' => ['2001']], [$alpha]],
+            [['source' => 'mediamanager_title', 'field' => 'title', 'operator' => 'is_not_null', 'values' => []], [$alpha]],
+            [['source' => 'mediamanager_title', 'field' => 'title', 'operator' => 'is_null', 'values' => []], $others],
+            [['source' => 'mediamanager_title', 'field' => 'title', 'operator' => 'neq', 'values' => ['Nothing']], [$alpha, ...$others]],
+            [['source' => 'mediamanager_title', 'field' => 'linked', 'operator' => 'eq', 'values' => ['linked']], [$alpha]],
+        ] as [$rule, $expected]) {
+            sort($expected);
+            $found = $this->filesActedOn([$rule], true);
+            self::assertSame(array_fill_keys(array_keys($found), $expected), $found, (string) json_encode($rule));
+        }
+        $or = $this->filesActedOn([
+            ['source' => 'mediamanager_title', 'field' => 'year', 'operator' => 'eq', 'values' => ['2001'], 'connector' => 'or'],
+            ['source' => 'file', 'field' => 'filename', 'operator' => 'eq', 'values' => ['Zulu.mkv']],
+        ]);
+        $both = [$alpha, $this->ids['Zulu.mkv']];
+        sort($both);
+        self::assertSame(array_fill_keys(array_keys($or), $both), $or, 'The other group of an OR still finds the episode.');
+
+        $controller = $this->service(MediaTableController::class);
+        $filtered = $controller->index($this->request($this->presetQuery([['source' => 'mediamanager_title', 'field' => 'year', 'operator' => 'eq', 'values' => ['2001']]])));
+        self::assertMatchesRegularExpression('/data-filter-notice>.*' . preg_quote('Not connected: Sonarr. The filter\'s conditions on the media manager columns match none of its files.', '/') . '\s*</s', self::readable($filtered));
+
+        $query = $styled;
+        $marked = [];
+        foreach ($this->arrayValue($this->gridBlock($query)['rows']) as $row) {
+            $html = (string) json_encode($row);
+            if (str_contains($html, 'Stored ')) {
+                $marked[str_contains($html, 'Stored radarr') ? 'radarr' : 'sonarr'] = str_contains($html, 'fa-star');
+            }
+        }
+        self::assertSame(['radarr' => true, 'sonarr' => false], $marked + [], 'The movie is marked and the episode shows its stored title unmarked.');
+        foreach ([[], ['HX-Request' => 'true']] as $headers) {
+            $page = $controller->index($this->request($query, $headers));
+            self::assertMatchesRegularExpression('/data-style-notice>.*' . preg_quote('Not connected: Sonarr. The styles on the media manager columns mark none of its files.', '/') . '\s*</s', self::readable($page));
+        }
+        self::assertStringNotContainsString('data-style-notice', $controller->index($this->request(['style_preset_ids' => $query['style_preset_ids'], 'column_draft' => '__none__:file.filename']))->getBody());
+    }
 }

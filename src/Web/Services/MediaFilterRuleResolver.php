@@ -23,6 +23,7 @@ use App\MediaTable\Presets\UiPreset;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\Web\Presenters\LibraryVocabulary;
 use App\Web\Query\FilterRuleReader;
+use App\Web\Query\MediaManagerGate;
 use App\Web\Query\FilterValueConditions;
 use App\Web\Query\TaskResultColumnSql;
 use App\Web\Repositories\MediaManagerLookupRepository;
@@ -74,7 +75,9 @@ class MediaFilterRuleResolver
      * without a connection its rules read, `missing_details` says of each provider's Details group
      * its rules read that no connection keeps Detailed details, and `unreadable` holds
      * {@see FilterRuleText::clause()} for each rule that cannot be read. All three are for the
-     * reader alone, because such a rule matches nothing.
+     * reader alone, because such a rule matches nothing. `unusable_managers` names the media
+     * managers that cannot be used while another one can, whose files match no condition on a
+     * media manager column, because each AND-group that reads one carries {@see MediaManagerGate}.
      *
      * `$run` is the run whose results are shown, which the rules on a recorded value belong to.
      *
@@ -85,7 +88,7 @@ class MediaFilterRuleResolver
      *
      * @param array<string, mixed> $context
      * @param array<int, array<string, mixed>> $libraries
-     * @return array{rules: array<int, array<string, mixed>>, errors: list<string>, missing: list<string>, missing_details: list<string>, unreadable: list<string>}
+     * @return array{rules: array<int, array<string, mixed>>, errors: list<string>, missing: list<string>, missing_details: list<string>, unreadable: list<string>, unusable_managers: list<string>}
      */
     public function resolveFilterRulesWithErrorsFromContext(array $context, array $libraries = [], ?TaskResultColumnSql $run = null): array
     {
@@ -101,9 +104,11 @@ class MediaFilterRuleResolver
                 }
             }
         }
-        $presetGroups = $this->presetRuleGroups($context, $errors, $missing);
+        /** @var list<string> $unusable */
+        $unusable = [];
+        $presetGroups = $this->presetRuleGroups($context, $errors, $missing, $unusable);
         $rawTempRules = $context['temp_filter_rules'] ?? [];
-        $tempGroups = $this->partitionAndCleanGroups(is_array($rawTempRules) ? $rawTempRules : [], $errors, $missing);
+        $tempGroups = $this->partitionAndCleanGroups(is_array($rawTempRules) ? $rawTempRules : [], $errors, $missing, unusable: $unusable);
 
         $mergedGroups = $this->distributeAnd($presetGroups, $tempGroups, $errors);
         $rules = $mergedGroups === [] ? [] : $this->normalizeLookupRuleValues($this->flattenGroups($mergedGroups), $libraries, $run);
@@ -113,6 +118,7 @@ class MediaFilterRuleResolver
             'errors' => array_values(array_unique($errors)),
             ...self::missingFrom($missing),
             'unreadable' => self::unreadableClauses($rules, $this->vocabulary()),
+            'unusable_managers' => array_values(array_unique($unusable)),
         ];
     }
 
@@ -222,9 +228,10 @@ class MediaFilterRuleResolver
      * @param array<string, mixed> $context
      * @param list<string> $errors
      * @param list<string> $missing
+     * @param list<string> $unusable
      * @return list<list<array<string, mixed>>>
      */
-    private function presetRuleGroups(array $context, array &$errors, array &$missing): array
+    private function presetRuleGroups(array $context, array &$errors, array &$missing, array &$unusable): array
     {
         $rawFilterPresets = $context['filter_presets'] ?? [];
         $filterPresets = is_array($rawFilterPresets) ? $rawFilterPresets : [];
@@ -242,7 +249,7 @@ class MediaFilterRuleResolver
                 continue;
             }
             if ((string) $fp->id === $resolvedFilterPresetId) {
-                return $this->partitionAndCleanGroups($fp->filterRules(), $errors, $missing);
+                return $this->partitionAndCleanGroups($fp->filterRules(), $errors, $missing, unusable: $unusable);
             }
         }
 
@@ -313,13 +320,19 @@ class MediaFilterRuleResolver
      * and so does what is no rule. Dropped, it would widen its AND-group, and a group of its own
      * to every file.
      *
+     * A group that reads a media manager column while one media manager cannot be used gets
+     * {@see MediaManagerGate}, so the files of that manager match none of its conditions, and
+     * `$unusable` takes the manager's name. A caller that keeps comparisons checks the rules as
+     * they were written, so its groups get none.
+     *
      * @param array<int|string, mixed> $rawRules
      * @param list<string> $errors
      * @param list<string> $missing
      * @param bool $keepComparisons Whether a comparison stays as it is, for a caller that checks it.
+     * @param list<string> $unusable
      * @return list<list<array<string, mixed>>>
      */
-    private function partitionAndCleanGroups(array $rawRules, array &$errors, array &$missing, bool $keepComparisons = false): array
+    private function partitionAndCleanGroups(array $rawRules, array &$errors, array &$missing, bool $keepComparisons = false, array &$unusable = []): array
     {
         /** @var list<list<array<string, mixed>>> $validGroups */
         $validGroups = [];
@@ -383,12 +396,46 @@ class MediaFilterRuleResolver
                 }
                 $valid[] = $this->withDatesInZone($rule);
             }
+            $gate = $keepComparisons ? null : $this->managerGate($valid, $unusable);
+            if ($gate !== null) {
+                $valid[] = $gate;
+            }
             if ($valid !== []) {
                 $validGroups[] = $valid;
             }
         }
 
         return $validGroups;
+    }
+
+    /**
+     * The rule that each file's own media manager can be used, for an AND-group whose conditions
+     * read a media manager column while one manager cannot be used, or null. One rule serves the
+     * whole group, because each condition AND-ed with the rule, all AND-ed together, is all of
+     * them AND-ed with it once. `$unusable` takes the names of the managers it leaves out.
+     *
+     * @param list<array<string, mixed>> $rules
+     * @param list<string> $unusable
+     * @return array<string, mixed>|null
+     */
+    private function managerGate(array $rules, array &$unusable): ?array
+    {
+        $connections = [];
+        foreach ($rules as $rule) {
+            if (FilterRuleReader::matchesNothing($rule)) {
+                continue;
+            }
+            $right = is_array($rule['compare_to'] ?? null) ? $rule['compare_to'] : [];
+            foreach ([Cast::toString($rule['source'] ?? ''), Cast::toString($right['source'] ?? '')] as $source) {
+                $connections += $source === '' ? [] : $this->sourceGroupVisibility->unusableConnections($source);
+            }
+        }
+        if ($connections === []) {
+            return null;
+        }
+        $unusable = [...$unusable, ...array_values($connections)];
+
+        return MediaManagerGate::rule(array_map(strval(...), array_keys($connections)));
     }
 
     /**
