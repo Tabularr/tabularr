@@ -7,6 +7,7 @@ namespace PresetSite\View;
 use PresetSite\Accounts\Limit;
 use PresetSite\Accounts\Session;
 use PresetSite\Catalog\Facts;
+use PresetSite\Catalog\Kind;
 use PresetSite\Drawings\DrawSeal;
 use PresetSite\Submissions\About;
 use PresetSite\Submissions\Draft;
@@ -152,6 +153,12 @@ final readonly class SubmitView
     public function hasMarks(): bool
     {
         return $this->draft?->kind->value === 'style';
+    }
+
+    /** The height of the draft's preview frame, which is the height its page will give it once it is public. */
+    public function previewHeight(): int
+    {
+        return $this->draft === null ? 0 : FactsView::frameHeight($this->draft->kind === Kind::TagSet, $this->draft->facts()->marks, $this->files);
     }
 
     public function marksHeight(): int

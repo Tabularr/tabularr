@@ -48,10 +48,20 @@ final class V275ColumnTemplatesLeaveTitleTest extends TestCase
 
     /**
      * The widths a template's columns had at v274 where the template has changed them since, because
-     * a copy saved then holds the old width: Movie Browser's Size was 100 pixels until it became 110
-     * so that "1,023.99 MB" fits.
+     * a copy saved then holds the old width: each Size column below was 100 pixels until it became
+     * 110 so that "1,023.99 MB" fits.
      */
-    private const array WIDTHS_AT_V274 = ['Movie Browser' => ['file.file_size' => '100px']];
+    private const array WIDTHS_AT_V274 = [
+        'Episode Anomalies'  => ['file.file_size' => '100px'],
+        'Folder Review'      => ['file.file_size' => '100px'],
+        'Movie Browser'      => ['file.file_size' => '100px'],
+        'Music Browser'      => ['file.file_size' => '100px'],
+        'Playback Summary'   => ['file.file_size' => '100px'],
+        'Quality Review'     => ['file.file_size' => '100px'],
+        'Season Consistency' => ['file.file_size' => '100px'],
+        'Storage Review'     => ['file.file_size' => '100px'],
+        'TV Episode Browser' => ['file.file_size' => '100px'],
+    ];
 
     /**
      * Movie Browser as the template of 2026-07-11 saved it, after the updates since: its Year and
