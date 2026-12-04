@@ -148,7 +148,7 @@ an older schema's own names included.
 
 The same settling raises each ID sequence of the staged file, as
 `App\Core\Database\IdSequenceFloor` says. `sqlite_sequence` comes back with the backup, and
-runtime.db keeps the job, file, title, library, connection, trigger, and notification target
+runtime.db keeps the job, file, item, title, library, connection, trigger, and notification target
 IDs the replaced database gave out after it. A new job would take the number of a run whose
 file list and log runtime.db still holds, and the lock that keeps two tasks off one file would
 see the old run's finished files. Each sequence rises to the highest of three: its own value,

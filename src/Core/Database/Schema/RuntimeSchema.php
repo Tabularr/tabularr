@@ -501,6 +501,11 @@ final class RuntimeSchema
             $main->exec($sql);
         }
 
+        foreach (self::scanOwedHandoverStatements() as $sql) {
+            /* sql-identifier: scanOwedHandoverStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
+
         // After every table it watches, because a trigger needs its table. See R85TableChangeCounts
         // and R86OwedReadCountsWithoutOldPlexRequests.
         foreach (TableChangeCounts::statements(TableChangeCounts::RUNTIME, 'runtime') as $sql) {
@@ -1486,6 +1491,31 @@ final class RuntimeSchema
                 value_json   TEXT    NOT NULL,
                 watched_json TEXT    NOT NULL,
                 counted_at   INTEGER NOT NULL
+            ) WITHOUT ROWID',
+        ];
+    }
+
+    /**
+     * `runtime.scan_owed_handovers`, one row for each pair of items a scan's relinks moved files
+     * between, with the start of that scan and the files it moved. The relink writes its row in
+     * the transaction that moves the file, and the hand-over of an emptied title's matches works
+     * the rows and deletes each one whose first title holds no file any more, so a scan that was
+     * killed or a hand-over that failed leaves its rows for the next scan, see
+     * {@see \App\Library\Identity\EmptiedTitleHandover}. A row whose first title still holds a
+     * file waits for a scan that walks its folder to the end. Tabularr can lose every row, because
+     * a lost row costs only the hand-over of a scan that was stopped at that moment.
+     *
+     * @return list<string>
+     */
+    public static function scanOwedHandoverStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."scan_owed_handovers" (
+                from_item_id    INTEGER NOT NULL,
+                to_item_id      INTEGER NOT NULL,
+                scan_started_at TEXT    NOT NULL,
+                files           INTEGER NOT NULL,
+                PRIMARY KEY (from_item_id, to_item_id, scan_started_at)
             ) WITHOUT ROWID',
         ];
     }

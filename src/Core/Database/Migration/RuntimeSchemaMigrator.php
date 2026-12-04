@@ -87,6 +87,7 @@ use App\Core\Database\Migration\RuntimeSteps\R89TrackEditLeftStates;
 use App\Core\Database\Migration\RuntimeSteps\R90OwedSidecarMoves;
 use App\Core\Database\Migration\RuntimeSteps\R91OwedSidecarMovesUnfinishedSince;
 use App\Core\Database\Migration\RuntimeSteps\R92SharedCounts;
+use App\Core\Database\Migration\RuntimeSteps\R93ScanOwedHandovers;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\RuntimeDdlOperations;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -113,7 +114,7 @@ use App\Core\Models\Result;
 final class RuntimeSchemaMigrator
 {
     /** The runtime schema version, stamped in `PRAGMA runtime.user_version`. */
-    public const int SCHEMA_VERSION = 92;
+    public const int SCHEMA_VERSION = 93;
 
     /**
      * The oldest runtime schema version that can be brought current. It is the runtime version
@@ -212,6 +213,7 @@ final class RuntimeSchemaMigrator
             new R90OwedSidecarMoves(),
             new R91OwedSidecarMovesUnfinishedSince(),
             new R92SharedCounts(),
+            new R93ScanOwedHandovers(),
         ];
     }
 

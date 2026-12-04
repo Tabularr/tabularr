@@ -48,6 +48,22 @@ All notable changes to this project are documented here. The format follows
   runs, the pages show the counts from before it until it ends. The counts also read three new
   indexes, so the episodes each media server shows add up in a few milliseconds instead of more
   than a second.
+- **Library — A movie collection's folder split into a title per film no longer gives every film
+  the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
+  makes a title of each folder one level deeper, the new titles take the old title's matches. A
+  TMDB or TVDB match names one show or film, so a new title now takes it only when all of the old
+  title's files went to that one title, and TMDB and TVDB search for each film otherwise.
+- **Library — A Library Scan that stops before the new titles take an old title's matches leaves
+  them to the next scan.** The new titles used to stay without the old title's tags, choices, and
+  matches when the scan was stopped, or the computer shut down, between placing the files in their
+  new titles and passing the matches on, and no later scan passed them on. Each scan now writes
+  down which files it moved, so the next scan passes the matches on before it reads the
+  connections. Files a scan found changed while it ran pass the matches on too.
+- **Library — The cast a title shows comes from its first provider in Metadata Priority also when
+  the saved order lacks TMDB or TVDB.** A saved Metadata Priority that did not list both providers
+  ranked them in their built-in order for the cast, while the title's name and poster came from the
+  provider the merge put first, so a title could show TVDB's cast beside TMDB's name. The cast now
+  follows the order the merge uses.
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
   owes, the ones that waited longest first. A title it could not answer, such as one no source

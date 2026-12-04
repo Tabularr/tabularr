@@ -16,6 +16,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
+use App\Library\Identity\EmptiedTitleHandover;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Scanner\CompanionItemReclaimer;
@@ -35,7 +36,8 @@ use Tests\Support\StubConnectionRegistry;
  * Builds a real {@see ScanChangeAbsorber} over one library root, with the queue and the walk
  * the test hands in. Every folder below the root counts as holding live files, so a folder
  * removed meanwhile stays in the walk's scope. A probe holding a folder makes its share silent,
- * and a logger and an NFO read pass the test hands in take the place of a stub and of none.
+ * and a logger, an NFO read pass, and a hand-over the test hands in take the place of a stub and
+ * of none.
  */
 trait BuildsScanChangeAbsorbers
 {
@@ -48,6 +50,7 @@ trait BuildsScanChangeAbsorbers
         ?HeldPathAnswerProbe     $probe = null,
         ?LoggerInterface         $logger = null,
         ?NfoReadPass             $nfoReadPass = null,
+        ?EmptiedTitleHandover    $handover = null,
     ): ScanChangeAbsorber {
         $logger ??= self::createStub(LoggerInterface::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -92,6 +95,7 @@ trait BuildsScanChangeAbsorbers
             $logger,
             self::createStub(ResultHandler::class),
             $nfoReadPass,
+            $handover,
         );
     }
 }
