@@ -57,9 +57,10 @@ final class SqliteConnectionState
 
     /**
      * The text of each statement run on the connection while
-     * {@see SqliteConnection::recordingStatements()} runs, as keys, or null while nothing records.
+     * {@see SqliteConnection::recordingStatements()} or {@see SqliteConnection::countingStatements()}
+     * runs, as keys, with the number of times it ran, or null while nothing records.
      *
-     * @var array<string, true>|null
+     * @var array<string, int>|null
      */
     public ?array $recorded = null;
 

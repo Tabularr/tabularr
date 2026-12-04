@@ -203,7 +203,7 @@ class SqliteConnection
 
         $this->state->succeeded();
         if ($this->state->recorded !== null) {
-            $this->state->recorded[$query] = true;
+            $this->state->recorded[$query] = ($this->state->recorded[$query] ?? 0) + 1;
         }
 
         return true;
@@ -222,6 +222,23 @@ class SqliteConnection
      */
     public function recordingStatements(callable $work): array
     {
+        [$value, $runs] = $this->countingStatements($work);
+
+        return [$value, array_map(strval(...), array_keys($runs))];
+    }
+
+    /**
+     * Runs `$work` and returns what it returned with the text of each statement it ran on this
+     * connection and the number of times it ran, so a test can hold a page to the statements it
+     * reads now and see a statement that runs once for each row. A count inside another adds what
+     * it saw to the outer one.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return array{0: T, 1: array<string, int>}
+     */
+    public function countingStatements(callable $work): array
+    {
         $outer = $this->state->recorded;
         $this->state->recorded = [];
         $mine = [];
@@ -229,10 +246,22 @@ class SqliteConnection
             $value = $work();
             $mine = $this->state->recorded ?? [];
         } finally {
-            $this->state->recorded = $outer === null ? null : $outer + ($this->state->recorded ?? []);
+            if ($outer === null) {
+                $this->state->recorded = null;
+            } else {
+                foreach ($this->state->recorded ?? [] as $text => $runs) {
+                    $outer[$text] = ($outer[$text] ?? 0) + $runs;
+                }
+                $this->state->recorded = $outer;
+            }
         }
 
-        return [$value, array_map(strval(...), array_keys($mine))];
+        $counted = [];
+        foreach ($mine as $text => $runs) {
+            $counted[(string) $text] = $runs;
+        }
+
+        return [$value, $counted];
     }
 
     /**
@@ -247,7 +276,7 @@ class SqliteConnection
             return;
         }
         foreach ($texts as $text) {
-            $this->state->recorded[$text] = true;
+            $this->state->recorded[$text] = ($this->state->recorded[$text] ?? 0) + 1;
         }
     }
 
@@ -533,7 +562,7 @@ class SqliteConnection
         }
 
         if ($this->state->recorded !== null) {
-            $this->state->recorded[$query] = true;
+            $this->state->recorded[$query] = ($this->state->recorded[$query] ?? 0) + 1;
         }
         /* sql-identifier: the caller's statement, which the rule reads at the caller */
         $statement = $handle->prepare($query);

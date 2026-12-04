@@ -150,7 +150,7 @@ class SqliteStatement
 
         $state->succeeded();
         if ($state->recorded !== null) {
-            $state->recorded[$statement->queryString] = true;
+            $state->recorded[$statement->queryString] = ($state->recorded[$statement->queryString] ?? 0) + 1;
         }
         $result = new SqliteResultSet($statement, $state, $this, ++$this->runs);
         $state->dependents[$result] = true;

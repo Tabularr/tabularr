@@ -168,7 +168,11 @@ class SharedCounts
         $this->recountMilliseconds = 0.0;
     }
 
-    /** How many values this process counted since {@see beginRequest()}. */
+    /**
+     * How many values this process counted since {@see beginRequest()} by running a statement. A
+     * value whose read ran none, such as the figures of a matching with no service turned on,
+     * cost nothing and is not stored, so it is not counted here.
+     */
     public function recounts(): int
     {
         return $this->recounts;
@@ -266,8 +270,10 @@ class SharedCounts
         /** @var array{0: Result<T>, 1: list<string>} $recorded */
         $recorded = $this->probe->recording($read);
         [$result, $texts] = $recorded;
-        $this->recounts++;
-        $this->recountMilliseconds += max(0.0, (hrtime(true) - $started) / 1_000_000);
+        if ($texts !== []) {
+            $this->recounts++;
+            $this->recountMilliseconds += max(0.0, (hrtime(true) - $started) / 1_000_000);
+        }
         if ($result->isFailure() || $this->probe->inTransaction()) {
             return [$result, null];
         }
