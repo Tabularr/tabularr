@@ -91,6 +91,13 @@ The command refuses these before it waits, because each is known at once.
   it again.
 - A merge that does not change `CHANGELOG.md`, unless `--no-verify` is passed.
 
+A landing also warns, and refuses nothing, when a branch already in the line raises the same schema
+version, `SCHEMA_VERSION` of `SchemaMigrator` (V) or of `RuntimeSchemaMigrator` (R), and names the
+files a merge with that branch would conflict in. Two branches that take the next number each
+conflict at the second one's turn, after its wait, so the warning comes when the branch is
+submitted, and a session's check says the same before its tests start. A branch ahead may still be
+rejected, so the branch keeps its place, and is renumbered once the other lands.
+
 A landing then works in this order.
 
 1. It waits for its turn, as "The queue" describes.
@@ -112,8 +119,8 @@ The summary of a landing, `status`, and the `outcome.json` of a run give how man
 landing kept busy, and how many the whole machine did over the same seconds. They are near each other
 when nothing else works.
 
-A branch that moved while it waited exits 3, and so does one that another landing already brought
-to the trunk.
+A branch that moved while it waited exits 3, unless it was submitted again, and so does one that
+another landing already brought to the trunk.
 
 A landing and everything it starts run below normal CPU priority, so the desktop stays responsive.
 The check of a session runs idle, so it takes only the cores a landing leaves free, and so does
@@ -162,12 +169,18 @@ Git does not ignore counts too. It then runs these.
   quotes, such as `src/Web/Views`, at the second level of the tree or below, and walks folders itself or
   through a class of `tests/Support` it names, as `FormsWithSecretsPostTest` reads every view through
   `SecretFormScanner`. They run with the guards, so the limit below never leaves them out.
+- The test files that list every table of a database, when a changed file is under
+  `src/Core/Database/Schema` or `src/Core/Database/Migration`. Such a test queries `sqlite_master`
+  for every table rather than one by its name, and checks a rule against the whole schema, as
+  `SchemaNamingTest`, `NewDatabaseConfirmTest`, `SupportExportSanitizerTest`, and
+  `IdSequenceFloorTest` do, so a new table can fail it however few tests name what changed. About
+  20 files, which take about 35 seconds together, run with the guards for such a change.
 - The code style check, PHPStan, ESLint, and Stylelint on the changed files, and the Vitest files that
   reach a changed script, stylesheet, or JSON file. PHPStan also reads the files that name a
   connection type the change adds, as the paragraph about connection types below describes.
 - The long share path tests among those test files.
 
-With test files named, it runs those in place of the first four. When more than 200 test files name
+With test files named, it runs those in place of the first five. When more than 200 test files name
 what changed, the check says so and runs none of them, because the landing runs every one. It asks PHP
 CS Fixer about the changed files itself, so it leaves `CodeStyleTest` out, unless the change edits the
 fixer's configuration.
@@ -367,13 +380,24 @@ report while they run, and asks a failure as soon as it sees one.
    on the trunk when it fails there too. A problem of PHPStan, ESLint, or Stylelint is the same each
    time. It decides at once when the entry for the trunk's commit tells, and nothing is ended for it.
    Else it comes to this step at once.
-3. When it fails alone and the trunk passes it, the landing is rejected. The message names the one
-   failure, what had not run to its end, and what else failed and did not run again.
+3. When it fails alone and the trunk passes it, the landing is rejected once its first phase is done,
+   as the next paragraphs describe. The message names the failure, every other failure of the first
+   phase, what had not run to its end, and what else failed and did not run again.
 4. A test that passes alone there also rejects the branch when the branch adds or edits its file and no
    other branch is on record in `flaky.jsonl` with it. It has then failed three times beside the rest, so
    it collides with other work, and it comes with the branch.
 5. Else the processes that were ended start again. A failure that passed alone is recorded as one
    that passed alone, and one the trunk has too as the trunk's.
+
+The first phase is what "What starts first" puts first: the tools, the list of tests, the guards, the
+new and changed classes, and those of the repository-wide list. It takes about a minute. When a
+failure is confirmed as the branch's while a part of the first phase still waits or runs, the
+processes that were ended start again, no other failure is run again, and the landing ends when the
+first phase is done. The rest is ended then, as before. The message names each other failure of the
+first phase with its output, under "These also failed in the first phase", and says whether the trunk
+is on record to fail it, as step 4 of "Failures" records. None of them ran again alone, so whose each one is stays
+unknown, but a branch with two broken guards learns of both in one landing. A session's check does
+not wait for its first phase, because `--keep-going` lists every failure.
 
 A run is ended like this three times at most, and then goes on to its end. A failure that the trunk is
 on record for ends nothing. Neither does one that met a limit, one that no
@@ -410,6 +434,22 @@ itself, so no other landing starts meanwhile.
 On Windows a landing puts itself and everything it starts in a job object on its turn, so a
 landing that is killed leaves no process behind. The job needs the FFI extension. Without it, and
 off Windows, a crash can leave what the landing started.
+
+### Submitting a branch again
+
+A branch that waits in the line keeps its place when `land` runs again for it, such as after a
+schema step is renumbered. The second command refuses a conflict and a page left unreviewed as any
+landing does, and then gives the waiting place its new tip, message, and options, says `the place of
+<branch> in the line now lands <tip>`, and exits 0. The command that took the place lands the new tip
+on its turn and says how it went, because it reads the request from the place's file in
+`<git dir>/gate/queue/` when its turn comes, and a newer gate that takes the landing over reads the
+same file. Both write and read under the queue's `order.lock`, so the landing gets one request or the
+other whole.
+
+Once the turn of a place has come, it is marked as taken, and its landing keeps the tip it read. A
+command for that branch then takes a new place at the end of the line. A branch that moved and was not
+submitted again is refused at its turn, so the gate never lands a tip that nobody submitted. A place
+written by an earlier gate holds the same keys, and one without a trunk lands on `develop`.
 
 ## The move of the trunk
 

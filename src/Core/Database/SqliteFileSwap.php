@@ -234,15 +234,25 @@ final class SqliteFileSwap
      * {@see finishInPlace()}, so a start after a process that died before it applied them finds
      * each of them under its landed name.
      *
+     * With `$setAside`, the outgoing database is kept rather than deleted, and other databases in
+     * its folder, such as `runtime.db`, move aside with the swap. The journal names each of them,
+     * so a start after a process that died at any rename either finishes the swap and leaves them
+     * aside, or takes it back and puts every one of them back where it was. The caller takes each
+     * name from {@see setAsidePathFor()}.
+     *
      * @param array<string, string> $landing What belongs with the incoming database, keyed by
      *                                       {@see APPLICABLE_CONFIG_SUFFIX} and its siblings.
+     * @param array<string, string> $setAside Where each database that is kept goes, by its path:
+     *                                        `$dbPath` for the outgoing database, and any other
+     *                                        file in the same folder, which moves with its sidecars
+     *                                        before the swap begins.
      * @return Result<null> A failure leaves `$stagingPath` where it was, so the caller's
      *                      cleanup still owns it, and puts the outgoing files back. On
      *                      Windows a rename over a file another process holds open fails,
      *                      which is the normal case there and logs at verbose. A rollback that
      *                      is itself refused names the files it kept for recovery.
      */
-    public static function swapIntoPlace(string $stagingPath, string $dbPath, array $landing = []): Result
+    public static function swapIntoPlace(string $stagingPath, string $dbPath, array $landing = [], array $setAside = []): Result
     {
         if (!is_file($stagingPath)) {
             return Result::fileNotFoundFailure(
@@ -263,12 +273,23 @@ final class SqliteFileSwap
             )->withCategory(LogCategory::forClass(self::class));
         }
 
+        $refused = self::refusedSetAside($dbPath, $setAside);
+        if ($refused !== null) {
+            self::release($lock);
+
+            return Result::invalidArgumentFailure($refused . ' The database is unchanged.', LogLevel::Error)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
+
         $recovery = self::recoveryPath($dbPath);
         $outgoing = self::identity($dbPath);
         // The incoming pages reach the disk before the journal does, so a journal that a start
         // finds describes a whole file, which is what lets the start finish the swap.
         self::syncToDisk($stagingPath);
         $record = self::journalOf($recovery, $stagingPath, $outgoing) + ['in_place' => true, 'landing' => $landing];
+        if ($setAside !== []) {
+            $record['set_aside'] = array_combine(array_map(basename(...), array_keys($setAside)), array_map(basename(...), $setAside));
+        }
         if (!self::writeJournal($journal, $record)) {
             self::release($lock);
 
@@ -277,7 +298,20 @@ final class SqliteFileSwap
             )->withCategory(LogCategory::forClass(self::class));
         }
 
-        $swap = self::replaceDatabase($stagingPath, $dbPath, 'Database file replaced at ' . $dbPath . '.', '', $recovery);
+        $along = array_diff_key($setAside, [$dbPath => true]);
+        $moved = self::moveAlong($along);
+        if ($moved !== null) {
+            self::putAlongBack($along);
+            @unlink($journal);
+            self::release($lock);
+
+            return Result::fileSystemFailure($moved . ' The database is unchanged.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $swap = self::replaceDatabase($stagingPath, $dbPath, 'Database file replaced at ' . $dbPath . '.', '', $recovery, $setAside[$dbPath] ?? null);
+        if ($swap->isFailure()) {
+            self::putAlongBack($along);
+        }
         if ($swap->isFailure() && self::outgoingIsOwed($dbPath, $recovery, $outgoing)) {
             self::release($lock);
 
@@ -292,6 +326,96 @@ final class SqliteFileSwap
         self::$inPlace[$dbPath] = $lock;
 
         return $swap;
+    }
+
+    /**
+     * A dated `.set-aside-` name beside `$path` that nothing holds now, for a database that
+     * {@see swapIntoPlace()} keeps.
+     */
+    public static function setAsidePathFor(string $path): string
+    {
+        return self::freeSetAsidePath($path);
+    }
+
+    /**
+     * Why `$setAside` cannot go into a journal, or null when it can: each file is in the database's
+     * folder, and each goes to a free `.set-aside-` name of its own.
+     *
+     * @param array<string, string> $setAside
+     */
+    private static function refusedSetAside(string $dbPath, array $setAside): ?string
+    {
+        foreach ($setAside as $path => $target) {
+            if (dirname($path) !== dirname($dbPath) || dirname($target) !== dirname($dbPath)
+                || !str_starts_with(basename($target), basename($path) . self::SET_ASIDE_INFIX)) {
+                return 'Could not keep ' . $path . ' at ' . $target . ', because both must be in the folder of ' . $dbPath
+                    . ' and the second must be a set-aside name of the first.';
+            }
+            if (file_exists($target) || file_exists($target . '-wal')) {
+                return 'Could not keep ' . $path . ' at ' . $target . ', because that name is taken.';
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Moves each file with its sidecars to its set-aside name, or says which one could not move.
+     *
+     * @param array<string, string> $along
+     */
+    private static function moveAlong(array $along): ?string
+    {
+        foreach ($along as $path => $target) {
+            foreach (['', '-wal', '-shm'] as $suffix) {
+                if (file_exists($path . $suffix) && !@rename($path . $suffix, $target . $suffix)) {
+                    return 'Could not move ' . $path . $suffix . ' aside to ' . $target . $suffix . '.';
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Moves each file {@see moveAlong()} moved back where nothing has taken its name since.
+     *
+     * @param array<string, string> $along
+     */
+    private static function putAlongBack(array $along): void
+    {
+        foreach ($along as $path => $target) {
+            foreach (['', '-wal', '-shm'] as $suffix) {
+                clearstatcache(true, $target . $suffix);
+                if (file_exists($target . $suffix) && !file_exists($path . $suffix)) {
+                    @rename($target . $suffix, $path . $suffix);
+                }
+            }
+        }
+    }
+
+    /**
+     * The `set_aside` entry of a journal as full paths, with every entry that names a file
+     * outside the database's folder or a name that is not its set-aside name left out.
+     *
+     * @param array<mixed> $journal
+     * @return array<string, string>
+     */
+    private static function setAsideOf(string $dbPath, array $journal): array
+    {
+        $entries = is_array($journal['set_aside'] ?? null) ? $journal['set_aside'] : [];
+        $folder = dirname($dbPath) . '/';
+        $paths = [];
+        foreach ($entries as $name => $target) {
+            $name = (string) $name;
+            if (!is_string($target) || $name === '' || $name !== basename($name) || $target !== basename($target)
+                || !str_starts_with($target, $name . self::SET_ASIDE_INFIX)) {
+                continue;
+            }
+            $paths[$folder . $name] = $folder . $target;
+        }
+
+        return $paths;
     }
 
     /** Ends a swap whose caller has applied everything it handed to {@see swapIntoPlace()}. */
@@ -816,14 +940,16 @@ final class SqliteFileSwap
             )->withCategory(LogCategory::forClass(self::class));
         }
 
+        $keepAt = $secured->keepsDatabase && is_file($dbPath) ? self::freeSetAsidePath($dbPath) : null;
         $swap = self::replaceDatabase(
             $pending,
             $dbPath,
-            'Applied the database restore that was waiting at boot.',
+            'Applied the database restore that was waiting at boot.'
+            . ($keepAt !== null ? ' The database it replaced could not be copied, so its file is kept at ' . $keepAt . '.' : ''),
             ' The restore waiting at ' . $pending
             . ' is applied the next time Tabularr starts with nothing else running.',
             $recovery,
-            $secured->keepsDatabase,
+            $keepAt,
         );
         if ($swap->isSuccess()) {
             self::promoteCompanions($dbPath, $parked);
@@ -974,6 +1100,10 @@ final class SqliteFileSwap
         }
         $recovery = dirname($dbPath) . '/' . $name;
         $incomingPath = dirname($dbPath) . '/' . $from;
+        $kept = self::setAsideOf($dbPath, $journal);
+        $mainKey = dirname($dbPath) . '/' . basename($dbPath);
+        $keptAt = $kept[$mainKey] ?? null;
+        unset($kept[$mainKey]);
 
         clearstatcache();
         $incoming = $journal['incoming'] ?? null;
@@ -990,7 +1120,8 @@ final class SqliteFileSwap
                 self::promoteCompanions($dbPath, array_values(array_filter($parked, is_string(...))));
                 self::nameBackupInReport($dbPath, is_string($journal['backup'] ?? null) ? $journal['backup'] : '');
             }
-            $setAside = ($journal['keep'] ?? false) === true ? self::freeSetAsidePath($dbPath) : null;
+            // A swap that named where the outgoing database goes may have moved part of it there already.
+            $setAside = $keptAt ?? (($journal['keep'] ?? false) === true ? self::freeSetAsidePath($dbPath) : null);
             foreach (['', '-wal', '-shm'] as $suffix) {
                 if (!is_file($recovery . $suffix)) {
                     continue;
@@ -1022,6 +1153,8 @@ final class SqliteFileSwap
                 }
             }
         }
+        // The databases that moved aside with a swap that did not land go back with it.
+        self::putAlongBack($kept);
         if (self::outgoingIsOwed($dbPath, $recovery, $outgoing)) {
             return Result::fileSystemFailure(
                 'A database restore was stopped partway, and the files of the database it was replacing could not be put back. '
@@ -1210,10 +1343,10 @@ final class SqliteFileSwap
      *
      * @param string $refusalHint Appended to a failure that put every outgoing file back.
      * @param string $recovery What the outgoing files are kept under, which the journal names.
-     * @param bool $keepsOutgoing Whether a landed swap sets the outgoing files aside, and deletes none.
+     * @param string|null $keepAt Where a landed swap sets the outgoing files aside, or null when it deletes them.
      * @return Result<null>
      */
-    private static function replaceDatabase(string $incoming, string $dbPath, string $message, string $refusalHint, string $recovery, bool $keepsOutgoing = false): Result
+    private static function replaceDatabase(string $incoming, string $dbPath, string $message, string $refusalHint, string $recovery, ?string $keepAt = null): Result
     {
         (new PrivateDataFile())->restrict($incoming);
         self::syncToDisk($incoming);
@@ -1274,14 +1407,10 @@ final class SqliteFileSwap
         }
 
         $retained = [];
-        $setAside = $keepsOutgoing && $moved !== [] ? self::freeSetAsidePath($dbPath) : null;
         foreach ($moved as $original => $saved) {
-            if ($setAside === null ? !@unlink($saved) : !@rename($saved, $setAside . substr($original, strlen($dbPath)))) {
+            if ($keepAt === null ? !@unlink($saved) : !@rename($saved, $keepAt . substr($original, strlen($dbPath)))) {
                 $retained[] = $saved;
             }
-        }
-        if ($setAside !== null) {
-            $message .= ' The database it replaced could not be copied, so its file is kept at ' . $setAside . '.';
         }
         if ($retained !== []) {
             $message .= ' Outgoing files remain at ' . implode(', ', $retained) . '.';

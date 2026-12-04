@@ -354,7 +354,7 @@
     /* The list of series keeps only the box in its header, which checks every series of the filter. */
     .so-series > thead {
         display: block;
-        border-bottom: 1px solid var(--border);
+        border-bottom: 1px solid var(--edge);
     }
 
     .so-series > thead > tr > th:not(.so-check) {

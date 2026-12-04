@@ -209,7 +209,7 @@ The band options button decides what the band shows. Each choice is saved at onc
 
 | Option | Shows |
 |---|---|
-| *Full* or *Slim* | The full band with its tabs, or one slim line, which is {setting:ui.media_panel_band} |
+| *Full* or *Slim* | The full band with its tabs, or one slim line for the library, a file, and a selection alike, which is {setting:ui.media_panel_band} |
 | *Ratings* | The ratings on the band, which is {setting:ui.media_panel_ratings} |
 | *Title Tags Set to Show Here* | The title tags marked to show in the panel, which is {setting:ui.media_panel_title_tags} |
 | *Location* | *Library and Title Folder*, or the *Full Folder Path*, which is {setting:ui.media_panel_location} |
@@ -243,7 +243,7 @@ A short column, such as *Folder*, *Size*, or *Modified*, is as wide as its value
 
 ## With nothing selected
 
-The library band shows the selected library's titles, files, and size on disk, and a shelf of the titles added in the last 30 days. Rest the pointer on a poster for a card about its title, and click it to open the title in the table. Once a card is open, sliding along the shelf shows the next poster's card at once, and sliding sideways from one poster into the next opens the first card too. Passing over the shelf on the way to the table opens nothing, however slowly. A title with no poster shows its initials. A title that only TVDB or TMDB has artwork for still appears on the shelf and behind the band. The band draws the same placeholder picture as a title with no artwork when no title of the library has artwork, when the chosen background is *None*, or when every picture fails to load. When no title has artwork and no connection could supply any, the shelf says so and links to *Settings → Connections*. *Explore Library* opens a drawer of the library's statistics, by resolution, codec, language, and more, with a history of what was added.
+The library band shows the selected library's titles, files, and size on disk, and a shelf of the titles added in the last 30 days. Rest the pointer on a poster for a card about its title, and click it to open the title in the table. Once a card is open, sliding along the shelf shows the next poster's card at once, and sliding sideways from one poster into the next opens the first card too. Passing over the shelf on the way to the table opens nothing, however slowly. A title with no poster shows its initials. A title that only TVDB or TMDB has artwork for still appears on the shelf and behind the band. The band draws the same placeholder picture as a title with no artwork when no title of the library has artwork, when the chosen background is *None*, or when every picture fails to load. When no title has artwork and no connection could supply any, the shelf says so and links to *Settings → Connections*. *Explore Library* opens a drawer of the library's statistics, by resolution, codec, language, and more, with a history of what was added. With the band set to *Slim*, the library band is one line with the library's name, its counts, the titles added in the last 30 days, and *Explore Library*, and it leaves out the shelf, so the table stays where it is when you click a row or clear the selection.
 
 ![The Explore Library drawer on its overview](shot:stats-overview "Explore Library. A value opens the files it counts.")
 

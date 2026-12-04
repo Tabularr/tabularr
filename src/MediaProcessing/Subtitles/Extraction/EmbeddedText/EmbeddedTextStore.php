@@ -91,7 +91,7 @@ final class EmbeddedTextStore
             return $encoded;
         }
         if (!$this->ensureEntryDirectory($manifest->key)) {
-            return Result::fileSystemFailure('Could not create the embedded text manifest directory.');
+            return Result::fileSystemFailure('Could not create the embedded text manifest folder.');
         }
 
         $path = $this->path($manifest->key, self::MANIFEST_FILE);

@@ -630,7 +630,7 @@ class ServarrSyncService implements MediaManagerScanSync
             return $this->syncForce(null, $preferBulkPathLookup, $progress, $skipTitleIds, $deferredMerge, $type);
         }
 
-        $this->logger->verbose('Force sync started for multiple directories: ' . count($normalizedPrefixes) . '.', LogCategory::forClass(self::class));
+        $this->logger->verbose('Force sync started for multiple folders: ' . count($normalizedPrefixes) . '.', LogCategory::forClass(self::class));
 
         $titlesById = [];
         foreach ($normalizedPrefixes as $prefix) {

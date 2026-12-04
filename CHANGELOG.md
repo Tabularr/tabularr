@@ -18,6 +18,47 @@ All notable changes to this project are documented here. The format follows
   in Plex puts its libraries, its order now, and *New Order* over the columns they change, only its
   list scrolls, each file takes one line, *Read Again from Plex* shows that it is reading, and
   *Look for New Orders* says when Plex didn't take the refresh instead of blaming a permission.
+- **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
+  second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
+  the new tip and options, and exits, and the command that first submitted the branch lands the new
+  tip on its turn, so renumbering a schema step while queued no longer sends the branch to the end
+  of the line.
+- **Internal — A rejected landing names every failure of its first phase.** When a landing
+  confirms a failure as the branch's while the guards, the changed tests, and the tools still run,
+  it lets them finish, and the rejection names each other failure among them with its output and
+  whether the target branch is known to fail it, so a branch with two broken guards is rejected
+  once, naming both.
+- **Internal — A check and a landing say when a branch in the line takes the same schema number.**
+  `php tools/gate.php check` and `land` name the branch in the line that raises the same schema
+  version and the files the two would conflict in, so a session renumbers its step before the wait
+  rather than after a rejected landing.
+- **Internal — A check runs the tests that list every table when a branch changes the schema.**
+  A branch that adds or changes a table now runs, in `php tools/gate.php check`, every test that
+  checks a rule against the whole schema, such as the names of tables and the list of what a new
+  database starts over, so a problem a landing would find shows in the check first.
+- **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
+  batch of files a scan saves used to make Tabularr count the whole view again, so on a library
+  of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
+  seconds a page for as long as the scan ran. Tabularr now keeps the files and folders of each
+  Folder View opened during a scan and counts again only the files that changed since, so every
+  page after the first opens in about 300 ms and shows the same counts a full count does. The
+  first page of each view during a scan takes 1 to 5 seconds, because it reads the whole view
+  once.
+- **UI — The slim band covers the library band too, so the media table stays where it is.** With
+  Band Height set to Slim, the band above the media table was one 44 px line for a file or a
+  selection but went back to the 122 px library band whenever nothing was selected, so the table
+  jumped 78 px each time you clicked a row or went back to the library. The library band is now a
+  44 px line too, with the library's name, its titles, files, and size on disk, the titles added in
+  the last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
+  posters shows only with Full.
+
+- **UI — Edges read more clearly in the dark theme.** A panel's edge is a little stronger, and
+  the edge of a field, a button, a chip, a pill, or a badge, a divider inside a menu or a combo
+  menu, and the rule under a table's head are a step stronger than a panel's, so each control
+  reads as one thing while cards and containers stay quiet. The light theme looks as it did.
+- **UI — The Recently Used section of the Run Task dialog stands apart in the dark theme.** Its
+  task rows take a faint teal ground and a faint teal edge, so the section reads as set apart
+  from the categories below it, and a row still lights up under the pointer.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
@@ -28,6 +69,26 @@ All notable changes to this project are documented here. The format follows
   while its window was open opened a second window exactly over the first, on the home page. The
   window that is open now comes to the front, restored if it was minimized, and a window opens only
   when none is open, as on a Mac. Ctrl+N, the window's New Window command, opens a second window.
+- **UI — Tabularr says folder where it said directory.** The settings call their folders Backup
+  Folder, Temp Folder, Trash Folder, Transcode Folder, Log Folder, Database Folder, and Data
+  Folder, the Settings → Tasks page has a Working Folder section with a Custom Folder choice, the
+  folder buttons say "Choose a folder", and the messages, the Events page, the Storage section of
+  the Status page, the command-line tools, and the manual say folder too, as Windows, macOS, and
+  the library pages do. Every name a program reads stays as it was, such as `trash_dir`, the keys
+  of config.json, the environment variables, the API, and the addresses of the settings pages, so
+  no configuration, script, or saved link changes.
+- **Desktop — On Linux, opening Tabularr again while its window is open brings that window to the
+  front.** Opening Tabularr from the app menu or a dock while its window was open opened a second
+  window exactly over the first, on the home page. The window that is open now comes to the front,
+  restored if it was minimized, and a window opens only when none is open, as on a Mac. The tray
+  icon's New Window and Ctrl+N open a second window.
+- **Desktop — On Windows, the tray icon and the taskbar button's menu have New Window.** Every
+  launch of Tabularr on Windows opens a new window, from the Start menu, the desktop icon, or
+  Shift+click on the taskbar button, as Chrome, Edge, and File Explorer do, while a plain click on
+  the taskbar button switches to the open window. The tray icon's menu and the menu that a
+  right-click on the taskbar button opens now offer New Window as well, which the Linux and macOS
+  tray icons already did, and windows opened from the Start menu and from the desktop icon share
+  one taskbar button.
 - **Performance — The preset website draws its previews sooner.** A preview frame on
   presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
@@ -93,6 +154,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
+  leaves Tabularr without a database.** A power cut or a killed process between moving the newer
+  database aside and putting the backup in its place left no database, and the next start showed
+  *The database is missing*. The restore now records each step first, so the next start either
+  finishes it, with the newer databases kept beside the restored one, or puts the newer databases
+  back and offers the backup again.
+- **Deploy — Windows Setup names the same backup the older version offers when you install it over
+  newer data.** Setup's question could name a backup from a version too old for the one being
+  installed, or say there was none while a backup made before the update still waited beside the
+  database because the backup folder is on another disk.
+- **Backup — Retention Count keeps the backup that an older version offers to restore.** Of the
+  backups made before an update, Tabularr kept the one with the newest row, so a backup you named
+  by hand like one, with an older date in its name, took its place and the offered backup could be
+  deleted. It now keeps the newest by the date in its name, as the offer picks it.
+- **Library — The scan's progress bar no longer runs ahead while MediaInfo reads files from a slow
+  network share.** After a slow walk of the folders, the bar priced each fast MediaInfo read at a
+  ninth of a full read, but over a slow share a fast read waits on the network as long as a full
+  one, so the bar reached 89% at 70% of the scan's time. It now counts those reads as full reads,
+  and a scan of a fast disk keeps its pace.
 - **Performance — Metadata Matches opens at once after a restart and while a library scan runs.**
   The counts that the Metadata Matches pages, their Matches list, and the top bar's Matches count
   show were kept in the memory of each of Tabularr's web workers, so after a restart, and after each
@@ -140,6 +220,11 @@ All notable changes to this project are documented here. The format follows
   word. Each now writes one Warning on the Events page for each such path, with the byte shown as
   `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
   file is not on disk before asking the disk, and logs the same Warning.
+- **Backup — A backup that holds a path with a NUL byte is not restored.** No file name can hold
+  the byte, and a restore cannot leave out one file of a backup, so Restore on Settings → Backups,
+  the recovery at startup, and the offer to restore an older version's backup now refuse such a
+  backup before it replaces the database, name where the paths are, and change nothing. A backup
+  Tabularr made holds no such path unless a connection sent one before Tabularr refused them.
 - **Security — A path with a NUL byte is refused where Tabularr takes it in.** A request, a file
   imported with Import from File, a settings file, the online presets, and a command line's
   `--option` can each carry a path or a name that holds a NUL byte, which no file name can hold.
@@ -217,11 +302,12 @@ All notable changes to this project are documented here. The format follows
   24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
   file again every 60 seconds, as often as Tabularr writes it.
 - **Deploy — A Mercure hub whose root certificate was removed from Windows stops being trusted
-  within about two minutes.** The connection that sends live page updates to a hub at an https
+  within about a minute.** The connection that sends live page updates to a hub at an https
   address stays open and resumes its encrypted session, and neither is checked against the trusted
   roots again, so a hub whose root was removed stayed trusted for as long as Tabularr kept sending.
-  Tabularr now opens a new connection to the hub every minute, which checks the hub's certificate
-  in full.
+  Tabularr now opens a new connection to the hub as soon as it writes the change to its file of
+  trusted roots, which it does within a minute, and at least every minute, and the new connection
+  checks the hub's certificate in full.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a

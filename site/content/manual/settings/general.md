@@ -44,11 +44,11 @@ Come here first on a new install. {setting:library_read_only} decides whether Ta
 
 Every settings page with fields works the same way. A change isn't kept until you choose *Save*, and leaving with unsaved changes asks first. Pointing at *Reset Defaults* shows the defaults, and clicking it asks before filling them into the fields. They take effect once you save.
 
-*Show advanced* in the page header shows the settings and sections marked *Advanced*. It is one switch for every settings page that has any, and it only changes what you see. The search box at the top of the settings menu finds a setting, a section, or a button such as *Empty Trash* on any page. It knows each by its name, its description, and the words other apps use for it, so *recycling bin* finds *Trash Directory* and *api key* finds *API Tokens*. A result in an advanced section opens that section even while *Show advanced* is off.
+*Show advanced* in the page header shows the settings and sections marked *Advanced*. It is one switch for every settings page that has any, and it only changes what you see. The search box at the top of the settings menu finds a setting, a section, or a button such as *Empty Trash* on any page. It knows each by its name, its description, and the words other apps use for it, so *recycling bin* finds *Trash Folder* and *api key* finds *API Tokens*. A result in an advanced section opens that section even while *Show advanced* is off.
 
 ## Choose a folder
 
-The folder button beside a folder setting opens *Choose a Directory*. It is beside {setting:transcode_dir} on {page:Settings.MediaTable}, {setting:temp_dir} on {page:Settings.Tasks}, {setting:db_backup_dir} on {page:Settings.Backups}, {setting:trash_dir} on {page:Settings.Trash}, and *Path* in *Add Library Path* on {page:Settings.Libraries}. [Run Task](../tasks/run-task.md) offers it too, beside *Outside Libraries* and beside a task's folder option, such as the destination of {task:180b9ff0}.
+The folder button beside a folder setting opens *Choose a Folder*. It is beside {setting:transcode_dir} on {page:Settings.MediaTable}, {setting:temp_dir} on {page:Settings.Tasks}, {setting:db_backup_dir} on {page:Settings.Backups}, {setting:trash_dir} on {page:Settings.Trash}, and *Path* in *Add Library Path* on {page:Settings.Libraries}. [Run Task](../tasks/run-task.md) offers it too, beside *Outside Libraries* and beside a task's folder option, such as the destination of {task:180b9ff0}.
 
 For a folder setting it doesn't list the whole disk. Its top level shows the data folder, each library path and the folder above it, and every folder the four settings above already use. For *Path* in *Add Library Path* it starts at the top of the disk instead, `/` on Linux and macOS or each drive on Windows, because a new library is a folder no setting knows yet. It only lists folders the server can open, so a share the server hasn't mounted isn't there. It opens at the folder in the field, or at the default the field shows. For a task's folder option it leaves out every library path, because the task writes to that folder and it has to be outside your libraries. For *Outside Libraries* it does list them, and choosing a library folder there runs the task in that library, as the line under the field says.
 
@@ -100,7 +100,7 @@ The two settings in this section decide how every time in Tabularr reads and whi
 |---|---|
 | {setting:server.app_address} | The address a chat or push notification links to, including `http://` or `https://`. Tabularr also accepts its host name. If blank, notifications have no link. |
 | {setting:updates.channel} | The release channel that the *Updates* card on {page:Settings.Status} follows, such as Stable. *Automatic* follows the channel this build of Tabularr came from. The row only shows when this installation has an update feed. |
-| Data Directory | Where the config file is kept, along with the databases, logs, and backups that no setting puts elsewhere. You can't change it here, because it is set with the `TABULARR_DATA_DIR` environment variable before Tabularr starts. |
+| Data Folder | Where the config file is kept, along with the databases, logs, and backups that no setting puts elsewhere. You can't change it here, because it is set with the `TABULARR_DATA_DIR` environment variable before Tabularr starts. |
 
 [Notifications](../../guides/monitoring/notifications.md) shows where the link appears.
 

@@ -229,7 +229,7 @@ final class ToolInstallerTest extends TestCase
         self::assertTrue($result->isFailure());
         self::assertStringContainsString('layout has changed', $result->getMessage());
         self::assertStringContainsString("'tool-1.0/'", $result->getMessage());
-        self::assertStringContainsString('did not contain the expected directory', $result->getMessage());
+        self::assertStringContainsString('did not contain the expected folder', $result->getMessage());
         self::assertStringNotContainsString(
             'missing the expected executable',
             $result->getMessage(),
@@ -596,7 +596,7 @@ final class ToolInstallerTest extends TestCase
      */
     public function testAFileWhereTheToolsDirectoryBelongsFailsTheInstallByName(): void
     {
-        file_put_contents(ManagedToolPaths::root(), 'not a directory');
+        file_put_contents(ManagedToolPaths::root(), 'not a folder');
 
         $downloader = new class implements ToolDownloader {
             public function download(ToolDownload $download, string $destinationPath, ?callable $onProgress = null): Result
@@ -611,7 +611,7 @@ final class ToolInstallerTest extends TestCase
             ->install($this->download('1.0'));
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('staging directory', $result->getMessage());
+        self::assertStringContainsString('staging folder', $result->getMessage());
     }
 
     private function download(string $version): ToolDownload

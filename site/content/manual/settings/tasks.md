@@ -77,12 +77,12 @@ These decide how {setting:tasks.default_check_file_use} tells that a file is in 
 | {setting:tasks.file_use.processing_scope} | Files your Tdarr, Unmanic, or FileFlows connection is working on are skipped, and with *In Progress and Queued*, so are the files in its queue. *Off* doesn't ask any encoder. A queued file is safe to change, because the encoder will work on the changed file later. |
 | {setting:tasks.file_use.playback_enabled} | A file playing in Plex, Jellyfin, or Emby, even paused, is skipped until playback ends. A server that doesn't answer counts as playing nothing. |
 
-## Working Directory
+## Working Folder
 
 | Setting | What it does |
 |---|---|
-| {setting:temp_placement} | Where a task writes its output before it replaces the original. *Beside the File* writes it into a `.tmp` folder next to the file, so the finished file is renamed into place without copying. *Custom Directory* writes it to a `.tmp` folder in the folder below, which is only as fast when that folder is on the same drive as the library. A warning says when a finished file will be copied across drives. In that case the finished file is copied next to the original before it takes its place, so the library's drive needs room for it too, and a task checks for that room before it starts. |
-| {setting:temp_dir} | The folder *Custom Directory* writes to. A folder set here is also used for Tabularr's own working files, such as the tracks it extracts to read, whatever the placement. If blank, those go in `temp` in the data folder, which the hint shows. *Custom Directory* with this blank can't be saved, and neither can a library's own folder or one that contains a library. {task:aa11a5b7} only deletes what Tabularr created there. |
+| {setting:temp_placement} | Where a task writes its output before it replaces the original. *Beside the File* writes it into a `.tmp` folder next to the file, so the finished file is renamed into place without copying. *Custom Folder* writes it to a `.tmp` folder in the folder below, which is only as fast when that folder is on the same drive as the library. A warning says when a finished file will be copied across drives. In that case the finished file is copied next to the original before it takes its place, so the library's drive needs room for it too, and a task checks for that room before it starts. |
+| {setting:temp_dir} | The folder *Custom Folder* writes to. A folder set here is also used for Tabularr's own working files, such as the tracks it extracts to read, whatever the placement. If blank, those go in `temp` in the data folder, which the hint shows. *Custom Folder* with this blank can't be saved, and neither can a library's own folder or one that contains a library. {task:aa11a5b7} only deletes what Tabularr created there. |
 | {setting:transfer.verify_full_hash} | A file copied to another drive is read back in full and compared with the original. When this setting is off, Tabularr compares the length and eight sampled pieces of the copy, which already catches a short or damaged copy. Advanced. |
 
 ## Health Alerts

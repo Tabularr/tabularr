@@ -205,7 +205,7 @@ class TrashFileMover
         $trashDir = dirname($trashFile);
         $folder = $this->trashPathProvider->prepareFolder($realPath, $trashFile, $hint)->log($this->resultHandler, __METHOD__);
         if ($folder->isFailure()) {
-            return Result::fileSystemFailure('Failed to create trash directory: ' . $trashDir)->withCause($folder);
+            return Result::fileSystemFailure('Failed to create trash folder: ' . $trashDir)->withCause($folder);
         }
         $created = $folder->getValue();
 

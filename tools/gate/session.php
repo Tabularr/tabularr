@@ -11,6 +11,8 @@ final class GateSession
     private const int PROCESSES = 4;
     /** A change that more test files name than this runs the guards and its own tests. The landing runs the rest. */
     private const int NAMED_FILES = 200;
+    /** A query that lists every table of a database, and not one table by its name. */
+    private const string LISTS_TABLES = "/sqlite_master\"?\\s+WHERE\\s+type\\s*=\\s*'table'(?!\\s+AND\\s+name\\s*=)/i";
     /** Its tests start one fixer process for each processor, over the whole tree. The check asks the fixer itself. */
     private const string STYLE_TEST = 'tests/Unit/Meta/CodeStyleTest.php';
     /** A check that waits longer than this says so, and again each time this has passed. */
@@ -76,6 +78,12 @@ final class GateSession
     private static function run(GateRepository $repository, string $tree, array $args, string $priority, bool $keepsGoing): int
     {
         $base = GateGit::out($tree, ['merge-base', 'refs/heads/' . $repository->target, 'HEAD']);
+        // A schema number a branch in the line takes too is said before the tests, so it is renumbered before a wait.
+        $branch = trim(GateGit::run($tree, ['symbolic-ref', '--short', '-q', 'HEAD'])['out']);
+        $claims = GateQueue::schemaClaims($repository->common, $branch, GateGit::out($tree, ['rev-parse', 'HEAD']), GateGit::out($tree, ['rev-parse', 'refs/heads/' . $repository->target]), GateQueue::live($repository->state('queue')));
+        foreach ($claims as $line) {
+            echo $line, "\n";
+        }
         $blobs = self::blobs($tree);
         $changes = [];
         $then = GateGit::blobs($tree, $base);
@@ -203,6 +211,7 @@ final class GateSession
                 isset($changes[$file]) => 'changed',
                 isset($wide[$file]), $tests->isGuard($file) && ($seconds === null || $seconds < GateTests::SLOW_SECONDS) => 'guard',
                 self::readsAChangedFolder($folders, $text) && $tests->walksFolders($file, $text) => 'guard',
+                self::listsEveryTable($paths, $text) => 'guard',
                 self::isNamed($names, $file, $text) => 'named',
                 default => null,
             };
@@ -281,6 +290,21 @@ final class GateSession
             array_chunk($folders, 60),
             static fn(array $chunk): bool => preg_match('/' . implode('|', $chunk) . '/', $text) === 1,
         );
+    }
+
+    /**
+     * Whether a test lists every table of a database while a changed path is part of the schema.
+     * Such a test checks a rule against the whole schema, such as the names of tables, the confirm
+     * of a new database, or the columns the support export must clear, so a new table can fail it
+     * however few tests name what changed. A query of one table, which ends in `AND name =`,
+     * checks no such rule.
+     *
+     * @param list<string> $paths the changed paths
+     */
+    public static function listsEveryTable(array $paths, string $text): bool
+    {
+        return array_any($paths, static fn(string $path): bool => str_starts_with($path, 'src/Core/Database/Schema/') || str_starts_with($path, 'src/Core/Database/Migration/'))
+            && preg_match(self::LISTS_TABLES, $text) === 1;
     }
 
     /** @param array{anywhere: list<string>, beside: array<string,list<string>>} $names */

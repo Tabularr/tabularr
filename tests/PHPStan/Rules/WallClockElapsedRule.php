@@ -164,6 +164,9 @@ final class WallClockElapsedRule implements Rule
         'Tasks/Jobs/RunWorkerLiveness.php' => [
             '$now - $updatedAtTs' => 'The worker startup grace compares with updated_at persisted by another process.',
         ],
+        'Web/Query/KeptFolderViews.php' => [
+            '$readAt - 86400' => 'A kept Folder view stores when a page last read it, and the pruning of every process compares that time.',
+        ],
         'Web/Query/PreparedSortFiles.php' => [
             'time() - $written' => 'The values another worker wrote carry the file modification time.',
             'time() - SettingsRegistry::TITLE_VALUES_KEPT_SECONDS' => 'Old files are found by filesystem modification times shared across processes.',

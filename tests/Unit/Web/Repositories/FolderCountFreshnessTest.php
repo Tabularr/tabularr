@@ -66,6 +66,7 @@ final class FolderCountFreshnessTest extends LibraryMutationDatabaseTest
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             $lock ?? new FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
     }
 

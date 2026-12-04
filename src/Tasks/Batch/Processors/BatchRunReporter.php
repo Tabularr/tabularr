@@ -60,7 +60,7 @@ class BatchRunReporter
 
         $directories = $this->runOptions->getDirectories();
         if ($directories !== []) {
-            $this->logger->info('Starting Directory Scan: ' . CountFormatter::withNoun(count($directories), 'folder', 'folders'));
+            $this->logger->info('Starting Folder Scan: ' . CountFormatter::withNoun(count($directories), 'folder', 'folders'));
             $this->logger->info(self::listedTargets($directories));
         }
 

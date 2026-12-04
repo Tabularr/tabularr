@@ -81,7 +81,7 @@ final class UploadStaging
         $directory = dirname($stagingPath);
         $created = $this->fileTransfer->createDirectory($directory);
         if ($created->isFailure()) {
-            return Result::fileSystemFailure('Could not create the upload staging directory: ' . $directory)
+            return Result::fileSystemFailure('Could not create the upload staging folder: ' . $directory)
                 ->withCause($created)->withCategory(LogCategory::forClass(self::class));
         }
 

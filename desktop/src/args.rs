@@ -37,9 +37,14 @@ pub struct Launch {
     pub selftest: bool,
     /// `--focus`: show the app, by bringing the open window forward or opening one when none is.
     ///
-    /// The Windows tray's "Open Tabularr" passes this. A later launch without it is answered
-    /// the same way, because every later launch shows the app, as `what_a_later_launch_asks`
-    /// in main.rs explains, so the flag names what the tray asks for and changes nothing.
+    /// The Windows tray's "Open Tabularr" passes this, and it is the only caller that should.
+    /// On Windows a launch without it opens another window, because a program with several
+    /// windows opens a new one at every launch there, from the Start menu, the desktop icon, or
+    /// Shift+click on its taskbar button, as Chrome, Edge, and File Explorer do. Open is the
+    /// ordinary way back to a window closed to the tray, so it asks for the open window instead,
+    /// or a click on it through the day would stack up windows. On Linux and macOS every later
+    /// launch shows the app, as `what_a_later_launch_asks` in main.rs explains, so there the flag
+    /// changes nothing.
     ///
     /// It means something only to a second launch, which is why `main()` never reads it. On
     /// the first there is nothing to focus and the process goes on to build the first window,
@@ -87,7 +92,7 @@ pub const USAGE: &str = "Tabularr's window accepts:\n\n\
      \x20 --port=<number>   attach to a server already running on this machine's port,\n\
      \x20                   instead of the installed copy's configured port\n\
      \x20 --selftest        check that the page can reach this window\n\
-     \x20 --focus           show a window that is already open, as any later launch does\n\
+     \x20 --focus           show a window that is already open instead of opening another\n\
      \x20 --server-stopped  tell every open window that the server was stopped\n\
      \x20 --server-restarting  tell every open window that the server is restarting\n\
      \x20 --tray            start with the tray icon and no window\n\

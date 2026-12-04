@@ -149,7 +149,7 @@ final class DatabaseDirectoryPreflightTest extends TestCase
         // null drive type: no FFI. The UNC prefix alone has to carry the refusal.
         $finding = $this->windowsPreflight(null)->inspect('\\\\192.0.2.10\\m20data\\windb');
 
-        self::assertNotNull($finding, 'A UNC database directory was allowed through on Windows.');
+        self::assertNotNull($finding, 'A UNC database folder was allowed through on Windows.');
         self::assertTrue($finding->refuses);
     }
 

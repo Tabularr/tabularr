@@ -72,10 +72,10 @@ describe("directory measurement completion", () => {
         await vi.advanceTimersByTimeAsync(0);
         const button = document.querySelector("button");
         expect(button.disabled).toBe(true);
-        expect(document.getElementById("status-measure-status").textContent).toContain("Measuring directory sizes.");
+        expect(document.getElementById("status-measure-status").textContent).toContain("Measuring folder sizes.");
         progress({task_key: TASK_KEYS.measureFolderSizes, task_job_id: 91, status: "completed"});
         expect(button.disabled).toBe(false);
-        expect(document.getElementById("status-measure-status").textContent).toContain("Directory sizes updated.");
+        expect(document.getElementById("status-measure-status").textContent).toContain("Folder sizes updated.");
         expect(refresh).toHaveBeenCalledTimes(1);
     });
 
@@ -136,6 +136,6 @@ describe("directory measurement completion", () => {
         fetch.mockResolvedValue(job("completed"));
         storage.watchDirectoryMeasurement(91);
         await vi.advanceTimersByTimeAsync(0);
-        expect(document.getElementById("trash-measure-status").textContent).toContain("Directory sizes updated.");
+        expect(document.getElementById("trash-measure-status").textContent).toContain("Folder sizes updated.");
     });
 });

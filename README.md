@@ -287,7 +287,7 @@ only reads the program folder.
 
 A later package replaces every file it ships and shows its own version again. It leaves the
 files only the sync brought, such as `tests/` and `.commit-stamp`, which do nothing there.
-The files and directories it writes belong to root again, and a sync fails with
+The files and folders it writes belong to root again, and a sync fails with
 "Permission denied" until the `chown` above runs again, so run it after every package
 install.
 
@@ -317,7 +317,7 @@ Synology template already has. Set them to the account that owns your files:
 ```
 
 The container starts as root, remaps its own account to those ids, takes ownership of
-`/data`, then drops privileges and runs Tabularr as that user. It takes its own directories
+`/data`, then drops privileges and runs Tabularr as that user. It takes its own folders
 in full, plus loose files and any small folder it does not recognize. A mount is never
 touched, and a large unrecognized folder is left alone and named in the log. Nothing but
 the first twenty lines of the entrypoint is ever privileged, and `PUID: "0"` is refused.
@@ -334,7 +334,7 @@ be owned by it already:
 | **`docker run`** | `--user <uid>:<gid>` |
 | **Unraid / Synology** | the container's user field, set to the share's owner |
 
-Nothing in the image needs uid 1000 specifically, because the program directory is
+Nothing in the image needs uid 1000 specifically, because the program folder is
 read-only at runtime and everything generated goes to `/data`.
 
 Under the second way, a host path you bind-mount at `/data` has to be owned by whichever uid
@@ -343,7 +343,7 @@ will not start on it. It says so on the first line of its log and names all thre
 With `TABULARR_STAY_DOWN` set the container then stays up and unhealthy, and without it
 the restart policy brings it straight back, so what you see is a container restarting. Read
 `docker logs`, or the Apps UI log viewer, before assuming it crashed. Under the first way
-this case fixes itself: the container chowns that directory at startup and logs how many
+this case fixes itself: the container chowns that folder at startup and logs how many
 entries it took over.
 
 `PGID` is the half that decides whether Tabularr can write beside your media, meaning a
@@ -404,11 +404,11 @@ created with no restart policy at all.
 ### 3. Keep the databases on local storage
 
 Tabularr's data root holds its SQLite databases, and SQLite cannot run over SMB. Tabularr
-refuses to start on an SMB or CIFS database directory and says why on its first line of
+refuses to start on an SMB or CIFS database folder and says why on its first line of
 output. NFS boots with a warning and a Settings → Status row, because a correctly
 configured NFS export is a setup SQLite supports. Without that refusal, a data root on a
 Windows file share provisions the whole folder tree, creates an empty database, and then
-hangs with an empty log directory and no error anywhere.
+hangs with an empty log folder and no error anywhere.
 
 Put `/data` on the NAS's own disks and use the share for the media. If you want the data
 root somewhere specific, keep `db_dir` local and move only what you need. Mounting the share

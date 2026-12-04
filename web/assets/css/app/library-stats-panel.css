@@ -318,6 +318,60 @@
     left: var(--space-2);
 }
 
+/* The slim band is one 44px line, as the slim detail band is: the library's name and its three
+   figures on the left, what was added in the last 30 days in the middle, and Explore Library on
+   the right, which opens the drawer under the line. The scope above the name and the shelf of
+   posters are left out, and the Analyzing Libraries badge follows the figures while a run is
+   under way. */
+.media-panel-shell[data-band="slim"] .library-stats-rest {
+    display: flex;
+    align-items: center;
+    gap: var(--space-10);
+    padding: 0 var(--space-6) 0 var(--space-8);
+}
+
+.media-panel-shell[data-band="slim"] .library-stats-head {
+    flex: 0 1 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-8);
+}
+
+.media-panel-shell[data-band="slim"] .library-stats-scope {
+    display: none;
+}
+
+.media-panel-shell[data-band="slim"] .library-stats-scope-line {
+    order: 3;
+    height: auto;
+}
+
+.media-panel-shell[data-band="slim"] .library-stats-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-size: var(--text-md);
+}
+
+.media-panel-shell[data-band="slim"] .library-stats-figures {
+    flex: none;
+    flex-wrap: nowrap;
+    gap: var(--space-8);
+    margin-top: 0;
+}
+
+.media-panel-shell[data-band="slim"] .library-stats-figure b {
+    display: inline;
+    font-size: inherit;
+}
+
+.media-panel-shell[data-band="slim"] .library-stats-shelf {
+    flex: 1 1 auto;
+}
+
+.media-panel-shell[data-band="slim"] :is(.library-stats-shelf__strip, .library-stats-shelf__hint) {
+    display: none;
+}
+
 /* The peek hangs from the bottom of the header, over the drawer or the table, at the left
    edge app/library-band gives it. */
 .library-stats-peek {

@@ -112,7 +112,7 @@ class BackgroundLauncher
     {
         $runtimeDir = AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . self::RUNTIME_DIR;
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Failed to create runtime directory: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
         }
 
         $logFile = self::windowsLogFile(
@@ -168,7 +168,7 @@ class BackgroundLauncher
     {
         $runtimeDir = AppDataRoot::runtimeDir() . '/' . self::RUNTIME_DIR;
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0775, true) && !is_dir($runtimeDir)) {
-            return Result::fileSystemFailure('Failed to create runtime directory: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
+            return Result::fileSystemFailure('Failed to create runtime folder: ' . $runtimeDir)->withCategory(LogCategory::forClass(self::class));
         }
         $logFile = $runtimeDir . '/background-runner.log';
 

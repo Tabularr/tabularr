@@ -87,7 +87,7 @@ class RetiredArtifactRemover
 
             if ($this->directoryTools->deleteTree($path)['removed']) {
                 $removed++;
-                $this->logger->info('Removed retired runtime directory: ' . $path, LogCategory::forClass(self::class));
+                $this->logger->info('Removed retired runtime folder: ' . $path, LogCategory::forClass(self::class));
                 continue;
             }
 

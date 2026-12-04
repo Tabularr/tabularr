@@ -247,7 +247,7 @@ final readonly class DatabaseRecovery
 
         if (!$this->consent->grant()) {
             return Result::fileSystemFailure(
-                'The choice to start a new database could not be saved in the runtime directory. '
+                'The choice to start a new database could not be saved in the runtime folder. '
                 . self::keptNote($setAside->getValue()),
             )->withCategory(LogCategory::forClass(self::class));
         }

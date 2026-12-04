@@ -296,6 +296,12 @@
        border and muted text, mixed in oklab, so it stays the same gray. */
     --border-emphasis: color-mix(in oklab, var(--border), var(--text-muted));
 
+    /* The edge of a thing that must read as one, such as a field, a button, a chip, a pill or a
+       badge, and a separator inside a menu or a table. --border frames a panel and may fade
+       into its ground, but this edge has to show, so a theme whose --border is faint sets it
+       a step stronger. A light ground shows --border well enough, so it is the default. */
+    --edge: var(--border);
+
     /* Semantic status */
     /* The accent and warning content colors are theme primitives, because their contrast
        cannot be derived. Every theme keeps its solid red dark enough for white text. */
@@ -403,6 +409,12 @@
     --task-result-failed: var(--danger);
     /* The whole bar of a finished run that processed no file, half the unchanged gray. */
     --task-result-none: color-mix(in oklab, var(--task-result-unchanged) 50%, transparent);
+
+    /* A task row on the Run Task dialog's Recently Used tray. A light ground sets the tray's
+       tint apart from its plain rows well enough, so a row keeps the card and its edge, and
+       the dark theme gives the rows a share of the tray's tint and an accent edge. */
+    --task-picker-recent-bg: var(--bg-surface);
+    --task-picker-recent-border: var(--border);
 
     /* Style decoration tint scale (pill backgrounds at 15% opacity) */
     --style-red-15: color-mix(in oklab, var(--style-red) 15%, transparent);
@@ -614,7 +626,7 @@
     /* Neutral control (filled, default) */
     --ctl-bg: var(--bg-elevated);
     --ctl-text: var(--text);
-    --ctl-border: var(--border);
+    --ctl-border: var(--edge);
     /* --bg-hover composed over the control's own fill. */
     --ctl-bg-hover: color-mix(in srgb, var(--elevated-bg-mix) 92%, var(--accent) 8%);
     --ctl-text-hover: var(--text-emphasis);
@@ -678,7 +690,7 @@
     /* Ghost / secondary (transparent idle) */
     --ctl-ghost-bg: transparent;
     --ctl-ghost-text: var(--text);
-    --ctl-ghost-border: var(--border);
+    --ctl-ghost-border: var(--edge);
     --ctl-ghost-bg-hover: transparent;
     --ctl-ghost-text-hover: var(--text-emphasis);
     --ctl-ghost-border-hover: var(--accent);
@@ -686,7 +698,7 @@
     /* Danger: an outline at rest and a danger-tinted hover, and never the accent. */
     --ctl-danger-bg: transparent;
     --ctl-danger-text: var(--danger);
-    --ctl-danger-border: var(--border);
+    --ctl-danger-border: var(--edge);
     --ctl-danger-bg-hover: transparent;
     --ctl-danger-text-hover: var(--danger);
     --ctl-danger-border-hover: var(--danger);

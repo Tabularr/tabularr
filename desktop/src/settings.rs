@@ -411,7 +411,7 @@ impl SettingsStore {
 
     fn persist(&self, stored: &StoredSettings) -> Result<(), String> {
         let Some(parent) = self.file.parent() else {
-            return Err("The settings file has no directory to write into.".into());
+            return Err("The settings file has no folder to write into.".into());
         };
         std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
 
@@ -692,7 +692,7 @@ mod startup {
         let exe = std::env::current_exe().map_err(|error| error.to_string())?;
         let here = exe
             .parent()
-            .ok_or_else(|| String::from("This program is not in a directory."))?;
+            .ok_or_else(|| String::from("This program is not in a folder."))?;
 
         // A checkout's build has no tray program beside it, and a shortcut to it would open a
         // development window at every sign-in.
@@ -711,7 +711,7 @@ mod startup {
         let exe = std::env::current_exe().map_err(|error| error.to_string())?;
         let here = exe
             .parent()
-            .ok_or_else(|| String::from("This program is not in a directory."))?;
+            .ok_or_else(|| String::from("This program is not in a folder."))?;
 
         let launcher = here.join("TabularrRun.exe");
         let starter = here

@@ -1456,7 +1456,7 @@ final class LibraryScanSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskRunSummary::class, $summary);
 
         $message = $summary->terminalMessage();
-        self::assertStringContainsString('1 directory could not be read', $message);
+        self::assertStringContainsString('1 folder could not be read', $message);
         self::assertStringContainsString('/mnt/tank/media', $message);
         // INSTEAD of, never after. The two together tell the user both that their folder
         // is empty and that nobody looked in it.

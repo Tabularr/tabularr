@@ -727,6 +727,16 @@ the publisher was refused 11, 31 and 92 seconds after the removal, the last with
 just before the supervisor's write. The hub logged every new connection as a full TLS 1.3
 handshake.
 
+That left up to about two minutes, the supervisor's interval plus the handle's, so each client also
+replaces its handle before the first request after the supervisor wrote the file again, which
+`SystemCertificateStore::trustedRootsStamp()` tells from the file's size and its modified and created
+times, read with a `stat()` before each request. A root removed from Windows therefore stops a hub
+within the supervisor's 60 seconds. Measured on a Windows 11 guest the same way on 2026-12-04, with the
+removal placed just after a supervisor check that found nothing to write and the handles renewed 5
+seconds before the next one, the worst case for both: the supervisor wrote the file 57.6 seconds after
+the removal, the publisher with the age alone was refused 112.4 seconds after it, and the publisher
+that also reads the stamp was refused 58.4 seconds after it, on its first publish after the write.
+
 `deploy/windows/installer/cacert.json` pins the list by its date and SHA-256, and the build makes the
 address `https://curl.se/ca/cacert-<date>.pem` from the date. curl.se keeps the file of every date,
 back to 2016, so an old version still finds its list. The build compares the file after the download,
@@ -1701,8 +1711,11 @@ moves the service on any run. A new service always gets NetworkService from `pos
 NETWORK_STORAGE.md "The account a new service runs as" covers what the account reaches.
 
 A downgrade first runs `bin/check-downgrade.php` against the data root. It compares the
-database and config schema versions on disk with the target build's. On newer data its report
-names the backup the older build will offer to restore by when it was made, by which update, and
+database and config schema versions on disk with the target build's, which `build-installer.ps1`
+reads from `SchemaMigrator` and `ConfigSchema` with the target's `MIN_SUPPORTED_VERSION`. On newer
+data its report names the backup the older build will offer to restore, picked by the offer's own
+rules, from a schema the target opens and brings up to date, in the backup folder or still
+waiting in the `.backup-working` folder beside the database, by when it was made, by which update, and
 by its folder, and leaves its file name to the offer page, or says there is none, and what is lost, and the
 wizard shows the report's lines as lines and asks whether to install anyway, with No as the default. A check that cannot finish
 asks too. A silent install stops in both cases unless `/FORCEDOWNGRADE` is present.

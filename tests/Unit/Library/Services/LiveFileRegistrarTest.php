@@ -597,6 +597,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
             self::createStub(FolderSetMaterializer::class),
             self::createStub(\App\Web\Query\FolderStructureKeeper::class),
             new \App\Web\Query\FolderCountLock(sys_get_temp_dir()),
+            self::createStub(\App\Web\Query\KeptFolderViews::class),
         );
         $state = new MediaQueryState();
         $state->q = '';

@@ -54,6 +54,25 @@ final class ScanCostModelTest extends TestCase
         self::assertSame(1.0, (new ScanCostModel(8))->withMediaInfoSlowdown(0.5)->mediaInfoSlowdown(), 'A slowdown under 1 reads as none.');
     }
 
+    /**
+     * After a slow walk the reads are round trips over the share, which Fast does not save, so
+     * the slowdown scales the Standard price: 47.4 ms for 8 reads at once, 189.6 ms for 2, and 4
+     * times that, 758 ms, where Fast's ninth of it priced a read at 84 ms on the lab guest. A fast
+     * disk keeps Fast's price.
+     */
+    public function testASlowdownPricesFastReadsFromTheirStandardCost(): void
+    {
+        $fast = new ScanCostModel(2, MediaInfoParseSpeed::Fast);
+
+        self::assertEqualsWithDelta(0.0474 * 4 / 9, $fast->mediaInfoFileSeconds(false), 1e-9);
+        self::assertEqualsWithDelta(0.0474 * 4 * 4, $fast->withMediaInfoSlowdown(4.0)->mediaInfoFileSeconds(false), 1e-9);
+        self::assertEqualsWithDelta(0.0474 * 4 / 9, $fast->withMediaInfoSlowdown(4.0)->withMediaInfoSlowdown(1.0)->mediaInfoFileSeconds(false), 1e-9);
+        self::assertEqualsWithDelta(4.0 * 9, $fast->mediaInfoSlowdownScale(4.0, 303), 1e-9);
+        $detailedUpTo100 = new ScanCostModel(2, MediaInfoParseSpeed::Fast, detailedUpTo: 100);
+        self::assertEqualsWithDelta(4.0, $detailedUpTo100->mediaInfoSlowdownScale(4.0, 50), 1e-9, 'Files read in detail are priced at Standard already.');
+        self::assertEqualsWithDelta(4.0 * 9, $detailedUpTo100->mediaInfoSlowdownScale(4.0, 303), 1e-9);
+    }
+
     public function testTheReconcileFileCostsAverageNewAndKnownFiles(): void
     {
         $model = new ScanCostModel();

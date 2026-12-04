@@ -6,6 +6,7 @@ namespace App\Backup;
 
 use App\Core\Database\IdSequenceFloor;
 use App\Core\Database\RuntimeDatabase;
+use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
 use App\Core\Logging\LogCategory;
@@ -24,6 +25,10 @@ use App\Tasks\Execution\Models\JobLifecycle;
  *
  * The file's id sequences are raised as {@see IdSequenceFloor} says, so no id the replaced
  * database or runtime.db already gave out is issued again.
+ *
+ * The file's change journal gets a new token, because the files it brings back differ from the
+ * replaced database's with no journal row for any of them, so every Folder view runtime.db keeps
+ * of the replaced database is built again rather than read, see {@see MediaChangeJournal}.
  *
  * It works on the file and takes no service, because the start that lands a parked restore runs
  * it before the app has opened its database. Every way a backup lands calls it: Settings →
@@ -68,6 +73,14 @@ final class RestoreSettlement
                 $db->exec('ROLLBACK');
 
                 return $raised;
+            }
+            // A backup from before the journal has none, and gets a token of its own when the
+            // update creates it.
+            if (isset(self::columns($db, 'media_change_marks')['token']) && !$db->exec(MediaChangeJournal::RENEW_TOKEN)) {
+                $failure = self::failure($db, 'Could not give the change journal of the restored database a new token');
+                $db->exec('ROLLBACK');
+
+                return $failure;
             }
             if (!$db->exec('COMMIT')) {
                 $failure = self::failure($db, 'Could not commit the settled restored database');
