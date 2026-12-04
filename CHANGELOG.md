@@ -186,6 +186,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The library header on the Media page keeps Explore Library at its top right when it shows
+  no posters.** A library with no file yet, or with nothing on its shelf, drew *Recently added* and
+  *Explore Library* halfway down the header, and started the recent line in the middle of it. They
+  now sit at the top right, with the recent line right after the library's name, as they do over a
+  shelf of posters.
+
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
   scan runs for each title it changed plans from true figures at once. On a large library whose

@@ -97,6 +97,15 @@
     text-shadow: var(--header-words-shadow);
 }
 
+/* With no strip of posters the shelf is its head line, and the hint under it when there is one, so
+   the row fills the band and the shelf keeps Explore Library at the top right while the name stays
+   in the middle. The name's column is only as wide as the name and figures need, up to the same
+   420px, so the recent line and the hint start right after the name rather than in the middle. */
+.library-stats-rest--without-strip {
+    grid-template-columns: fit-content(420px) minmax(0, 1fr);
+    align-content: stretch;
+}
+
 .library-stats-head {
     display: flex;
     flex-direction: column;

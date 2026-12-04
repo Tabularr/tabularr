@@ -425,7 +425,8 @@ $libraryComputeUrl = '/partials/library-panel/compute';
             </div>
         </div>
 
-        <div class="library-stats-rest">
+        <?php // Without a strip of posters the shelf is one line, which the stylesheet keeps at the top beside the name.?>
+        <div class="library-stats-rest<?= $showArtworkHint || $shelf === [] ? ' library-stats-rest--without-strip' : ''; ?>">
             <div class="library-stats-head">
                 <?php // The scope, and the Analyzing Libraries badge beside it while a run is under way.?>
                 <div class="library-stats-scope-line">
