@@ -3359,11 +3359,13 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
   steps' points instead of carrying the bar to 99 before they begin. A Library Scan of the sixth
   purge read 99 percent for an hour of media server reads at step 8 of 13. The price is that in
   the last minutes of a scan whose last steps are short, the bar trails the time by those points.
-- Media info that runs as its own step and has read a tenth of its files for 10 s is sized by
-  its pace when that pace is slower than its estimate, as a metadata provider is, because its
-  costs were measured on a fast disk. On a lab guest at 2 Mbit/s a scan of 400 new files read 96%
-  at 70% of its time and then stood at 96 to 98% while the reads took the rest. The walk still
-  runs ahead, because nothing about the share is known before the reads start.
+- Media info that has read a tenth of its files for 10 s is sized by its pace when that pace is
+  slower than its estimate, as a metadata provider is, because its costs were measured on a fast
+  disk. That holds both when it runs as its own step and when it reads beside the connections in
+  the scan's first group, where its pace sizes what wave 1 has left. On a lab guest at 2 Mbit/s a
+  scan of 400 new files read 96% at 70% of its time and then stood at 96 to 98% while the reads
+  took the rest, and the same reads beside a connection read 96% at 66% of the time. The walk
+  still runs ahead, because nothing about the share is known before the reads start.
 - Media info reads slower while the media servers' lanes run their first pass beside it.
   Production's repeat scan of 2026-11-20 read 211 video files in 41.9 s where they cost 10.0 s,
   and its first scan read 27 audio files a second beside six lanes against 120 once the media

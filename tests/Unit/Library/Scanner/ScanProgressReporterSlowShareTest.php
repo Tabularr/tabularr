@@ -70,14 +70,49 @@ final class ScanProgressReporterSlowShareTest extends TestCase
         self::assertLessThan(100, $atWalkEnd);
     }
 
-    private function replay(float $readSeconds): float
+    /**
+     * A scan with a connection reads media info beside the connection's first pass, in the first
+     * group, and the reads still to come are priced at their pace there too, so the bar reaches
+     * 96% only after three quarters of the time. Priced at their cost alone it read 96% at 66%.
+     */
+    public function testTheBarFollowsMediaInfoReadsSlowerThanTheirCostBesideTheConnections(): void
+    {
+        $total = $this->replay(self::READ_SECONDS, ['sonarr']);
+
+        $reached = null;
+        foreach ($this->samples as [$elapsed, $percent]) {
+            if ($percent >= 96) {
+                $reached = $elapsed;
+                break;
+            }
+        }
+        self::assertNotNull($reached);
+        self::assertGreaterThanOrEqual(0.75, $reached / $total, sprintf('The bar read 96%% at %.0f%% of the time.', 100 * $reached / $total));
+        self::assertSame(100, $this->listener->last()[1]);
+    }
+
+    /** Reads at their cost beside a connection keep the bar their estimate gives, which never moves back. */
+    public function testReadsAtTheirCostBesideTheConnectionsKeepTheirEstimate(): void
+    {
+        $this->replay(0.0474, ['sonarr']);
+
+        $previous = 0;
+        foreach ($this->samples as [$elapsed, $percent]) {
+            self::assertGreaterThanOrEqual($previous, $percent, sprintf('The bar moved back at %.1f s.', $elapsed));
+            $previous = $percent;
+        }
+        self::assertSame(100, $this->listener->last()[1]);
+    }
+
+    /** @param list<string> $connectionTypes */
+    private function replay(float $readSeconds, array $connectionTypes = []): float
     {
         $this->clock = new SettableMonotonicClock();
         $startedAt = $this->clock->now;
         $this->listener = new RecordingScanProgressListener();
         $this->samples = [];
         $reporter = new ScanProgressReporter(
-            ScanPlan::fromGates(ScanGates::scan(), []),
+            ScanPlan::fromGates(ScanGates::scan(), $connectionTypes),
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
@@ -93,8 +128,12 @@ final class ScanProgressReporterSlowShareTest extends TestCase
         }
         $reporter->endPhase();
 
+        $group = $connectionTypes === [] ? [] : $reporter->plan()->enrichmentPhases();
+        if ($group !== []) {
+            $this->readBesideTheConnections($reporter, $group, $readSeconds, $startedAt);
+        }
         foreach ($reporter->plan()->phases as $phase) {
-            if ($phase === ScanPhase::reconcile()) {
+            if ($phase === ScanPhase::reconcile() || in_array($phase, $group, true)) {
                 continue;
             }
             $reporter->beginPhase($phase);
@@ -113,6 +152,34 @@ final class ScanProgressReporterSlowShareTest extends TestCase
         }
 
         return $this->clock->now - $startedAt;
+    }
+
+    /**
+     * The first group: media info reads its files while each connection's first pass ends in its
+     * first ten seconds.
+     *
+     * @param list<ScanPhase> $group
+     */
+    private function readBesideTheConnections(ScanProgressReporter $reporter, array $group, float $readSeconds, float $startedAt): void
+    {
+        $reporter->beginConcurrentGroup($group, ScanPhase::mediaInfo(), 'starting');
+        $reporter->sizeMediaInfo(0, self::FILES);
+        $start = $this->clock->now;
+        for ($file = 1; $file <= self::FILES; $file++) {
+            $this->moveTo($start + $readSeconds * $file, $startedAt);
+            $reporter->countFile(false);
+            $reporter->advance($file, self::FILES);
+            if ($this->clock->now - $start >= 10.0) {
+                foreach ($group as $lane) {
+                    if ($lane !== ScanPhase::mediaInfo()) {
+                        $reporter->advanceLane($lane, 1, 1);
+                        $reporter->endLane($lane);
+                    }
+                }
+            }
+        }
+        $reporter->endLane(ScanPhase::mediaInfo());
+        $reporter->endConcurrentGroup();
     }
 
     private function moveTo(float $now, float $startedAt): void

@@ -92,6 +92,28 @@ final class ScanStateTest extends TestCase
         self::assertSame(['/tv/Walk Only'], $state->sidecarOnlyTitlePaths());
     }
 
+    /**
+     * The relinks count the files each item gave each other item, a relink back onto its own item
+     * counts none, and a walk taken in during the scan adds its relinks, so the emptied titles can
+     * hand their matches on. See EmptiedTitleHandover.
+     */
+    public function testRelinksCountTheFilesEachItemGaveAnotherAndAWalkTakenInAddsItsOwn(): void
+    {
+        $state = new ScanState();
+        $state->noteRelinkedItemMove(5, 71);
+        $state->noteRelinkedItemMove(5, 71);
+        $state->noteRelinkedItemMove(5, 5);
+        $state->noteRelinkedItemMove(0, 71);
+        $delta = new ScanState();
+        $delta->noteRelinkedItemMove(5, 71);
+        $delta->noteRelinkedItemMove(5, 72);
+        $delta->noteRelinkedItemMove(6, 73);
+
+        $state->takeInChangesFrom($delta);
+
+        self::assertSame([5 => [71 => 3, 72 => 1], 6 => [73 => 1]], $state->getRelinkedItemMoves());
+    }
+
     /** A walk taken in during the scan brings the file kinds of the titles it changed. */
     public function testAWalkTakenInBringsItsFileKinds(): void
     {

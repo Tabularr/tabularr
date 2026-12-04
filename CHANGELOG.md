@@ -14,6 +14,18 @@ All notable changes to this project are documented here. The format follows
   extension `composer.json` does not name would have passed. It now reads every extension the
   program links, and leaves out only an entry that belongs to one file alone, such as the
   command-line server's.
+- **Library — A title left with no file by a new title depth hands its matches to the titles that
+  took its files.** When a library is added inside a removed library's folder and makes a title of
+  each album folder where the removed library made one of each artist folder, every new album title
+  takes the artist title's Lidarr, Sonarr, or Radarr match, its TMDB and TheTVDB matches, its
+  choices, and its tags, where the album title holds none of its own. A media server's match moves
+  when all the files went to one title. The artist title keeps everything it held, so nothing is
+  lost, and the scan's connections still read each new title and replace a copied match with what
+  they answer.
+- **Library — The progress bar of a scan with connections follows MediaInfo reads that are slower
+  than expected.** MediaInfo that reads beside the connections now sizes what is left by its own
+  pace, as it already did as a step of its own, so a scan of new files on a slow share no longer
+  reads 96% with a third of its time still to go.
 
 ## [0.1.0-beta] - 2026-12-03
 

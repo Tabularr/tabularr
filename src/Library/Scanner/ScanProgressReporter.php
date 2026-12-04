@@ -2377,7 +2377,8 @@ final class ScanProgressReporter implements WorkProgressListener
      * On a scan spent by time wave 1 is the time it has run plus its estimate for what is left,
      * and its progress is media info's files at their costs, whatever the lanes' first passes
      * have done, so a wave 1 slower than its estimate grows as it goes and one that is over
-     * counts what it took.
+     * counts what it took. Media info's reads that are slower than their cost size what is left
+     * by their own pace, {@see mediaInfoPacedLeft()}, as they do in a step of their own.
      *
      * A wave-2 lane that has run for {@see SettingsRegistry::SCAN_PACE_EVIDENCE_SECONDS} is sized
      * by its own pace instead, and the lanes still to come by their estimates scaled by how far
@@ -2455,6 +2456,10 @@ final class ScanProgressReporter implements WorkProgressListener
             } else {
                 $elapsed = max(0.0, $this->clock->now() - $this->groupStartedAt);
                 [$done, $left] = $this->waveOneWork($waveOnePass, $waveOneSeconds, $elapsed);
+                $pacedLeft = $this->mediaInfoPacedLeft($mediaInfoPass, $elapsed);
+                if ($pacedLeft > $left) {
+                    [$done, $left] = [$elapsed, $pacedLeft];
+                }
                 $laneLeft = $this->forcedLanesLeft($elapsed);
                 if ($laneLeft > $left) {
                     [$done, $left] = [$elapsed, $laneLeft];
@@ -2503,6 +2508,26 @@ final class ScanProgressReporter implements WorkProgressListener
         }
 
         return max($runs);
+    }
+
+    /**
+     * The seconds media info has left in wave 1 at the pace its reads have shown, or 0 until they
+     * have shown one. It follows {@see runningSeconds()}'s rule for media info as a step of its
+     * own: once the reads have run {@see SettingsRegistry::SCAN_PACE_EVIDENCE_SECONDS} and done
+     * {@see PACE_AFTER_SHARE} of their files' cost, the rest is priced at their pace, and the
+     * caller takes it only when it is more than the estimate, so a fast disk keeps the bar its
+     * costs give. Media info's progress is its files at their costs, which needs its own size.
+     */
+    private function mediaInfoPacedLeft(?float $pass, float $elapsed): float
+    {
+        if ($pass === null || !$this->mediaInfoIsCounted($this->waveOneSeconds())) {
+            return 0.0;
+        }
+        if ($pass < self::PACE_AFTER_SHARE || $elapsed < SettingsRegistry::SCAN_PACE_EVIDENCE_SECONDS) {
+            return 0.0;
+        }
+
+        return $elapsed * (1.0 - $pass) / $pass;
     }
 
     /**
