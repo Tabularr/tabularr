@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **Library — A title that both TheTVDB and TMDB give a cast keeps both casts, and a Deep Scan &
+  Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
+  second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast
+  of its first provider in Metadata Priority, or of the next provider when the first has no cast.
+
 ## [0.1.0-beta] - 2026-12-03
 
 The first public release, and a beta. 0.0.1 was everything before GitHub.
