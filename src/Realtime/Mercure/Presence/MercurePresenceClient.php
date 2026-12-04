@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\ServerPortCheck;
 use App\Core\Utils\Json;
+use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PerfTrace;
 use App\Realtime\Mercure\MercureJwtSigner;
 use App\Realtime\Mercure\MercureSettings;
@@ -35,12 +36,16 @@ use App\Realtime\Mercure\MercureSettings;
  */
 final class MercurePresenceClient implements MercurePresenceProbe
 {
-    /** Reused cURL handle, kept warm for keep-alive across presence queries. */
+    /** Reused cURL handle, kept warm for keep-alive across presence queries and replaced as {@see handle()} says. */
     private ?\CurlHandle $curl = null;
+
+    /** When the reused handle was made, on the monotonic clock. */
+    private float $curlMadeAt = 0.0;
 
     public function __construct(
         private readonly MercureSettings $settings,
         private readonly ServerPortCheck $portCheck,
+        private readonly MonotonicClock $monotonicClock,
     ) {}
 
     #[\Override]
@@ -188,18 +193,27 @@ final class MercurePresenceClient implements MercurePresenceProbe
         ];
     }
 
+    /**
+     * The reused cURL handle, replaced with a new one once it is
+     * {@see SystemCertificateStore::CA_CACHE_SECONDS} old, for the reason
+     * {@see \App\Realtime\Mercure\MercureTransport} gives: a resumed TLS session is not checked
+     * against the trusted roots again, and a new handle makes the full handshake that is.
+     */
     private function handle(): ?\CurlHandle
     {
-        if ($this->curl instanceof \CurlHandle) {
+        $now = $this->monotonicClock->now();
+        if ($this->curl instanceof \CurlHandle && $now - $this->curlMadeAt < SystemCertificateStore::CA_CACHE_SECONDS) {
             return $this->curl;
         }
 
+        $this->curl = null;
         $ch = curl_init();
         if ($ch === false) {
             return null;
         }
 
         $this->curl = $ch;
+        $this->curlMadeAt = $now;
         return $this->curl;
     }
 

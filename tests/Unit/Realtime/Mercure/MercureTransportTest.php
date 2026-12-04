@@ -95,6 +95,31 @@ final class MercureTransportTest extends TestCase
         }
     }
 
+    /**
+     * The publisher replaces its handle once the handle is as old as the trusted roots it read may
+     * be. libcurl resumes the TLS session a handle already holds with the hub, and a resumed session
+     * is not checked against the trusted roots again, so a hub whose root was removed from Windows
+     * would stay trusted on that handle for as long as it resumes. A new handle makes the full
+     * handshake, which checks the hub against the roots as they are now.
+     */
+    public function testTheHandleIsReplacedOnceItIsAsOldAsTheTrustedRootsMayBe(): void
+    {
+        MercureCurlScript::$responses = array_fill(0, 4, ['body' => 'accepted', 'error' => '', 'code' => 200]);
+        $transport = $this->transport('https://hub.example.test/hub');
+
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+        $this->clock->advance(SystemCertificateStore::CA_CACHE_SECONDS - 0.5);
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+        $this->clock->advance(0.5);
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+        $this->clock->advance(1.0);
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+
+        self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1], 'A handle younger than the interval is kept.');
+        self::assertNotSame(MercureCurlScript::$handles[1], MercureCurlScript::$handles[2], 'A handle as old as the interval resumes its TLS session.');
+        self::assertSame(MercureCurlScript::$handles[2], MercureCurlScript::$handles[3], 'The new handle is kept for its own interval.');
+    }
+
     /** A blank prebuilt token selects the configured publisher signing key. */
     public function testBlankPrebuiltJwtFallsBackToPublisherSignature(): void
     {
