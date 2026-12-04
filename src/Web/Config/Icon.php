@@ -1177,7 +1177,7 @@ enum Icon: string
     /** The button between the two orders of Episodes' comparison picker, which swaps them. */
     case SwapOrders = 'swap-orders';
 
-    /** A button of Metadata Matches that opens a page on TMDB or TheTVDB in a new tab. */
+    /** A link or button that opens a page on another site in a new tab, such as TMDB from Metadata Matches. */
     case OpenOnSite = 'open-on-site';
 
     /** The episode order a series follows in a media server. */

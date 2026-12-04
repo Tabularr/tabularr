@@ -607,6 +607,7 @@ final class CoreDefinitions
                         self::resolve($container, ScriptChangedHealthCheck::class),
                         self::resolve($container, \App\Core\Database\DatabaseDamageHealthCheck::class),
                         self::resolve($container, \App\Updates\UpdateFeedHealthCheck::class),
+                        self::resolve($container, \App\Updates\UpdateAvailableHealthCheck::class),
                         self::resolve($container, \App\Backup\WaitingRestoreHealthCheck::class),
                     ],
                     self::resolve($container, NoticeRepository::class),

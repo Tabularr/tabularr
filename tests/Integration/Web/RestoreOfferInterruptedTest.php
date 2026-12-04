@@ -202,15 +202,20 @@ final class RestoreOfferInterruptedTest extends TestCase
         self::assertSame([81, SchemaMigrator::SCHEMA_VERSION + 1], $schemas, 'The newer database stays kept.');
     }
 
-    /** Stopped while the backup was staged beside the database: the staged file is no obstacle. */
+    /**
+     * Stopped while the backup was staged beside the database: the next start deletes the staged
+     * copy, which no running restore holds, and the restore runs again.
+     */
     public function testAStopWhileTheBackupWasStagedLeavesTheRestoreToRunAgain(): void
     {
         $this->writeConfig();
-        self::assertTrue(copy($this->root . '/backups/' . self::BACKUP, SqliteFileSwap::stagingPath($this->root . '/db/tabularr.db')));
+        $abandoned = $this->root . '/db/tabularr.db' . SqliteFileSwap::STAGING_INFIX . '0123456789ab' . SqliteFileSwap::STAGING_SUFFIX;
+        self::assertTrue(copy($this->root . '/backups/' . self::BACKUP, $abandoned));
         $kernel = new WebKernel(new Bootstrap());
 
         $page = $kernel->handle(new Request('GET', '/'));
         self::assertStringContainsString('This Data Comes from a Newer Version', $this->text($page));
+        self::assertFileDoesNotExist($abandoned, 'The start deletes the copy a stopped restore left.');
         $restored = $kernel->handle($this->confirm($page));
 
         self::assertSame(303, $restored->getStatusCode(), $this->text($restored));

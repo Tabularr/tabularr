@@ -16,6 +16,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Diagnostics — A newer release shows as a reminder in the top bar on every page.** While the
+  last update check found a newer release, the health badge in the top bar shows a reminder that
+  names the new version and the one you run, says what the Updates section of the Status page in
+  Settings offers for it, and links to the release notes, or to the website's changelog when the
+  feed names none, in a new tab. The Media Table, the Tasks page, and other pages without the
+  Settings sidebar showed no sign of an update before. A dismissed reminder comes back when a newer
+  release is found, and installing the update clears it. The dot beside the version in the
+  Settings sidebar and the update card stay as they were.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -186,6 +194,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
+  that was stopped after it copied the backup beside the database, such as by a power cut or a
+  killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole
+  database, until the next restore or backup an hour later. The next start of Tabularr now deletes
+  it, and never a copy that a running restore still uses.
+- **UI — The log line of a task's popover wraps between words.** In the popover a running task's
+  chip opens, a narrow popover broke a word of the log line in the middle, as "r" and "eads". The
+  line now wraps between words, and a word wider than the popover ends in an ellipsis.
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
   scan runs for each title it changed plans from true figures at once. On a large library whose
