@@ -557,7 +557,10 @@ final class TrackEditLaunchPlannerTest extends TestCase
         $planned = $startPlanner->plan($options, [], true);
 
         self::assertTrue($planned->isSuccess(), $planned->getMessage());
-        self::assertSame([3], array_column($planned->getValue()['entries'], 'media_file_id'));
+        $plan = $planned->getValue();
+        self::assertIsArray($plan);
+        self::assertIsArray($plan['entries']);
+        self::assertSame([3], array_column($plan['entries'], 'media_file_id'));
         self::assertTrue($startPlanner->plan(['file_source' => 'auto'], [$path], true)->isNoOp(), 'A launch that planned its files leaves the run as it is.');
         $gone = $startPlanner->plan([TrackEditPlanAtStart::OPTION => (new TrackEditPlanAtStart([$this->languageNamePreset()], [], false))->toOption()], [dirname($path) . '/gone.mkv'], true);
         self::assertTrue($gone->isFailure());
@@ -701,9 +704,10 @@ final class TrackEditLaunchPlannerTest extends TestCase
             return null;
         });
 
-        $this->planner(self::createStub(MediaFileRepository::class), $mediainfo, $logger, new ResultHandler($logger))
+        $compiled = $this->planner(self::createStub(MediaFileRepository::class), $mediainfo, $logger, new ResultHandler($logger))
             ->compile([$this->languageNamePreset()], [], ["  /media/Show \r\n", '/media/Film /film.mkv ']);
 
+        self::assertTrue($compiled->isFailure(), 'Neither path is in the library.');
         self::assertSame(['/media/Show ', '/media/Film /film.mkv '], $asked);
     }
 

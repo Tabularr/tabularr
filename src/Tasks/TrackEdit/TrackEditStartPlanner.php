@@ -35,7 +35,7 @@ class TrackEditStartPlanner
      *
      * @param array<string, mixed> $options
      * @param list<string> $targetPaths
-     * @return Result<array<string, mixed>>
+     * @return Result<array<string, mixed>|null>
      */
     public function plan(array $options, array $targetPaths, bool $runsAgain): Result
     {

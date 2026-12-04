@@ -32,6 +32,9 @@ class SubtitleContentFactsService
     /** What joins a row's content hash to the size and modified time of the file it names in a {@see versionKey()}. */
     private const string VERSION_SEPARATOR = '@';
 
+    /** The character that sorts right after {@see VERSION_SEPARATOR}, which ends the range of a file's version keys. */
+    private const string AFTER_VERSION_SEPARATOR = 'A';
+
     public function __construct(
         private readonly SubtitleContentFactsReader $reader,
         private readonly SubtitleContentFactsRepository $repository,
@@ -162,7 +165,7 @@ class SubtitleContentFactsService
         // Every version key of the file starts with its hash and the separator, so they sort
         // together from that prefix up to the prefix that ends in the next character instead.
         $from = substr($key, 0, $at + 1);
-        $to = substr($key, 0, $at) . chr(ord(self::VERSION_SEPARATOR) + 1);
+        $to = substr($key, 0, $at) . self::AFTER_VERSION_SEPARATOR;
         $this->repository->deleteBetween($from, $to, $key)->log($this->resultHandler, __METHOD__);
         $this->comparisons->deleteBetween($from, $to, $key)->log($this->resultHandler, __METHOD__);
     }

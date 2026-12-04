@@ -71,6 +71,17 @@ final class SubtitleContentFactsServiceTest extends TestCase
         return (int) $this->db->querySingle('SELECT COUNT(*) FROM runtime.cache_subtitle_content_facts');
     }
 
+    /** @return list<mixed> The first column of each row the query returns. */
+    private function column(string $sql): array
+    {
+        $result = $this->db->query($sql);
+        self::assertNotFalse($result, $sql);
+        $rows = $result->fetchAll();
+        self::assertNotFalse($rows, $sql);
+
+        return array_map(static fn(array $row): mixed => reset($row), $rows);
+    }
+
     public function testRememberedFactsAreKnownWithoutTheFile(): void
     {
         $facts = $this->service->remember(self::hashOf(self::SRT), self::SRT, 'srt');
@@ -179,10 +190,10 @@ final class SubtitleContentFactsServiceTest extends TestCase
         file_put_contents($path, self::SRT);
         $now = SubtitleContentFactsService::versionKey($listed, (string) strlen(self::SRT) . ':3');
 
-        $this->service->readMissing([$now => $path]);
+        self::assertTrue($this->service->readMissing([$now => $path])->isSuccess());
 
-        $facts = array_column($this->db->query('SELECT content_hash FROM runtime.cache_subtitle_content_facts ORDER BY content_hash')->fetchAll(), 'content_hash');
-        $comparisons = array_column($this->db->query('SELECT subtitle_key FROM runtime.cache_subtitle_timing_comparisons ORDER BY subtitle_key')->fetchAll(), 'subtitle_key');
+        $facts = $this->column('SELECT content_hash FROM runtime.cache_subtitle_content_facts ORDER BY content_hash');
+        $comparisons = $this->column('SELECT subtitle_key FROM runtime.cache_subtitle_timing_comparisons ORDER BY subtitle_key');
         self::assertEqualsCanonicalizing([self::hashOf(self::SRT), $now, $other . '@10:1', 'seed'], $facts);
         self::assertSame([$other . '@10:1'], $comparisons);
     }

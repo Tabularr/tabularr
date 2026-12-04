@@ -23,7 +23,7 @@ interface PlansAtRunStartInterface
      * @param list<string> $targetPaths The paths the launch named.
      * @param bool $runsAgain Whether a schedule, a trigger, or an API call started the run, which runs
      *     again over the same files.
-     * @return Result<array<string, mixed>> The plan, or a no-op when the job asked for none.
+     * @return Result<array<string, mixed>|null> The plan, or a no-op with no value when the job asked for none.
      */
     public function planAtRunStart(array $options, array $targetPaths, bool $runsAgain): Result;
 }

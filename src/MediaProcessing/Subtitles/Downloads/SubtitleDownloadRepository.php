@@ -397,8 +397,10 @@ class SubtitleDownloadRepository
      */
     public function secondsSinceAway(): Result
     {
+        // The database's clock measures the seconds, as it wrote the time with the same clock.
         $rows = $this->runner->fetchAll(
-            'SELECT failed_at FROM "runtime"."media_subtitle_download_away" WHERE id = 1',
+            "SELECT max(0, CAST(strftime('%s', 'now') AS INTEGER) - CAST(strftime('%s', failed_at) AS INTEGER)) AS seconds
+             FROM \"runtime\".\"media_subtitle_download_away\" WHERE id = 1 AND strftime('%s', failed_at) IS NOT NULL",
             [],
             'Read when a subtitle manager last did not answer',
             self::category(),
@@ -406,9 +408,9 @@ class SubtitleDownloadRepository
         if ($rows->isFailure()) {
             return $rows;
         }
-        $failedAt = DbClock::parse(RowCast::string($rows->getValue()[0]['failed_at'] ?? null));
+        $seconds = $rows->getValue()[0]['seconds'] ?? null;
 
-        return Result::successWithNullableInt($failedAt === null ? null : max(0, time() - $failedAt), '', LogLevel::Debug);
+        return Result::successWithNullableInt($seconds === null ? null : RowCast::int($seconds), '', LogLevel::Debug);
     }
 
     /**

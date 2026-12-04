@@ -385,7 +385,7 @@ final class EditTracksTest extends TestCase
         $beforeTheFirstRunLeftIt = $this->task()->processItem($this->item('D:/m/x.mkv'));
         self::assertTrue($beforeTheFirstRunLeftIt->isCommandFailure(), 'a file no run left fails as one that no longer matches its plan');
 
-        $this->leftStates->repository->remember('presets-key', TrackEditSecondRun::stateKey($left->getValue()), 1000);
+        self::assertTrue($this->leftStates->repository->remember('presets-key', TrackEditSecondRun::stateKey($left->getValue()), 1000)->isSuccess());
         $result = $this->task()->processItem($this->item('D:/m/x.mkv'));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());

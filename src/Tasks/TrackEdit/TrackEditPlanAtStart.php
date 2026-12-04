@@ -49,7 +49,11 @@ final readonly class TrackEditPlanAtStart
         ];
     }
 
-    /** What the run's options keep under {@see OPTION}, or null when they keep nothing usable. */
+    /**
+     * What the run's options keep under {@see OPTION}, or null when they keep nothing usable.
+     *
+     * @param array<string, mixed> $options
+     */
     public static function fromOptions(array $options): ?self
     {
         $raw = $options[self::OPTION] ?? null;
@@ -66,7 +70,7 @@ final readonly class TrackEditPlanAtStart
                 Cast::toString($preset['name'] ?? ''),
                 Cast::toString($preset['task_key'] ?? ''),
                 null,
-                $preset['options'],
+                Cast::toStringKeyedArray($preset['options']),
                 '',
                 '',
                 null,

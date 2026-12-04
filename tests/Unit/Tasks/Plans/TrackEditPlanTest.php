@@ -100,7 +100,11 @@ final class TrackEditPlanTest extends TestCase
     {
         $withCheck = function (mixed $check): array {
             $plan = $this->plan([$this->track('video', 0)]);
-            $plan['entries'][0]['repeat_check'] = $check;
+            $entries = $plan['entries'];
+            self::assertIsArray($entries);
+            self::assertIsArray($entries[0]);
+            $entries[0]['repeat_check'] = $check;
+            $plan['entries'] = $entries;
 
             return $plan;
         };

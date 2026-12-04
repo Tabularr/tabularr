@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Config\Config;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Services\WorkFolderService;
@@ -47,7 +48,7 @@ final class TaskHandlerDelayedTrackEditTest extends TestCase
 {
     use BuildsTrackEditLaunchPlanners;
 
-    /** @var array<string, mixed>|null */
+    /** @var array<mixed>|null */
     private ?array $created = null;
 
     public function testADelayedLaunchKeepsItsPresetsOnTheJobAndPlansNoFileAtTheCall(): void
@@ -61,11 +62,13 @@ final class TaskHandlerDelayedTrackEditTest extends TestCase
         self::assertSame(['D:/Media/Show/Season 1'], $this->created['target_paths'], 'The run reads the folder it names.');
         $options = $this->created['options'];
         self::assertIsArray($options);
-        $kept = TrackEditPlanAtStart::fromOptions($options);
+        $kept = TrackEditPlanAtStart::fromOptions(Cast::toStringKeyedArray($options));
         self::assertNotNull($kept, 'The job keeps what the run plans with.');
         self::assertSame([7], array_map(static fn(TaskPreset $preset): int => $preset->id, $kept->presets));
         self::assertTrue($kept->walksFolders, 'A trigger reads its named folders from the disk.');
-        self::assertArrayNotHasKey('skipped_files', $result->getValue());
+        $answer = $result->getValue();
+        self::assertIsArray($answer);
+        self::assertArrayNotHasKey('skipped_files', $answer);
     }
 
     /** A preset whose recipe does not parse needs no plan to refuse, so the call is still refused for it. */

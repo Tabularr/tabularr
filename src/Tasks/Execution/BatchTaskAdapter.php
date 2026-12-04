@@ -172,13 +172,14 @@ final class BatchTaskAdapter implements ExecutableTask
         // A launch that left its plan to the start of the run, as a delayed Edit Tracks trigger
         // does, plans now, and a refusal only the plan finds stops the run with its reason.
         if ($rawPlan === [] && $processorInterface instanceof PlansAtRunStartInterface) {
-            $planned = $processorInterface->planAtRunStart($runOptions, $targetPaths, $context->runsAgainOverTheSameFilesNow())->log($this->resultHandler, __METHOD__);
+            $planned = $processorInterface->planAtRunStart($runOptions, array_values($targetPaths), $context->runsAgainOverTheSameFilesNow())->log($this->resultHandler, __METHOD__);
             if ($planned->isFailure()) {
                 $reporter->emit('failed', 0, $planned->getMessage(), null, 'error');
                 return $planned;
             }
-            if ($planned->isSuccess() && !$planned->isNoOp()) {
-                $rawPlan = Cast::toStringKeyedArray($planned->getValue());
+            $plan = $planned->getValue();
+            if (is_array($plan)) {
+                $rawPlan = $plan;
             }
         }
         $planClass = $definition->getPlanClass();
