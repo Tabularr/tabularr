@@ -63,6 +63,26 @@ final class TrunkGuardHookTest extends TestCase
         self::assertSame('notes.txt', $this->mustGit(['diff', '--cached', '--name-only']));
     }
 
+    /** `develop` is the trunk branches land on, so it is guarded as master is. */
+    public function testACommitAndAMergeOnDevelopAreRefusedAndNameDevelop(): void
+    {
+        $this->branchWithChangelog('feature', 'notes.txt', "from the branch\n");
+        $this->mustGit(['switch', '-c', 'develop', 'master']);
+        $head = $this->mustGit(['rev-parse', 'HEAD']);
+
+        [$merged, , $mergeErr] = $this->git(['merge', '--no-ff', 'feature', '-m', 'Merge branch feature']);
+        // The refusal leaves the merge in progress, and the message says to abort it.
+        $this->mustGit(['merge', '--abort']);
+        $this->stage('notes.txt', "edited on develop\n");
+        [$committed, , $commitErr] = $this->git(['commit', '-m', 'straight onto develop']);
+
+        self::assertNotSame(0, $merged, 'A merge into develop made by hand must be refused.');
+        self::assertStringContainsString('branches land on develop through the merge gate', $mergeErr);
+        self::assertNotSame(0, $committed, 'A commit on develop must be refused.');
+        self::assertStringContainsString('develop takes merges only', $commitErr);
+        self::assertSame($head, $this->mustGit(['rev-parse', 'develop']));
+    }
+
     public function testTheRefusedChangeCommitsOnceItIsMovedToABranch(): void
     {
         $this->stage('notes.txt', "edited on master\n");

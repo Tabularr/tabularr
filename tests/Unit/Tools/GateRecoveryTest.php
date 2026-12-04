@@ -64,7 +64,7 @@ final class GateRecoveryTest extends TestCase
         self::assertSame(0, proc_close($next), (string) file_get_contents($this->root . '/next.out'));
         self::assertNotSame(0, proc_close($slow));
 
-        self::assertSame($head, trim($this->git('rev-parse', 'master^1')));
+        self::assertSame($head, trim($this->git('rev-parse', 'develop^1')));
         self::assertSame([], \GateQueue::live($this->state('queue')));
         self::assertSame(['stopped', 'landed'], array_column(\GateFile::tail($this->state('history.jsonl'), 5), 'result'));
     }
@@ -109,7 +109,7 @@ final class GateRecoveryTest extends TestCase
     {
         yield 'the worktree of a branch that waits' => ['next', ['`php tools/gate.php stop next` takes it out of the line']];
         yield 'a worktree with no landing' => ['idle', []];
-        yield 'the checkout of master' => ['repo', []];
+        yield 'the checkout of develop' => ['repo', []];
         yield 'a worktree on no branch' => ['detached', []];
     }
 
@@ -165,9 +165,9 @@ final class GateRecoveryTest extends TestCase
         $this->branch('a', ['src/New.php' => "<?php\n", 'src/A.php' => "<?php // a\n"]);
         $repository = \GateRepository::of($this->root . '/repo');
         $merge = \GateLanding::merge($repository, $head, trim($this->git('rev-parse', 'a')), 'Merge a', false)['commit'];
-        $this->git('update-ref', 'refs/heads/master', $merge);
+        $this->git('update-ref', 'refs/heads/develop', $merge);
         \GateFile::write($this->state('landing.json'), ['from' => $head, 'to' => $merge]);
-        touch($this->root . '/repo/.git/refs/heads/master.lock');
+        touch($this->root . '/repo/.git/refs/heads/develop.lock');
 
         $this->branch('b', ['src/B.php' => "<?php\n"], $merge);
         $result = $this->land('b', '--no-verify');

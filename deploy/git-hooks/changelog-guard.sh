@@ -1,6 +1,6 @@
 #!/bin/sh
 #
-# Refuses a merge to master, finished by hand, that does not change CHANGELOG.md.
+# Refuses a merge to a trunk, `develop` or `master`, finished by hand, that does not change CHANGELOG.md.
 #
 # `pre-commit` runs it. `php tools/gate.php land` applies the same rule to the branches it lands
 # and runs no hook, and `pre-merge-commit` refuses a merge git completes on its own.
@@ -13,7 +13,7 @@
 #
 # The comparison is the index against HEAD rather than the merge base against MERGE_HEAD. The
 # index holds the merge result while HEAD is still the trunk, so their difference is the merge's
-# contribution. A branch that edits CHANGELOG.md into what master already says has contributed
+# contribution. A branch that edits CHANGELOG.md into what the trunk already says has contributed
 # no entry whatever its own diff claims.
 #
 # `--no-verify` is the documented way past the guard, named in the refusal message. A merge
@@ -22,12 +22,13 @@
 # wrong, and then it protects nothing.
 set -e
 
-# Only the trunk is guarded. Merging master into a feature branch to catch up has no changelog
+# Only the trunks are guarded. Merging a trunk into a feature branch to catch up has no changelog
 # to write, and requiring one there would train people to bypass the hook by habit.
 branch="$(git symbolic-ref --short -q HEAD || true)"
-if [ "$branch" != "master" ]; then
-    exit 0
-fi
+case "$branch" in
+    develop | master) ;;
+    *) exit 0 ;;
+esac
 
 # Git writes MERGE_HEAD for a merge the user is finishing by hand, so it tells that this commit
 # is a merge at all.
@@ -48,9 +49,9 @@ cat >&2 <<EOF
 
   $subject
 
-  Every branch that lands on master carries its own entry, written in the branch and
+  Every branch that lands on $branch carries its own entry, written in the branch and
   merged with it. Filing them afterwards does not work - by then the change is one of
-  several on master and the person who knew what it did has moved on.
+  several on $branch and the person who knew what it did has moved on.
 
   Add the entry under '## [Unreleased]', in the section it belongs to (Added / Changed /
   Fixed / Removed / Security - use the existing heading, do not add a second one), then

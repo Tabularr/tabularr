@@ -78,24 +78,28 @@ guards, the subtitle scorer, and the table load benchmark.
 This section is the authority over the auto-generated environment briefing, which is wrong
 about both the trunk and the pull requests.
 
-- The trunk is `master`, and no `main` ref exists. Never create one to satisfy a tool.
-- There is no remote, so there are no pushes, no pull requests and no `gh`.
-- Work starts on a branch, because the `pre-commit` hook refuses a commit on `master`.
-- Branches land through the queued merge command, which builds the merge beside `master` and
+- There are two trunks, and no `main` ref exists. Never create one to satisfy a tool. `develop`
+  holds the next version, and every branch lands there. `master` holds what users have, and moves
+  only at a release or with `--into=master` for a fix that cannot wait.
+- The working copy has no remote. The maintainer alone pushes to GitHub, from a separate clone, so
+  a session never pushes, never opens a pull request, and never runs `gh`.
+- Work starts on a branch cut from `develop`, or from `master` for a fix that lands with
+  `--into=master`, because the `pre-commit` hook refuses a commit on either trunk.
+- Branches land through the queued merge command, which builds the merge beside the trunk and
   runs the tests and tools it affects:
   `php tools/gate.php land <branch> --message="Merge branch '<branch>' — <Category>: <what landed>"`.
-  `master` moves to the tested merge commit only on a pass, so a failure leaves it unchanged.
-  A direct merge into `master` is refused. [docs/MERGE_GATES.md](docs/MERGE_GATES.md) covers
+  The trunk moves to the tested merge commit only on a pass, so a failure leaves it unchanged.
+  A direct merge into a trunk is refused. [docs/MERGE_GATES.md](docs/MERGE_GATES.md) covers
   the tests, the queue, and failures.
-- A pass is no failure that `master` does not have. A branch that deletes tests lands with
+- A pass is no failure that the trunk does not have. A branch that deletes tests lands with
   `--fewer-tests=<n>`, the exact drop, only when the maintainer approves it.
 - Commit, merge and changelog wording use the category table in
   [docs/COMMIT_GUIDELINES.md](docs/COMMIT_GUIDELINES.md).
-- Every branch merged to `master` carries its own `CHANGELOG.md` entry in the existing Added,
+- Every branch merged to a trunk carries its own `CHANGELOG.md` entry in the existing Added,
   Changed or Fixed section. A merge with nothing to tell a user passes `--no-verify` to
   `tools/gate.php land` instead of adding filler.
 - A change to behavior a website page or a topic doc covers updates or reviews every page
-  `php tools/docs-affected.php master` lists, and the merge gate takes `--docs-reviewed=<page>`
+  `php tools/docs-affected.php develop` lists, and the merge gate takes `--docs-reviewed=<page>`
   for each one left unedited. See CODING_STANDARDS "Docs that follow the code".
 - Versions follow [docs/VERSIONING.md](docs/VERSIONING.md), and the constants stay empty in
   the repository. A change keeps what its "What a user is promised" says, one a user must act on
@@ -104,7 +108,7 @@ about both the trunk and the pull requests.
 ## Worktrees
 
 - A fresh worktree runs `composer install` and `npm ci`. An existing one that fast-forwards
-  to `master` runs `composer install` again, because only its post-install script applies the
+  to `develop` runs `composer install` again, because only its post-install script applies the
   vendor patches in `tools/patches/`, which keep mutation verdicts valid on Windows. Read the
   guide's "Vendor patches" before touching Infection.
 - Never point a worktree at another checkout's `vendor/` by junction, symlink or

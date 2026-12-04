@@ -10,7 +10,7 @@ use Tests\Support\Gate\LandsInARepository;
 
 require_once dirname(__DIR__, 3) . '/tools/gate/load.php';
 
-/** Whose a failure of a landing is: one that comes and goes, one master has too, and one that ends its process. */
+/** Whose a failure of a landing is: one that comes and goes, one develop has too, and one that ends its process. */
 final class GateFailureTest extends TestCase
 {
     use LandsInARepository;
@@ -39,13 +39,13 @@ final class GateFailureTest extends TestCase
 
     public function testAFailureMasterHasRejectsNobody(): void
     {
-        $this->commit(['tests/Unit/OneTest.php' => "<?php // FAILS\n"], 'master is red');
+        $this->commit(['tests/Unit/OneTest.php' => "<?php // FAILS\n"], 'develop is red');
         $this->branch('a', ['src/A.php' => "<?php // new\n"]);
 
         $result = $this->land('a', '--no-verify');
 
         self::assertSame(0, $result['exit'], $result['out']);
-        self::assertStringContainsString('master fails these too', $result['out']);
+        self::assertStringContainsString('develop fails these too', $result['out']);
         self::assertSame(['Tests\Unit\OneTest::testIt'], array_column(\GateFile::tail($this->state('red.jsonl'), 5), 'name'));
         $named = '/Tests\\\\Unit\\\\OneTest::testIt, 1 time since \d{4}-/';
         self::assertMatchesRegularExpression($named, $result['out']);
@@ -81,7 +81,7 @@ final class GateFailureTest extends TestCase
         foreach (['One', 'Two', 'Three', 'Four'] as $name) {
             $red['tests/Unit/' . $name . 'Test.php'] = "<?php // FAILS\n";
         }
-        $this->commit($red, 'master is red');
+        $this->commit($red, 'develop is red');
         $this->branch('a', ['tests/Unit/FiveTest.php' => "<?php // FAILS\n"]);
         $this->branch('b', ['src/A.php' => "<?php // new\n"]);
 
@@ -94,7 +94,7 @@ final class GateFailureTest extends TestCase
 
     public function testATestThatAlwaysEndsItsProcessHidesNoOtherOfItsFile(): void
     {
-        $this->commit(['tests/Unit/TwoTest.php' => "<?php // TWO CRASHES\n"], 'master crashes');
+        $this->commit(['tests/Unit/TwoTest.php' => "<?php // TWO CRASHES\n"], 'develop crashes');
         $this->branch('a', ['src/B.php' => "<?php\n"]);
         $this->branch('b', ['tests/Unit/TwoTest.php' => "<?php // TWO CRASHES ALSO\n"]);
 
@@ -125,7 +125,7 @@ final class GateFailureTest extends TestCase
         }
         \GateFile::write($this->state('quiet-times.json'), $times + \GateFile::read($this->state('quiet-times.json')));
         $files['tests/Unit/F20Test.php'] = "<?php // {$how}\n";
-        $this->commit($files, 'master crashes');
+        $this->commit($files, 'develop crashes');
         $mate = null;
         foreach (new \GateTests($this->root . '/repo', $this->root . '/groups', dirname($this->state('quiet-times.json')))->groups(array_keys($times)) as $unit) {
             $at = array_search('tests/Unit/F20Test.php', $unit->files, true);
@@ -170,17 +170,17 @@ final class GateFailureTest extends TestCase
 
     public function testAProblemMasterHasIsLookedUpAndRejectsNobody(): void
     {
-        $this->commit(['src/A.php' => "<?php // WRONG\n"], 'master is wrong');
+        $this->commit(['src/A.php' => "<?php // WRONG\n"], 'develop is wrong');
         $this->branch('first', ['src/B.php' => "<?php\n"]);
         $this->branch('second', ['src/C.php' => "<?php\n"]);
         $this->branch('more', ['src/A.php' => "<?php // WRONG WRONG\n"]);
         $result = $this->land('first', '--no-verify');
         self::assertSame(0, $result['exit'], $result['out']);
-        self::assertGreaterThan(2, count($this->phpstanRuns()), 'no landing says what master has, so it is asked');
+        self::assertGreaterThan(2, count($this->phpstanRuns()), 'no landing says what develop has, so it is asked');
 
         $result = $this->land('second', '--no-verify');
         self::assertSame(0, $result['exit'], $result['out']);
-        self::assertStringContainsString('master fails these too, so they are not this branch\'s: PHPStan: 1 problem', $result['out']);
+        self::assertStringContainsString('develop fails these too, so they are not this branch\'s: PHPStan: 1 problem', $result['out']);
         self::assertCount(1, $this->phpstanRuns());
 
         $result = $this->land('more', '--no-verify');
@@ -229,7 +229,7 @@ final class GateFailureTest extends TestCase
         $result = $this->land('a', '--no-verify');
 
         self::assertSame(3, $result['exit'], $result['out']);
-        self::assertStringContainsString('PHPStan ran out of memory on the merge, and said nothing of master, so nothing is known about the branch. Submitting it or another branch again will not help.', $result['out']);
+        self::assertStringContainsString('PHPStan ran out of memory on the merge, and said nothing of develop, so nothing is known about the branch. Submitting it or another branch again will not help.', $result['out']);
         self::assertStringNotContainsString('Submit it again', $result['out']);
     }
 

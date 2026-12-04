@@ -88,8 +88,8 @@ per-feature ledger rather than a list of branch names:
 php tools/gate.php land <branch> --message="Merge branch '<branch>' — <Category>: <what landed>"
 ```
 
-The command queues merges to `master`, tests the merge commit, and lands that commit only when it
-has no failure that `master` does not have. Its options and failure behavior are in
+The command queues merges to `develop`, or to `master` with `--into=master`, tests the merge
+commit, and lands that commit only when it has no failure that the trunk does not have. Its options and failure behavior are in
 [MERGE_GATES.md](MERGE_GATES.md).
 
 ```

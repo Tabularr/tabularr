@@ -125,8 +125,14 @@ final class GateGit
 /** The repository a gate command works on, and where it keeps what it knows. */
 final class GateRepository
 {
-    /** The branch landings move. The release policy adds `develop` as a second value. */
-    public const string TARGET = 'master';
+    /**
+     * The branch landings move unless `--into` names the other trunk. `develop` holds the next
+     * version, and `master` holds what users have, so `master` takes only a release and a fix
+     * that cannot wait for one.
+     */
+    public const string TARGET = 'develop';
+    /** The branches `land --into` may name. */
+    public const array TRUNKS = ['develop', 'master'];
     /** The Git setting that names another folder for the gate's worktrees. */
     private const string WORKTREES = 'gate.worktrees';
 

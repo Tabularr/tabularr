@@ -12,7 +12,7 @@ declare(strict_types=1);
  * written against. Infection plants every mutant the AST admits, so it does not get
  * to be selective.
  *
- *     php tools/mutate.php                      # what changed against master
+ *     php tools/mutate.php                      # what changed against develop
  *     php tools/mutate.php --base=HEAD~3        # ...against another ref
  *     php tools/mutate.php src/Core/Utils       # ignore git, mutate a path
  *     php tools/mutate.php src/Core/Utils/Json.php --tests=tests/Unit/Core/Utils/JsonTest.php
@@ -619,7 +619,7 @@ function mutate_fail(string $message): int
  */
 function mutate_changed_sources(string $root, string $base): array
 {
-    // The merge base, not the branch tip. `git diff master` is symmetric: once master
+    // The merge base, not the branch tip. `git diff develop` is symmetric: once the trunk
     //   moves ahead, which it does constantly here, other sessions merge into it, every
     //   file they changed reads as changed by you. One run picked up 20 files and 2111
     //   mutants when this branch had touched two. The common ancestor asks the question

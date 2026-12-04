@@ -21,7 +21,7 @@ stays valid for a single line that carries a rule, and Infection is the tool for
 composer mutate
 ```
 
-It mutates every `src/*.php` and `tools/*.php` changed against the merge base with `master`,
+It mutates every `src/*.php` and `tools/*.php` changed against the merge base with `develop`,
 plus the subject of every changed test. That covers the ordinary case of writing tests for code
 nobody modified.
 

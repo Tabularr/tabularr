@@ -23,8 +23,8 @@ These tools serve one area each. The everyday commands are the table in `CLAUDE.
 
 | Task | Command |
 |---|---|
-| Comment-sweep guard | `php tools/comment-only-diff.php master [path ...]`. Exit 1 means a code change inside a comment rewrite. |
-| Document-sweep guard | `php tools/doc-prose-diff.php master [path ...]`. Exit 1 means a heading, fence, table, or link changed in a prose rewrite. |
+| Comment-sweep guard | `php tools/comment-only-diff.php develop [path ...]`. Exit 1 means a code change inside a comment rewrite. |
+| Document-sweep guard | `php tools/doc-prose-diff.php develop [path ...]`. Exit 1 means a heading, fence, table, or link changed in a prose rewrite. |
 | Subtitle ad scorer | `php tools/subcleaner-score.php "<cue>"`, `--file=<subtitle>`, or `--dir=<folder> [--edges=N]`. Exit 1 means a cue would be deleted. |
 | Logo kit, icons, and brand guide | `python brand/logo/build.py`, with `LOGO_PYLIB` naming its Python libraries. Run it after every change to the logo, an icon, or a guide page. [brand/README.md](../brand/README.md) is the guide. |
 | Table load benchmark | `TABULARR_DATA_DIR=<data root> php -dxdebug.mode=off -dopcache.enable_cli=1 tools/table-bench.php run`. Exit 1 means a regression. [TABLE_BENCHMARK.md](TABLE_BENCHMARK.md) is the guide. |
@@ -127,27 +127,31 @@ labels any remaining false kill VOID, subtracts it from the kill count, and refu
 as a baseline. [TESTING.md](TESTING.md) "Mutation testing traps", traps 20 and 27, has the
 account.
 
-## Git — the trunk is `master`, and there is no remote
+## Git — two trunks, and no remote in the working copy
 
-- The trunk is `master`, and no `main` ref exists. Never create one to satisfy a tool.
-- There is no remote, so there are no pushes, no pull requests, and no `gh`. `git remote -v`
-  is empty.
+- `develop` holds the next version, and every branch lands there. `master` holds what users have.
+  It moves forward to a release's tag, and between releases it takes only a fix that lands with
+  `--into=master`, which is merged into `develop` the same day. No `main` ref exists. Never create
+  one to satisfy a tool. [MERGE_GATES.md](MERGE_GATES.md#the-two-trunks) has the table.
+- The working copy has no remote, and `git remote -v` is empty. The maintainer pushes `develop`,
+  `master`, and release tags to GitHub from a separate clone that never held the history before
+  the public root, so a session never pushes, never opens a pull request, and never runs `gh`.
 - Branches land through the queued local merge command, which keeps the merge commit:
   `php tools/gate.php land <branch> --message="Merge branch '<branch>' — <Category>: <what landed>"`.
   Invoke it from any worktree. Landings take turns. Each one builds its merge commit in memory,
-  tests it in the gate's own worktree, and moves `master` to it when the merge has no failure that
-  `master` does not have. [MERGE_GATES.md](MERGE_GATES.md) covers the tests, the queue,
+  tests it in the gate's own worktree, and moves the trunk to it when the merge has no failure that
+  the trunk does not have. [MERGE_GATES.md](MERGE_GATES.md) covers the tests, the queue,
   failures, recovery, and the hooks.
-- The `pre-merge-commit` hook refuses a merge into `master` made by hand, and
+- The `pre-merge-commit` hook refuses a merge into `develop` or `master` made by hand, and
   `git merge --no-verify` bypasses every merge hook. The `pre-commit` hook refuses a
-  commit made directly on `master`, so work starts on a branch. `git switch -c <branch>` carries
+  commit made directly on either one, so work starts on a branch. `git switch -c <branch>` carries
   uncommitted edits to one, and `git commit --no-verify` bypasses it.
 - Commit, merge, and changelog wording follow one category vocabulary:
   `MediaInfo: Make a style on a JSON column see the whole document` for a commit, and
   `- **MediaInfo — …**` for a changelog bullet. The categories are a table in
   [COMMIT_GUIDELINES.md](COMMIT_GUIDELINES.md), which is the authority, and `ChangelogFormatTest`
   parses that table.
-- Every branch merged to `master` carries its own `CHANGELOG.md` entry, written in the branch and
+- Every branch merged to a trunk carries its own `CHANGELOG.md` entry, written in the branch and
   added to the existing Added, Changed, or Fixed section. A hook enforces the touch once
   `git config core.hooksPath deploy/git-hooks` has run in the clone, and `ChangelogFormatTest`
   enforces the shape. A merge with nothing to tell a user passes `--no-verify` to
@@ -157,7 +161,7 @@ account.
   git hooks write at every commit. The constants stay empty in the repository, and
   [VERSIONING.md](VERSIONING.md) states both rules.
 - A landing tests the merge commit alone. A failure runs again alone, and one that repeats runs on
-  `master`'s commit. A pass is no failure that `master` does not have, rather than zero failures.
+  the trunk's commit. A pass is no failure that the trunk does not have, rather than zero failures.
 - PHPStan's `tmpDir` is one directory shared by every worktree on the machine, so a plain
   `vendor/bin/phpstan` run can answer from an entry another checkout wrote. The gate gives each tree
   a cache of its own, so a landing is the run to quote for an absolute "0 errors".
@@ -167,7 +171,7 @@ account.
 
 A fresh worktree has no `vendor/`, which is gitignored, so run `composer install`. The local
 Composer cache is warm, so that is a file copy rather than a network fetch. An existing worktree
-that fast-forwards to `master` runs it again, because the vendor patches above are applied by the
+that fast-forwards to `develop` runs it again, because the vendor patches above are applied by the
 post-install script and by nothing else.
 
 A full PHPUnit run also needs `npm ci`. The comment-diff tests tokenize JavaScript through

@@ -37,7 +37,7 @@ final class GateEarlyTest extends TestCase
 
     public function testATestThatFailsOnlyBesideOthersRejectsNoBranchThatDoesNotTouchIt(): void
     {
-        $this->commit(['tests/Unit/OneTest.php' => "<?php // SLEEPS\n", 'tests/Unit/SixTest.php' => "<?php // BESIDE\n"], 'master has one');
+        $this->commit(['tests/Unit/OneTest.php' => "<?php // SLEEPS\n", 'tests/Unit/SixTest.php' => "<?php // BESIDE\n"], 'develop has one');
         $this->branch('other', ['src/B.php' => "<?php\n"]);
         $this->branch('edits', ['tests/Unit/SixTest.php' => "<?php // BESIDE, as before\n"]);
 
@@ -101,7 +101,7 @@ final class GateEarlyTest extends TestCase
 
     public function testAFailureThatPassesOnlyWithNothingBesideItStartsTheRestAgain(): void
     {
-        $this->commit(['tests/Unit/OneTest.php' => "<?php // FAILS 3\n"], 'master has one');
+        $this->commit(['tests/Unit/OneTest.php' => "<?php // FAILS 3\n"], 'develop has one');
         $this->branch('a', ['tests/Unit/AsleepTest.php' => "<?php // SLEEPS\n"]);
         $landing = $this->start('a', '--no-verify');
         $until = microtime(true) + 300;
@@ -137,7 +137,7 @@ final class GateEarlyTest extends TestCase
 
     public function testAFailureMasterIsOnRecordForEndsNothing(): void
     {
-        $this->commit(['src/A.php' => "<?php // WRONG\n"], 'master is red');
+        $this->commit(['src/A.php' => "<?php // WRONG\n"], 'develop is red');
         $this->branch('a', ['src/B.php' => "<?php\n"]);
         $this->branch('b', ['src/B.php' => "<?php\n"]);
         \GateFile::write($this->state('red.json'), ['PHPStan: 1 problem' => ['since' => 'then', 'times' => 2]]);
@@ -145,12 +145,12 @@ final class GateEarlyTest extends TestCase
         $result = $this->land('a', '--no-verify');
 
         self::assertSame(0, $result['exit'], $result['out']);
-        self::assertStringContainsString('master fails these too', $result['out']);
-        self::assertSame(['master-3'], array_map(basename(...), glob($this->state('work') . '/*/master-*') ?: []), 'master is asked at the end, and not in the middle');
+        self::assertStringContainsString('develop fails these too', $result['out']);
+        self::assertSame(['develop-3'], array_map(basename(...), glob($this->state('work') . '/*/develop-*') ?: []), 'develop is asked at the end, and not in the middle');
 
         self::assertStringContainsString('PHPStan: 1 problem, 3 times since then', $result['out']);
 
-        // Off the record, what PHPStan said of the commit that landed answers for master.
+        // Off the record, what PHPStan said of the commit that landed answers for develop.
         unlink($this->state('red.json'));
         $result = $this->land('b', '--no-verify');
         self::assertSame(0, $result['exit'], $result['out']);

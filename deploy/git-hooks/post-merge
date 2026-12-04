@@ -4,5 +4,5 @@
 #
 # It covers both shapes. A fast-forward creates no commit, so `post-commit` never fires
 # while HEAD moves by any number of commits. A real merge commit fires both hooks. Landing
-# a branch on master is when the deployed tree is about to be synced.
+# a branch on a trunk is when the deployed tree is about to be synced.
 exec sh "$(dirname "$0")/write-commit-stamp.sh"

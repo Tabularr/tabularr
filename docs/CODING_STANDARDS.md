@@ -1523,7 +1523,7 @@ merge that leaves a listed page unread.
 - A `covers` entry is a path under the repository, a file or a folder, or an ID:
   `setting:<key>`, `task:<key>`, `page:<id>` or `route:<path>` of `api/openapi.json`. A page
   also covers every ID it references in its text.
-- `php tools/docs-affected.php master` lists the pages and topic docs a branch covers, each
+- `php tools/docs-affected.php develop` lists the pages and topic docs a branch covers, each
   with the entries that matched.
 - `tools/gate.php land` reads that list before it waits for its turn. A listed page the
   branch did not edit needs `--docs-reviewed=<page>`, which says it still reads true and
