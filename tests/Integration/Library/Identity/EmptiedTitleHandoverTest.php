@@ -256,7 +256,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         [$artist, [$album], $moves] = $this->artistSplitIntoAlbums(albums: 1);
         $other = $this->title('/media/Music/2 Chainz, Lil Wayne', self::BEFORE);
         $otherItem = $this->titleItem($other, 1);
-        $albumItem = (int) array_key_first($moves[array_key_first($moves)]);
+        $albumItem = $this->titleItem($album, 1);
         $this->file($otherItem, '/media/Music/2 Chainz, Lil Wayne/one.mp3');
         $this->db()->exec("UPDATE media_files SET media_item_id = $albumItem WHERE media_item_id = $otherItem");
         $moves[$otherItem] = [$albumItem => 1];

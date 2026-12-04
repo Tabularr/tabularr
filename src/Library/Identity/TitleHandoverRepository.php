@@ -6,10 +6,10 @@ namespace App\Library\Identity;
 
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
-use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
