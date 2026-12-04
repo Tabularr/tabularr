@@ -1250,9 +1250,9 @@ The Episode Matching area of Metadata Matches puts each series with files in one
   25 series alone, and Export Table as CSV reads the rows of its group 500 series at a time. A page
   leaves out a series that a write moved to another group between the two reads, so it never lists
   a series under a group it left. The counts of Title Matching, which the overview and the top bar read,
-  are kept by `ProviderMatchReview::titleFigures()` in `UntilChangedMemo` until a table they read
-  changes, keyed by the settings and the connections they follow. The count of Moved Titles beside
-  them is stored once for every worker in `SharedCounts`, which FILTERS.md describes, and reads the
+  are stored by `ProviderMatchReview::titleFigures()` once for every worker in `SharedCounts`, which
+  FILTERS.md describes, until a table they read changes, keyed by the settings and the connections
+  they follow. The count of Moved Titles beside them is stored the same way, and reads the
   stored `open` state of each pair through an index, which the scan and each decision keep current.
 - The row read is the one the map reads, of the lowest connection that is on and holds episodes of the
   series, as [Which connection's row counts](#which-connections-row-counts) says.
