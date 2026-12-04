@@ -124,11 +124,11 @@ final class TrackEditLaunchPlanner
             $seen[PathNormalizer::onDiskKey($file->filePath)] = true;
         }
         // A named path is read at the spelling a scan stores, with `.`, `..`, and doubled slashes
-        // read out of it, so it finds the row a scan made and a path that leaves every library
+        // read out of it and a space at the end of its last name kept, so it finds the row a scan made and a path that leaves every library
         // through `..` is outside them, as the launch's own library check reads it.
         $namedPaths = [];
         foreach ($targetPaths as $path) {
-            $spelled = PathNormalizer::collapseTraversal(trim($path));
+            $spelled = PathNormalizer::collapseTraversal(PathNormalizer::asGiven($path));
             if ($spelled !== '') {
                 $namedPaths[] = $spelled;
             }

@@ -653,6 +653,28 @@ final class TrackEditLaunchPlannerTest extends TestCase
         self::assertStringContainsString('no file targets', $result->getMessage());
     }
 
+    /**
+     * A file or folder name may end in a space, so a launch drops only the line break a script
+     * leaves after a path and the space before it, and looks the file up with the space at the end
+     * of its folder's name.
+     */
+    public function testANamedPathKeepsASpaceAtTheEndOfAName(): void
+    {
+        $logger = new SpyLogger();
+        $asked = [];
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findLiveMediaFileByPath')->willReturnCallback(static function (string $path) use (&$asked): ?array {
+            $asked[] = $path;
+
+            return null;
+        });
+
+        $this->planner(self::createStub(MediaFileRepository::class), $mediainfo, $logger, new ResultHandler($logger))
+            ->compile([$this->languageNamePreset()], [], ["  /media/Show \r\n", '/media/Film /film.mkv ']);
+
+        self::assertSame(['/media/Show ', '/media/Film /film.mkv '], $asked);
+    }
+
     private function temporaryMediaDirectory(): string
     {
         $dir = $this->createTemporaryDirectory('track-launch-dir');
