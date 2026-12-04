@@ -172,7 +172,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
             <?= Icon::Pin->html() ?>
         </button>
         <button type="button" class="btn btn--quiet btn--sm btn--icon" data-action="media-panel.close-sheet"
-                title="Close" aria-label="Close">
+                data-tooltip="Close" aria-label="Close">
             <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
         </button>
     </div>
@@ -294,7 +294,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                 <div class="media-detail__block media-detail__block--ratings" role="group" aria-label="Ratings">
                     <div class="media-detail__tiles media-detail__tiles--ratings">
                         <?php foreach ($ratings as $entryRating): ?>
-                            <span class="stat-tile stat-tile--mark" title="<?= ViewEscape::escape($entryRating['label'] . ' ' . $entryRating['value']) ?>">
+                            <span class="stat-tile stat-tile--mark" data-tooltip="<?= ViewEscape::escape($entryRating['label'] . ' ' . $entryRating['value']) ?>">
                                 <?php // A logo sits on its brand's dark ground, which is the same in both themes, so the mark looks the same in each.?>
                                 <?= Logo::exists($entryRating['logo'])
                                     ? '<span class="media-detail__rating-ground" style="--media-detail-rating-ground: var(--' . ViewEscape::escape($entryRating['logo']) . '-bg)">' . Logo::html($entryRating['logo'], class: 'media-detail__rating-mark') . '</span>'

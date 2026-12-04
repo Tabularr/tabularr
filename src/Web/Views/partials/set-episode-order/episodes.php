@@ -8,6 +8,7 @@ use App\MediaServer\EpisodeOrders\PlannedEpisode;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -56,12 +57,12 @@ $several = $plan !== null && count($plan->shows) > 1;
                         $nowTitle = $episode->now->matched() ? $episode->now->title : 'Not matched';
                         $thenTitle = $episode->then?->matched() === true ? $episode->then->title : 'Not matched';
                         ?>
-                        <td<?= $holds === '' ? '' : ' data-so-label="File Holds" title="' . ViewEscape::escape($holds) . '"' ?>><?= ViewEscape::escape($holds) ?></td>
-                        <td data-so-label="Plex Shows Now" title="<?= ViewEscape::escape($nowTitle) ?>"><?= ViewEscape::escape($nowTitle) ?></td>
-                        <td data-so-label="Plex Will Show" title="<?= ViewEscape::escape($thenTitle) ?>"><?= ViewEscape::escape($thenTitle) ?></td>
+                        <td<?= $holds === '' ? '' : ' data-so-label="File Holds"' . ValueTitle::attribute($holds) ?>><?= ViewEscape::escape($holds) ?></td>
+                        <td data-so-label="Plex Shows Now"<?= ValueTitle::attribute($nowTitle) ?>><?= ViewEscape::escape($nowTitle) ?></td>
+                        <td data-so-label="Plex Will Show"<?= ValueTitle::attribute($thenTitle) ?>><?= ViewEscape::escape($thenTitle) ?></td>
                         <td data-so-label="Result"><?= Badge::html(OrderPreview::resultText($episode->result), OrderPreview::resultTone($episode->result), small: true) ?></td>
                         <?php $watchTitle = implode('. ', array_filter([$note, $accounts], static fn(string $part): bool => $part !== '')); ?>
-                        <td class="so-watch"<?= $watchTitle === '' ? '' : ' data-so-label="Watch History" title="' . ViewEscape::escape($watchTitle) . '"' ?>><?php if ($accounts . $note !== ''): ?><div class="so-watch__line"><?php foreach ($notes as $mark): ?><?= Badge::html($mark, BadgeTone::Warning, small: true) ?><?php endforeach; ?><?php if ($accounts !== ''): ?><span class="so-watch__names"><?= ViewEscape::escape($accounts) ?></span><?php endif; ?></div><?php endif; ?></td>
+                        <td class="so-watch"<?= $watchTitle === '' ? '' : ' data-so-label="Watch History"' . ValueTitle::attribute($watchTitle) ?>><?php if ($accounts . $note !== ''): ?><div class="so-watch__line"><?php foreach ($notes as $mark): ?><?= Badge::html($mark, BadgeTone::Warning, small: true) ?><?php endforeach; ?><?php if ($accounts !== ''): ?><span class="so-watch__names"><?= ViewEscape::escape($accounts) ?></span><?php endif; ?></div><?php endif; ?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>

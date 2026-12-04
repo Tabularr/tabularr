@@ -12,11 +12,11 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Web\Http\Request;
 use App\Web\Services\MigrationGate;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The gate that stops a half-migrated database from serving.
@@ -48,7 +48,7 @@ final class MigrationGateTest extends TestCase
     {
         return new MigrationGate(
             $this->state(),
-            new ViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
+            new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
             self::createStub(LoggerInterface::class),
             $storage ?? AppStorageVerdict::fromBootProbes([]),
             $launcher ?? $this->idleLauncher(),
@@ -388,7 +388,7 @@ final class MigrationGateTest extends TestCase
         $logger->expects(self::once())->method('notice')->with(self::stringContains('Refused /ui/tasks'));
         $logger->expects(self::never())->method('warning');
 
-        (new MigrationGate($this->state(), new ViewRenderer(__DIR__ . '/../../../../src/Web/Views'), $logger, AppStorageVerdict::fromBootProbes([]), $this->idleLauncher()))
+        (new MigrationGate($this->state(), new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'), $logger, AppStorageVerdict::fromBootProbes([]), $this->idleLauncher()))
             ->blockingResponse($this->jsonRequest('/ui/tasks'), 'test-nonce');
     }
 

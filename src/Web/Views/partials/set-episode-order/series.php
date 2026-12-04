@@ -14,6 +14,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\OrderPreview;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -62,12 +63,12 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         <div class="so-plan">
             <div class="so-plan__cell so-plan__series">
                 <span class="so-plan__label">In Plex</span>
-                <span class="so-plan__value" title="<?= ViewEscape::escape(implode(', ', $preview->libraries())) ?>"><?= ViewEscape::escape(implode(', ', $preview->libraries())) ?></span>
+                <span class="so-plan__value"<?= ValueTitle::attribute(implode(', ', $preview->libraries())) ?>><?= ViewEscape::escape(implode(', ', $preview->libraries())) ?></span>
                 <span class="so-plan__help"><?= ViewEscape::escape(CountFormatter::withNoun($show->episodes, 'episode', 'episodes')) ?></span>
             </div>
             <div class="so-plan__cell so-plan__now">
                 <span class="so-plan__label">Order Now</span>
-                <span class="so-plan__value" title="<?= ViewEscape::escape($show->orderText($show->orderId)) ?>"><?= ViewEscape::escape($show->orderNameFirst($show->orderId)) ?></span>
+                <span class="so-plan__value"<?= ValueTitle::attribute($show->orderText($show->orderId)) ?>><?= ViewEscape::escape($show->orderNameFirst($show->orderId)) ?></span>
             </div>
             <div class="so-plan__cell so-plan__new">
                 <?php if ($mode === SetEpisodeOrderController::SET): ?>
@@ -119,7 +120,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
             <div class="list-toolbar__end so-toolbar__end">
                 <?php if ($preview->readAt !== null): ?><?php $compact = false; require __DIR__ . '/read.php'; ?><?php endif; ?>
                 <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" title="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                    <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
                 <?php endif; ?>
                 <a class="btn btn--sm" href="/ui/title/<?= (int) $preview->titleId ?>/set-episode-order.csv?<?= ViewEscape::escape($query) ?>" download><?= Icon::Export->html() ?> Export Table as CSV</a>
             </div>
@@ -131,7 +132,7 @@ $query = http_build_query(['connection' => $connection, 'wish' => $preview->wish
         <div class="so-read-line">
             <?php $compact = false; require __DIR__ . '/read.php'; ?>
             <?php if ($show !== null && $mode === SetEpisodeOrderController::SET): ?>
-                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" title="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
+                <button type="button" class="btn btn--sm" data-action="set-episode-order.new-orders" data-tooltip="Fetches the series' orders from The Movie Database again and asks Plex to refresh the series."><?= Icon::EpisodeOrder->html() ?> Look for New Orders</button>
             <?php endif; ?>
         </div>
     <?php endif; ?>

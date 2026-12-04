@@ -26,12 +26,12 @@ use App\Web\Http\Response;
 use App\Web\Security\CsrfService;
 use App\Web\Services\MediaTableService;
 use App\Web\Services\TitleModalArt;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MediaManager\FakeTitleEditor;
 use Tests\Support\MediaManager\TitleEditDatabase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Drives Edit title's dialog and Save through the real service over an in-memory library, with
@@ -171,7 +171,7 @@ final class TitleActionControllerEditTitleTest extends TestCase
 
         $body = $this->controller()->editDialogPartial($this->dialogRequest(self::TITLE, self::SONARR))->getBody();
 
-        $refused = ' disabled title="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"';
+        $refused = ' disabled data-tooltip="' . htmlspecialchars(WritePolicy::GLOBAL_READ_ONLY_MESSAGE, ENT_QUOTES) . '"';
         self::assertStringContainsString('data-title-edit-move' . $refused, $body);
         self::assertStringContainsString('data-title-edit-delete' . $refused, $body);
         self::assertStringContainsString('Library Access is read only, so Move Title and Delete Title are off.', $body);
@@ -271,7 +271,7 @@ final class TitleActionControllerEditTitleTest extends TestCase
         return new TitleActionController(
             new MediaIdentityRepository($this->database->main, $logger, new SqliteRunnerFactory()),
             $csrf,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             new ResultHandler($logger),
             $logger,
             $this->database->service(

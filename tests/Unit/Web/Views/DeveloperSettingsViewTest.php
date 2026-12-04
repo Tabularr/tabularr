@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Developer page is a searchable diagnostic inventory, never a shadow editor. */
 final class DeveloperSettingsViewTest extends TestCase
 {
     public function testGroupsExposeStoreAndMetadataWithoutSaveControls(): void
     {
-        $html = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('pages/settings/developer.php', [
                 'settingGroups' => [
                     'General' => [[

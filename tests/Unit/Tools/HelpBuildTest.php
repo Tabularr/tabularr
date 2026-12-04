@@ -102,7 +102,7 @@ final class HelpBuildTest extends TestCase
         $html = $this->built('manual/subtitle-tasks');
 
         self::assertStringContainsString('<a class="help-list-item" href="/help/manual/subtitle-tasks/rename-subtitle-files"><span class="help-list-title">'
-            . '<i class="fa-solid fa-language help-list-icon" aria-hidden="true"></i>Rename Subtitle Files<span class="help-pages-labels"><span class="badge badge--sm" title="', $html);
+            . '<i class="fa-solid fa-language help-list-icon" aria-hidden="true"></i>Rename Subtitle Files<span class="help-pages-labels"><span class="badge badge--sm" data-tooltip="', $html);
         self::assertStringContainsString('<h2 class="help-pages-head">Not listed in Run Task</h2><p class="help-pages-note">', $html);
     }
 

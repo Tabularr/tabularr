@@ -38,20 +38,26 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
 {
     use ProvidesBatchLogPresenter;
 
+    /**
+     * The run moves them with what the run asks of its connections and for its own job, so the
+     * media servers and the run's task monitor hear of them, and it leaves out of its files the
+     * ones the recovery names.
+     */
     public function testARunOfATaskThatWritesFilesMovesTheSidecarsAStoppedRunLeftBeforeItFindsItsFiles(): void
     {
         $order = [];
         $this->runWith(self::writingTask(), dryRun: false, order: $order);
 
-        self::assertSame(['sidecars', 'discover'], $order);
+        self::assertSame(['sidecars asked=1 job=7', 'discover leaving out /a/Old.en.srt'], $order);
     }
 
-    public function testADryRunLeavesThemForALaterRun(): void
+    /** A dry run names the moves the real run would make first and leaves those files out too. */
+    public function testADryRunNamesTheMovesAndLeavesTheirFilesOut(): void
     {
         $order = [];
         $this->runWith(self::writingTask(), dryRun: true, order: $order);
 
-        self::assertSame(['discover'], $order);
+        self::assertSame(['would move', 'discover leaving out /a/Old.en.srt'], $order);
     }
 
     public function testATaskThatWritesNoFilesLeavesThemForALaterRun(): void
@@ -70,10 +76,12 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $runOptions->method('getBatchMode')->willReturn('');
         $runOptions->method('getDirectories')->willReturn([]);
         $runOptions->method('isDryRun')->willReturn($dryRun);
+        $runOptions->method('isAskConnectionsToRescan')->willReturn(true);
 
         $fileDiscoverer = self::createStub(BatchFileDiscoverer::class);
-        $fileDiscoverer->method('discover')->willReturnCallback(static function () use (&$order): array {
-            $order[] = 'discover';
+        $fileDiscoverer->method('discover')->willReturnCallback(static function (mixed ...$arguments) use (&$order): array {
+            $leftOut = $arguments[4] ?? [];
+            $order[] = 'discover' . (is_array($leftOut) && $leftOut !== [] ? ' leaving out ' . implode(', ', array_map(static fn(mixed $path): string => is_string($path) ? $path : '', $leftOut)) : '');
 
             return [];
         });
@@ -83,11 +91,15 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $trackerFactory = self::createStub(GroupCompletionTrackerFactory::class);
         $trackerFactory->method('create')->willReturn(self::createStub(GroupCompletionTracker::class));
         $stopped = self::createStub(StoppedSidecarMoves::class);
-        $stopped->method('finish')->willReturnCallback(static function () use (&$order): int {
-            $order[] = 'sidecars';
+        $stopped->method('finish')->willReturnCallback(static function (bool $askMediaServers, int $jobId) use (&$order): int {
+            $order[] = 'sidecars asked=' . (int) $askMediaServers . ' job=' . $jobId;
 
             return 0;
         });
+        $stopped->method('wouldFinish')->willReturnCallback(static function () use (&$order): void {
+            $order[] = 'would move';
+        });
+        $stopped->method('leftOut')->willReturn(['/a/Old.en.srt']);
         $state = new ProcessState();
 
         (new BatchProcessor(
@@ -106,7 +118,7 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
             new TaskDeadline(new SettableMonotonicClock()),
             self::createStub(LibraryChangeBroadcaster::class),
             $stopped,
-        ))->run(1);
+        ))->run(7);
     }
 
     private static function writingTask(): ProcessorInterface

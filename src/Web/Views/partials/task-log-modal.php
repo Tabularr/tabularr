@@ -153,7 +153,7 @@ $logText = implode("\n", $lines);
                 <span id="task-log-progress" class="task-log-progress"></span>
                 <button class="btn" type="button" id="task-log-follow">Pause Updates</button>
                 <?= ToggleSwitch::html(true, ['id' => 'task-log-times'], 'Timestamps', small: true) ?>
-                <?= ToggleSwitch::html(false, ['id' => 'task-log-detail'], 'Debug lines', small: true, label: ['title' => 'The task\'s debug lines appear here while this is on. The log files and the saved log keep their own levels.']) ?>
+                <?= ToggleSwitch::html(false, ['id' => 'task-log-detail'], 'Debug lines', small: true, label: ['data-tooltip' => 'Shows the task\'s debug lines here while this is on, and the log files and the saved log keep their own levels.']) ?>
                 <button class="btn" type="button" id="task-log-bottom" hidden>Jump to End</button>
             </div>
         <?php endif; ?>

@@ -22,7 +22,7 @@ $layout = match (true) {
 };
 ?>
 <div class="tm-side-option<?= $layout ?><?= $marker !== '' ? ' ' . ViewEscape::escape($marker) : '' ?>"
-     title="<?= ViewEscape::escape($row['hint']) ?>">
+     data-tooltip="<?= ViewEscape::escape($row['hint']) ?>">
     <span class="tm-side-key"><?= ViewEscape::escape($row['label']) ?></span>
     <?php if ($row['tags'] !== []): ?>
         <span class="tm-side-tags">

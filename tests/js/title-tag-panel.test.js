@@ -158,7 +158,7 @@ describe("media detail title tags", () => {
         ]);
         expect(submenuLabels(menu, "Copy")).toEqual(["Folder Name", "Folder Path"]);
         expect(menu.querySelector(".menu-note")).toBeNull();
-        expect(menu.querySelector(".menu-heading").title).toBe("Each command covers all 19 files of the title, in any view");
+        expect(menu.querySelector(".menu-heading").dataset.tooltip).toBe("Each command covers all 19 files of the title, in any view");
     });
 
     /**
@@ -223,7 +223,7 @@ describe("media detail title tags", () => {
         const menu = openMenu();
 
         expect(rowLabels(menu)).toContain("Select the File");
-        expect(menu.querySelector(".menu-heading").title).toBe("Each command covers the title's file, in any view");
+        expect(menu.querySelector(".menu-heading").dataset.tooltip).toBe("Each command covers the title's file, in any view");
     });
 
     // The menu sits at the window's end edge, so its submenus open toward the start.
@@ -312,7 +312,7 @@ describe("media detail title tags", () => {
         for (const action of ["move-title", "delete-title", "folder-bulk-rename", "folder-edit-tracks", "folder-release-info"]) {
             const row = menu.querySelector(`[data-action="${action}"]`);
             expect(row?.classList.contains("is-disabled"), action).toBe(true);
-            expect(row?.getAttribute("title"), action).toBe(reason);
+            expect(row?.getAttribute("data-tooltip"), action).toBe(reason);
         }
         for (const action of ["edit-tags", "folder-edit-subtitles", "folder-history", "go-to-title-folder"]) {
             expect(menu.querySelector(`[data-action="${action}"]`)?.classList.contains("is-disabled"), action).toBe(false);

@@ -9,9 +9,9 @@ use App\Core\Utils\SettingsPath;
 use App\Web\Config\SettingsPage;
 use App\Web\Security\AuthMethod;
 use App\Web\Security\AuthRequirement;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The seven basic settings pages on the shell (docs/SETTINGS_UI.md): each renders
@@ -127,7 +127,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
         $section = $this->section($this->render('general', ['dataDir' => 'D:\\Tabularr\\data']), 'install');
 
         self::assertMatchesRegularExpression(
-            '/<div class="control-affix control-affix--readonly settings-readonly" title="Read only">\s*<input type="text" class="control control--mono settings-input-path" value="D:\\\\Tabularr\\\\data"\s+readonly/',
+            '/<div class="control-affix control-affix--readonly settings-readonly" data-tooltip="Read only">\s*<input type="text" class="control control--mono settings-input-path" value="D:\\\\Tabularr\\\\data"\s+readonly/',
             $section,
         );
         self::assertStringContainsString('<span class="control-affix__lock" aria-label="Read only"><i class="fa-solid fa-lock"', $section);
@@ -248,7 +248,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
         self::assertStringContainsString('<div id="extension-groups-settings" class="card card--flush" data-settings-form-exclude', $section);
         self::assertStringContainsString('hx-target="this" hx-swap="outerHTML"', $section);
 
-        $card = (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/extension-groups-settings.php', [
+        $card = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/extension-groups-settings.php', [
             'mergedGroups' => ['video' => ['mkv', 'mp4']],
             'overrideNames' => [],
             'csrfToken' => 'test-token',
@@ -273,7 +273,7 @@ final class BasicSettingsPagesOnTheShellTest extends TestCase
     private function render(string $slug, array $extra = []): string
     {
         $_SESSION['_csrf_token'] = 'test-token';
-        $renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
         $renderer->setGlobal('developmentMode', false);
 
         $payload = match ($slug) {

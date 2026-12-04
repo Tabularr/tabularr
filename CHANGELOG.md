@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Help on buttons, badges, and headers shows in Tabularr's own tooltip.** About 440 hints
+  that the browser showed late, in its own font, on one long line, such as the Column Builder's
+  sort button, now open in Tabularr's tooltip after a short pause, at once on a keyboard focus,
+  and wrapped to fit. The browser's own hover stays only for a value cut off at its edge, such as
+  a long file name, and a test fails when a page shows one anywhere else.
 - **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
   compose files of Install with Docker, Behind a Reverse Proxy, and the two Docker Desktop guides
   now carry every line of `deploy/docker/compose.yaml` in its order, with `init: false`, the
@@ -144,6 +149,11 @@ All notable changes to this project are documented here. The format follows
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
   land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
   test fails when a tool names a new throwaway folder under the checkout.
+- **Internal — The license notices describe only the macOS runtime this project builds.** The
+  notices' inputs no longer hold a second description of FrankenPHP's own macOS release, which no
+  package ships, nor the sources of its libraries, so the sources archive is the Windows runtime's
+  alone and the notices build refuses a pin of that release. The notices and the archive are the
+  same as before.
 - **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
   On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
   while its window was open opened a second window exactly over the first, on the home page. The
@@ -234,6 +244,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Internal — The container image passes its install check again.** The check's artifact row
+  expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
+  Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
+  that writes into its media correctly.
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
 - **Backup — A restore refuses a backup that holds a path with a NUL byte anywhere.** A restore
@@ -250,6 +264,39 @@ All notable changes to this project are documented here. The format follows
   because the backup folder is on another disk, the page of an older version that offers to restore
   it and Setup's message on Windows both said it was in the backup folder. Both now name the folder
   it is in.
+- **Library — A video's `.trickplay` folder and its folder in `Subs` follow it in every task that
+  renames or moves it.** Rename Files, Rename from Template, Rename Files in Media Manager, Rename
+  Temporary Episode Names, Shorten Long Filenames, Rename from MediaInfo, Replace Special Characters
+  in Filenames, Move Files, and the tasks that install a new version of a file under a new name now
+  take the folder named after the video with `.trickplay` after it, and the folder named after the
+  video inside `Subs`, as Rename to Episode Order did, so a rename no longer leaves Jellyfin's seek
+  previews or a release's subtitles under a name no video has. Move Files takes them only to a
+  folder on the same disk, because a folder is only ever renamed, and the next run of a task that
+  changes files renames a folder a stopped run left behind. A run no longer lists the files inside
+  those folders as files of its own, which it then reported as not found once the folder had moved.
+- **Library — After Rename Files in Media Manager, the library follows the files Sonarr or Radarr
+  renamed itself.** Sonarr renames every file named after the video that it knows of, such as a
+  subtitle, an EDL file, and a thumbnail, and the library kept those files at their old names until
+  the next library scan, which counted each one as missing. Their library rows now follow them as
+  soon as Sonarr or Radarr answers.
+- **Library — Two runs that start at once after a stopped rename no longer take each other's
+  subtitles as files of their own.** A run that finds the subtitles and other files of a stopped
+  run being moved by another run, or still waiting for a later run, leaves them out of its own
+  files, so it never renames one under the old name of its video.
+- **Library — A dry run after a stopped rename shows the files beside the video as the real run
+  would leave them.** It names in its log each file the real run would move beside its video
+  first, and leaves those files out of its own list, rather than treating a thumbnail or a subtitle
+  that waits at the old name as a file of its own with a name the real run would not give it.
+- **Library — The run that finishes a stopped rename tells the media servers and the open Media
+  Table.** With Ask Connections to Rescan on, the media servers are asked to read the folder of the
+  video and its subtitles, as a finished rename asks them, so they no longer show the files at the
+  old name until their own scan, and an open Media Table shows the new names at once.
+- **Library — A rename task that fails partway no longer leaves its subtitles waiting for its worker
+  to end.** When a task stops with an error between writing down a video's subtitles and other files
+  and moving them, it hands them to the next run of a task that changes files at once, or forgets
+  them when the video never moved, rather than leaving them under a worker that may run other tasks
+  for a long time.
+
 - **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
   that was stopped after it copied the backup beside the database, such as by a power cut or a
   killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole

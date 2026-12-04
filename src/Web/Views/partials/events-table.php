@@ -105,13 +105,13 @@ foreach (EventDomain::cases() as $domain) {
                     </td>
                     <td class="data-table__fill events-event">
                         <button type="button" class="events-message" data-event-toggle aria-expanded="false" aria-controls="<?= ViewEscape::escape($detailId) ?>"
-                                title="<?= ViewEscape::escape($entry->message) ?>">
+                                data-tooltip="<?= ViewEscape::escape($entry->message) ?>">
                             <span class="events-message-text"><?= ViewEscape::escape($entry->message) ?></span>
                         </button>
                     </td>
                     <td class="data-table__num">
                         <?php if ($entry->repeatCount > 1): ?>
-                            <?= Badge::html('×' . CountFormatter::format($entry->repeatCount), attributes: ['title' => 'Occurrences']) ?>
+                            <?= Badge::html('×' . CountFormatter::format($entry->repeatCount), attributes: ['data-tooltip' => 'Occurrences']) ?>
                         <?php endif; ?>
                     </td>
                     <td class="data-table__fit data-table__muted">
@@ -147,7 +147,7 @@ foreach (EventDomain::cases() as $domain) {
                                 <dt>Task</dt>
                                 <dd><?= Badge::html('Task #' . (int) $entry->jobId, BadgeTone::Accent, icon: Icon::Tasks, attributes: [
                                     'href' => AppLink::url(AppDestination::Tasks, query: ['job' => $entry->jobId]),
-                                    'title' => 'Open this task in the task monitor',
+                                    'data-tooltip' => 'Open this task in the task monitor',
                                 ], tag: 'a') ?></dd>
                             <?php endif; ?>
                         </dl>

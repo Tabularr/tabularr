@@ -22,6 +22,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Json\JsonErrorText;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Stored JSON warnings identify the record before a boundary consumes its fallback. */
 final class StoredJsonDiagnosticsTest extends TestCase
@@ -66,7 +67,7 @@ final class StoredJsonDiagnosticsTest extends TestCase
             /** @var array<string, array<string, list<string>>> $lists */
             $lists = $data['detailTextLists'];
             self::assertSame([], $lists['media_manager']['genres']);
-            return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, $data);
+            return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, $data);
         });
         $reflection = new \ReflectionClass(MediaDetailController::class);
         $controller = $reflection->newInstanceWithoutConstructor();

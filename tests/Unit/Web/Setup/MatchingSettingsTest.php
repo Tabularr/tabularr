@@ -7,8 +7,8 @@ namespace Tests\Unit\Web\Setup;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Utils\SettingsPath;
 use App\Web\Setup\MatchingSettings;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The comparison of the apps' matching settings in Setup, and the guide that holds the same answers. */
 final class MatchingSettingsTest extends TestCase
@@ -221,6 +221,6 @@ final class MatchingSettingsTest extends TestCase
     /** @param list<string> $connectedTypes */
     private function render(array $connectedTypes): string
     {
-        return (new ViewRenderer(self::ROOT . '/src/Web/Views'))->render('partials/setup/matching-settings.php', ['connectedTypes' => $connectedTypes]);
+        return (new CheckedViewRenderer(self::ROOT . '/src/Web/Views'))->render('partials/setup/matching-settings.php', ['connectedTypes' => $connectedTypes]);
     }
 }

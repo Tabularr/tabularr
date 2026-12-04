@@ -187,8 +187,8 @@ export function markAlertSteps(root = managerRoot()) {
         } else {
             button.dataset.alertNote = note;
         }
-        const lines = String(button.title || "").split("\n").filter((line) => line !== "" && line !== before);
-        button.title = [note, ...lines].filter((line) => line !== "").join("\n");
+        const lines = String(button.dataset.tooltip || "").split("\n").filter((line) => line !== "" && line !== before);
+        button.dataset.tooltip = [note, ...lines].filter((line) => line !== "").join("\n");
     });
     const more = root.querySelector("[data-subtitle-more]");
     if (more instanceof HTMLElement) {

@@ -29,7 +29,7 @@ $oobAttr = !empty($oob) ? ' hx-swap-oob="true"' : '';
     <span id="topbar-lock"<?= $oobAttr ?> hidden></span>
 <?php else: ?>
     <a id="topbar-lock"<?= $oobAttr ?> href="<?= ViewEscape::escape(LibraryAccessLink::url()) ?>" class="topbar-lock"
-       title="Library Access is read only. Open general settings">
+       data-tooltip="Library Access is read only. Open general settings">
         <i class="<?= Icon::Locked->classes() ?> topbar-lock-icon" aria-hidden="true"></i>
         <span class="topbar-lock-text">Read only</span>
         <span class="sr-only">Library Access is read only. Open general settings</span>

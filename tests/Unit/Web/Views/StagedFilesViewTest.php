@@ -17,10 +17,10 @@ use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Web\Presenters\StagedFilesPresenter;
 use App\Web\Presenters\StagedFilesQuery;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Staged files page renders every row with the same four controls, plays an output by
@@ -180,8 +180,8 @@ final class StagedFilesViewTest extends TestCase
 
         $path = htmlspecialchars(PathNormalizer::forDisplay($season . '/Show S01E03.mkv'), ENT_QUOTES);
         self::assertMatchesRegularExpression(
-            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv">Show S01E03\.mkv</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
-            . 'data-copy-text="' . preg_quote($path, '~') . '" title="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
+            '~<span class="copy-slot"><span class="sf-out-name" title="Show S01E03\.mkv" data-title-value>Show S01E03\.mkv</span><button type="button" class="copy-slot__button" data-action="clipboard\.copy"\s+'
+            . 'data-copy-text="' . preg_quote($path, '~') . '" data-tooltip="Copy the full path" aria-label="Copy the full path of Show S01E03\.mkv">~',
             $html,
         );
         self::assertStringNotContainsString('.tmp/', $html, 'a temp path never reaches the page');
@@ -416,7 +416,7 @@ final class StagedFilesViewTest extends TestCase
         $trash->method('unavailableReason')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/gone/') ? 'The folder /gone is not reachable.' : '');
         $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($rows, [], $beingAccepted, $query);
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/staged-files-content.php', ['staged' => $staged]);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/staged-files-content.php', ['staged' => $staged]);
     }
 
     /**

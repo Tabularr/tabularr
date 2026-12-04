@@ -11,6 +11,7 @@ use App\Core\Files\LongNamePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
@@ -45,6 +46,14 @@ class SidecarFiles
 
     /** The characters that may follow a video's stem in its sidecar's name. */
     public const array SEPARATORS = ['.', '-', '_', ' '];
+
+    /**
+     * The rows this process wrote down that no step has settled, followed, or handed over yet,
+     * which {@see release()} settles or hands over.
+     *
+     * @var array<int, true>
+     */
+    private array $open = [];
 
     public function __construct(
         private readonly FileTransfer              $fileTransfer,
@@ -117,7 +126,9 @@ class SidecarFiles
      * filter or by the choice of one file, must not rename the sidecar away from it either. Which
      * video owns a sidecar is read from the folder on disk, as {@see sidecarNames()} reads it, so
      * each folder that holds a path that is not a video is listed once. A folder that cannot be
-     * listed keeps its paths, because nothing is left out on a guess.
+     * listed keeps its paths, because nothing is left out on a guess. The files in a video's
+     * `.trickplay` folder and in its folder in `Subs` are left out too, because the folder follows
+     * the video whole.
      *
      * @param list<string> $paths
      * @return list<string>
@@ -139,12 +150,42 @@ class SidecarFiles
                 $stemsByFolder[$directory] = self::videoStems($directory);
             }
             $stems = $stemsByFolder[$directory];
-            if ($stems === null || !self::hasOwner($name, $stems)) {
+            if (($stems === null || !self::hasOwner($name, $stems)) && !self::inOwnFolder($normalized, $stemsByFolder)) {
                 $kept[] = $path;
             }
         }
 
         return $kept;
+    }
+
+    /**
+     * Whether `$path` lies in a video's `.trickplay` folder or in its folder in `Subs`, which follow
+     * the video whole, as {@see folderMoves()} names them. A folder that two videos of its name
+     * share follows neither, as there, so its files stay a run's own.
+     *
+     * @param array<string, array<string, int>|null> $stemsByFolder the folders listed so far, which this adds to
+     */
+    private static function inOwnFolder(string $path, array &$stemsByFolder): bool
+    {
+        $folder = dirname($path);
+        for ($level = 0; $level <= self::FOLDER_LEVELS && $folder !== dirname($folder); $level++, $folder = dirname($folder)) {
+            $name = basename($folder);
+            $isTrickplay = strlen($name) > strlen(self::TRICKPLAY) && str_ends_with($name, self::TRICKPLAY);
+            $isInSubs = strtolower(basename(dirname($folder))) === self::SUBS;
+            if (!$isTrickplay && !$isInSubs) {
+                continue;
+            }
+            $videoFolder = $isTrickplay ? dirname($folder) : dirname($folder, 2);
+            if (!array_key_exists($videoFolder, $stemsByFolder)) {
+                $stemsByFolder[$videoFolder] = self::videoStems($videoFolder);
+            }
+            $stem = $isTrickplay ? substr($name, 0, -strlen(self::TRICKPLAY)) : $name;
+            if (($stemsByFolder[$videoFolder][$stem] ?? 0) === 1) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -357,7 +398,8 @@ class SidecarFiles
     /**
      * The folders of a video's own that follow it to `$newVideoPath`: one named as the video with
      * `.trickplay` after it, and one named as the video in `Subs`. A folder that another video of this
-     * name shares stays, and so does a link.
+     * name shares stays, and so does a link and a folder whose path would not change, as for a video
+     * that keeps its stem.
      *
      * @param bool $isShared Whether another video had this name when the run began.
      * @return list<SidecarMove>
@@ -373,7 +415,13 @@ class SidecarFiles
         foreach (self::ownFolders($videoPath) as $folder => $subs) {
             $stem = self::stem(basename($newVideoPath));
             $newFolder = $subs === '' ? dirname($newVideoPath) : PathNormalizer::join(dirname($newVideoPath), self::subsFolder(dirname($newVideoPath)) ?? $subs);
-            $moves[] = new SidecarMove((string) $folder, PathNormalizer::join($newFolder, $subs === '' ? $stem . self::TRICKPLAY : $stem), true);
+            $newPath = PathNormalizer::join($newFolder, $subs === '' ? $stem . self::TRICKPLAY : $stem);
+            // Windows keeps no folder name that ends in a dot or a space, as a stem a cut ends in
+            // `...` would give the folder in Subs, so there that folder stays rather than lose its
+            // name. Linux and macOS keep such a name, so the folder follows the video there.
+            if ($newPath !== (string) $folder && (!HostPlatform::current()->isWindows() || rtrim(basename($newPath), '. ') === basename($newPath))) {
+                $moves[] = new SidecarMove((string) $folder, $newPath, true);
+            }
         }
         $listed = $moves === [] ? null : $this->folderNames(dirname($videoPath))->log($this->resultHandler, __METHOD__);
         $shared = $listed !== null && ($listed->isFailure() || array_any(
@@ -478,6 +526,19 @@ class SidecarFiles
             @FolderListing::scan(WindowsLongPath::forPhp($directory)) ?: [],
             static fn(string $name): bool => strtolower($name) === self::SUBS && is_dir(WindowsLongPath::forPhp(PathNormalizer::join($directory, $name))) && !is_link(WindowsLongPath::forPhp(PathNormalizer::join($directory, $name))),
         );
+    }
+
+    /**
+     * The name a report shows for the sidecar of `$move`, at its new path or with `$old` at its old
+     * one: its file name, or for a folder in `Subs` that folder's name with `Subs/` before it,
+     * because a folder in `Subs` has exactly the video's name and would read as the video.
+     */
+    public static function shownName(SidecarMove $move, bool $old = false): string
+    {
+        $path = $old ? $move->oldPath : $move->newPath;
+        $parent = basename(dirname($path));
+
+        return $move->isFolder && strtolower($parent) === self::SUBS ? $parent . '/' . basename($path) : basename($path);
     }
 
     /** The `Subs` folder a sidecar folder left, or null where it was beside its video. */
@@ -589,6 +650,7 @@ class SidecarFiles
             return Result::databaseFailure('The sidecars of ' . basename($oldVideoPath) . ' could not be written down before the rename')
                 ->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
+        $this->open[$written->getValue()] = true;
 
         return $written;
     }
@@ -606,6 +668,7 @@ class SidecarFiles
         if ($owed < 1) {
             return;
         }
+        unset($this->open[$owed]);
         // A row the database did not give back stays, and the run after this process moves what it still owes.
         $found = $this->owedMoves->find($owed)->log($this->resultHandler, __METHOD__);
         if ($found->isFailure()) {
@@ -618,6 +681,12 @@ class SidecarFiles
         $left = [];
         $listed = [];
         foreach ($row->moves as $move) {
+            if ($move->isFolder) {
+                if (self::isFolderAt($move->oldPath) && !$this->isTaken($move)) {
+                    $left[] = $move->oldPath;
+                }
+                continue;
+            }
             $folder = dirname($move->oldPath);
             $listed[$folder] ??= $this->folderNames($folder)->log($this->resultHandler, __METHOD__);
             if ($listed[$folder]->isSuccess() && in_array(basename($move->oldPath), $listed[$folder]->getValue(), true) && !$this->isTaken($move)) {
@@ -637,6 +706,51 @@ class SidecarFiles
     }
 
     /**
+     * The moves of the row `$owed` that are made already, read before the task renames any sidecar
+     * itself: the sidecar is gone from its old name and is at its new one. Sonarr and Radarr rename
+     * the files they know of with the video, so after a media manager's rename these are the
+     * sidecars it moved, whose library rows the task then has follow them. 0 names nothing, and a
+     * row the database did not give back has none.
+     *
+     * @return list<SidecarMove>
+     */
+    public function madeElsewhere(int $owed): array
+    {
+        $found = $owed > 0 ? $this->owedMoves->find($owed)->log($this->resultHandler, __METHOD__) : null;
+        $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
+        if ($row === null) {
+            return [];
+        }
+        $listed = [];
+        $made = [];
+        foreach ($row->moves as $move) {
+            if ($move->isFolder) {
+                if (!self::isFolderAt($move->oldPath) && self::isFolderAt($move->newPath)) {
+                    $made[] = $move;
+                }
+                continue;
+            }
+            foreach ([dirname($move->oldPath), dirname($move->newPath)] as $folder) {
+                $listed[$folder] ??= $this->folderNames($folder)->log($this->resultHandler, __METHOD__);
+            }
+            $old = $listed[dirname($move->oldPath)];
+            $new = $listed[dirname($move->newPath)];
+            // A name another case of it answers for does not count, so only the folder's own listing decides.
+            if ($old->isSuccess() && $new->isSuccess() && !in_array(basename($move->oldPath), $old->getValue(), true) && in_array(basename($move->newPath), $new->getValue(), true)) {
+                $made[] = $move;
+            }
+        }
+
+        return $made;
+    }
+
+    /** Whether a real folder, not a link to one, is at the path. */
+    private static function isFolderAt(string $path): bool
+    {
+        return is_dir(WindowsLongPath::forPhp($path)) && !is_link(WindowsLongPath::forPhp($path));
+    }
+
+    /**
      * Deletes what {@see writeDown()} or {@see writeDownMoves()} wrote, once the video kept its
      * name, or once its sidecars followed it as {@see followed()} checks. 0 names nothing. A row
      * that cannot be deleted is logged and stays, and the next run finds each of its sidecars
@@ -644,6 +758,7 @@ class SidecarFiles
      */
     public function settle(int $owed): void
     {
+        unset($this->open[$owed]);
         if ($owed > 0) {
             $this->owedMoves->delete($owed)->log($this->resultHandler, __METHOD__);
         }
@@ -656,9 +771,40 @@ class SidecarFiles
      */
     public function handOver(int $owed): void
     {
+        unset($this->open[$owed]);
         if ($owed > 0) {
             $this->owedMoves->handOver($owed)->log($this->resultHandler, __METHOD__);
         }
+    }
+
+    /**
+     * Settles or hands over the row `$owed` in the `finally` of a task that wrote it, when no step
+     * of the task settled, followed, or handed it over, as when the task threw between writing the
+     * moves down and settling them. A video that is still at its old name and not at its new one
+     * never moved, so its row goes, unless `$mayStillMove` says a media manager may still move it.
+     * Any other row goes to the next run of a task that writes files, which moves the sidecars once
+     * the video has its new name, because the worker that threw may go on to other jobs for a long
+     * time, and a row it still held would wait for it to end. A row a step already decided on is
+     * left as that step left it, and 0 names nothing.
+     */
+    public function release(int $owed, bool $mayStillMove = false): void
+    {
+        if (!isset($this->open[$owed])) {
+            return;
+        }
+        $found = $this->owedMoves->find($owed)->log($this->resultHandler, __METHOD__);
+        $row = $found->isSuccess() ? $found->getValue() : null;
+        if ($row === null) {
+            unset($this->open[$owed]);
+
+            return;
+        }
+        $this->resultHandler->log(Result::success(
+            'The rename of ' . basename($row->videoPath) . ' ended before its sidecars were settled, so the next run of a task that changes files finishes them.',
+            LogLevel::Verbose,
+        )->withCategory(LogCategory::forClass(self::class)), __METHOD__);
+        $neverMoved = !$mayStillMove && is_file(WindowsLongPath::forPhp($row->videoPath)) && !is_file(WindowsLongPath::forPhp($row->newVideoPath));
+        $neverMoved ? $this->settle($owed) : $this->handOver($owed);
     }
 
     /**
@@ -698,7 +844,8 @@ class SidecarFiles
         }
 
         $free = [];
-        foreach ($planned->getValue() as $move) {
+        // The video's own folders follow it too, as Rename to Episode Order takes them along.
+        foreach ([...$planned->getValue(), ...$this->folderMoves($oldVideoPath, $newVideoPath)] as $move) {
             if ($this->isTaken($move)) {
                 $this->resultHandler->log(
                     Result::fileSystemFailure('The sidecar ' . $move->oldPath . ' stays, because ' . basename($move->newPath) . ' is taken.', $stayLevel)

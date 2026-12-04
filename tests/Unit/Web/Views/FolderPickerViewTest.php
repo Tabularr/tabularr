@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The folder picker keeps navigation and selection as separate controls.
@@ -16,7 +17,7 @@ final class FolderPickerViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(__DIR__ . '/../../../../src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views');
     }
 
     public function testRowsUseBreadcrumbChevronsAndSeparateSelectionFromNavigation(): void

@@ -30,12 +30,12 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Query\TagEditorQuery;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RemoteTagPushFixture;
 use Tests\Support\TagSyncFixture;
 use Tests\Support\TitleTagControllerState;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * {@see TitleTagEditorController} over the real tag, group, link and review services and the
@@ -98,7 +98,7 @@ final class TitleTagEditorControllerTest extends TestCase
                 new ResultHandler($logger),
             ),
             $fixture->settings,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $csrf,
             $publisher,
             new ResultHandler($logger),

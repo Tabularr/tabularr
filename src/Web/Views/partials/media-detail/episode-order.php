@@ -26,7 +26,7 @@ if ($panels === []) {
 }
 ?>
 <div class="media-detail__order-choices" hx-get="/partials/title/<?= (int) $titleId ?>/episode-order" hx-trigger="episodeOrderUsed from:body" hx-target="this" hx-swap="outerHTML">
-    <p class="media-detail__order-now"><button type="button" class="btn btn--link" data-action="media-panel.order-choices" title="Show the choices"><?= ViewEscape::escape(implode('. ', array_map(static fn(EpisodeOrderPanel $panel): string => $panel->now(), $panels))) ?>.</button></p>
+    <p class="media-detail__order-now"><button type="button" class="btn btn--link" data-action="media-panel.order-choices" data-tooltip="Show the choices"><?= ViewEscape::escape(implode('. ', array_map(static fn(EpisodeOrderPanel $panel): string => $panel->now(), $panels))) ?>.</button></p>
     <div class="media-detail__order-set">
         <div class="media-detail__order-forms">
             <?php foreach ($panels as $panel): ?>

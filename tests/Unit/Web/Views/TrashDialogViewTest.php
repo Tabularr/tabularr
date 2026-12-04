@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Web\Presenters\ModalArt;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Pins what the Delete dialog draws, since its form posts exactly the controls it renders.
@@ -221,7 +221,7 @@ final class TrashDialogViewTest extends TestCase
             'value' => $value, 'label' => $label, 'enabled' => true, 'reason' => '', 'help' => '', 'sourceLabel' => $label,
         ];
 
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-trash.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/ctx-dialog-trash.php', [
             'selection' => ['files' => [1], 'folders' => [], 'titles' => [7]],
             'description' => $description,
             'operationModeData' => ['mode' => $mode, 'options' => [$option('files', 'Files'), $option('folders', 'Folders'), $option('titles', 'Titles')]],

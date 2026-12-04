@@ -193,8 +193,8 @@ final readonly class UiControls
     }
 
     /**
-     * Each `btn` button that shows only an icon, by the name its static `aria-label` or `title`
-     * gives it, with the glyph of its icon: a Font Awesome class in its content, or an `Icon`
+     * Each `btn` button that shows only an icon, by the name its static `aria-label`, `title`, or
+     * `data-tooltip` gives it, with the glyph of its icon: a Font Awesome class in its content, or an `Icon`
      * case `$iconGlyphs` names. A toggle and a tab are not buttons. A name two icons draw in one
      * source has an empty glyph, and so has one that different sources draw differently, because
      * a page cannot say which the reader meets.
@@ -212,7 +212,7 @@ final readonly class UiControls
                 continue;
             }
             $name = '';
-            foreach (['aria-label', 'title'] as $attribute) {
+            foreach (['aria-label', 'title', 'data-tooltip'] as $attribute) {
                 if ($name === '' && preg_match('/\b' . $attribute . '="([^"<$\'`]*)"/', $attributes, $value) === 1) {
                     $name = self::name(html_entity_decode($value[1], ENT_QUOTES | ENT_HTML5));
                 }

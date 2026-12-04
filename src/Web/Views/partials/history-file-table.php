@@ -9,6 +9,7 @@ use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\HiddenLine;
 use App\Web\Presenters\LibraryAccessLink;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -84,7 +85,7 @@ require __DIR__ . '/_path-display.php';
 
 // Compare opens the two versions it sits between in the compare dialog, over this one.
 $compareButton = static fn(int $beforeId, int $afterId, string $title): string => '<button type="button" class="btn btn--xs btn--quiet"'
-    . ' title="' . ViewEscape::escape($title) . '"'
+    . ' data-tooltip="' . ViewEscape::escape($title) . '"'
     . ' hx-get="/partials/files/' . (int) $beforeId . '/compare/' . (int) $afterId . '"'
     . ' hx-target="#task-log-modal-anchor" hx-swap="innerHTML">'
     . Icon::CompareVersions->html() . '<span>Compare</span></button>';
@@ -92,7 +93,7 @@ $compareButton = static fn(int $beforeId, int $afterId, string $title): string =
 <div class="history-file-head">
     <?php // Only the tooltip carries the full path; the crumbs are the last 4 segments,
     // which sit below any mount root and so read the same either way.?>
-    <div class="history-file-crumb" title="<?= ViewEscape::escape($showPath($dir)); ?>">
+    <div class="history-file-crumb"<?= ValueTitle::attribute($showPath($dir)) ?>>
         <i class="<?= Icon::FolderOpen->classes() ?>" aria-hidden="true"></i>
         <?php if ($crumbCount === 0): ?>
             <span class="history-crumb-part history-crumb-part--current">File history</span>
@@ -191,10 +192,10 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                               // icon is on the node, so it carries the label alone.?>
                         <?= Badge::html($statusLabel, BadgeTone::Data); ?>
                         <?php if ($fileId > 0): ?>
-                            <span class="history-v-id history-extra" title="media_files.id">ID: <?= $fileId; ?></span>
+                            <span class="history-v-id history-extra" data-tooltip="media_files.id">ID: <?= $fileId; ?></span>
                         <?php endif; ?>
                         <?php if ($verTimeRel !== '' && $verTimeRel !== '—'): ?>
-                            <span class="history-v-time" title="<?= ViewEscape::escape($verTimeAbs); ?>"><?= ViewEscape::escape($verTimeRel); ?></span>
+                            <span class="history-v-time" data-tooltip="<?= ViewEscape::escape($verTimeAbs) ?>"><?= ViewEscape::escape($verTimeRel); ?></span>
                         <?php endif; ?>
                     </div>
 
@@ -202,10 +203,10 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                         <?php // Version number as a dimmed lead badge, always visible, so
                               // "which is newer" reads without opening Details.?>
                         <?= Badge::html('v' . number_format($versionNumber)); ?>
-                        <span class="history-v-title<?= $isLive ? '' : ' history-v-title--gone'; ?>" title="<?= ViewEscape::escape($filename); ?>"><?= ViewEscape::escape($displayTitle); ?></span>
+                        <span class="history-v-title<?= $isLive ? '' : ' history-v-title--gone'; ?>"<?= ValueTitle::attribute($filename) ?>><?= ViewEscape::escape($displayTitle); ?></span>
                     </div>
 
-                    <div class="history-v-filename" title="<?= ViewEscape::escape($filename); ?>"><?= ViewEscape::escape($filename); ?></div>
+                    <div class="history-v-filename"<?= ValueTitle::attribute($filename) ?>><?= ViewEscape::escape($filename); ?></div>
 
                     <?php if ($tags !== []): ?>
                         <div class="history-v-tags history-extra">
@@ -221,7 +222,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                             <?= Badge::html(strtoupper($ext), BadgeTone::Muted, small: true); ?>
                         <?php endif; ?>
                         <?php if ($mtimeAbs !== '' && $mtimeAbs !== '—'): ?>
-                            <span title="Modified <?= ViewEscape::escape($mtimeAbs); ?>"><i class="<?= Icon::TimeOutline->classes() ?>" aria-hidden="true"></i><?= ViewEscape::escape($mtimeAbs); ?></span>
+                            <span data-tooltip="Modified <?= ViewEscape::escape($mtimeAbs); ?>"><i class="<?= Icon::TimeOutline->classes() ?>" aria-hidden="true"></i><?= ViewEscape::escape($mtimeAbs); ?></span>
                         <?php endif; ?>
                         <?php // Why this version ended, and who ended it. It reads "Replaced by
                               // Remove Subtitles in Other Languages", rather than a ucfirst()'d
@@ -238,7 +239,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                         <?php if ($previewKind !== '' || $showRestore || $compareAfter > 0): ?>
                             <span class="history-v-actions">
                                 <?php if ($previewKind === 'live'): ?>
-                                    <button type="button" class="btn btn--xs btn--quiet btn--icon" title="<?= ViewEscape::escape($previewTitle); ?>" aria-label="<?= ViewEscape::escape($previewTitle); ?>"
+                                    <button type="button" class="btn btn--xs btn--quiet btn--icon" data-tooltip="<?= ViewEscape::escape($previewTitle) ?>" aria-label="<?= ViewEscape::escape($previewTitle); ?>"
                                             data-action="preview.open"
                                             data-file-id="<?= $fileId; ?>"
                                             data-ext="<?= ViewEscape::escape($ext); ?>"
@@ -246,7 +247,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                                         <i class="<?= ViewEscape::escape($previewIcon); ?>" aria-hidden="true"></i>
                                     </button>
                                 <?php elseif ($previewKind === 'trashed'): ?>
-                                    <button type="button" class="btn btn--xs btn--quiet btn--icon" title="<?= ViewEscape::escape($previewTitle); ?>" aria-label="<?= ViewEscape::escape($previewTitle); ?>"
+                                    <button type="button" class="btn btn--xs btn--quiet btn--icon" data-tooltip="<?= ViewEscape::escape($previewTitle) ?>" aria-label="<?= ViewEscape::escape($previewTitle); ?>"
                                             data-action="preview.open-trashed-version"
                                             data-file-id="<?= $fileId; ?>"
                                             data-ext="<?= ViewEscape::escape($ext); ?>"
@@ -256,7 +257,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                                 <?php endif; ?>
                                 <?php if ($showRestore && $canRestore): ?>
                                     <button type="button" class="btn btn--xs btn--quiet"
-                                            title="<?= ViewEscape::escape($restoreTitle); ?>"
+                                            data-tooltip="<?= ViewEscape::escape($restoreTitle) ?>"
                                             hx-post="/ui/files/<?= $fileId; ?>/restore"
                                             hx-swap="none"
                                             hx-confirm="Restore this version of <?= ViewEscape::escape($filename); ?>?"
@@ -275,7 +276,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                                           // tooltip that is the only thing this button is here to
                                           // say. No hx-post, so pressing it does nothing.?>
                                     <button type="button" class="btn btn--xs btn--quiet" aria-disabled="true"
-                                            title="<?= ViewEscape::escape($restoreTitle); ?>">
+                                            data-tooltip="<?= ViewEscape::escape($restoreTitle) ?>">
                                         <i class="<?= Icon::RestoreVersion->classes() ?>" aria-hidden="true"></i>
                                         <span>Restore</span>
                                     </button>
@@ -286,7 +287,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                             </span>
                         <?php endif; ?>
                         <?php if (!$isLive && ($fateLabel !== '' || $deletedRel !== '—')): ?>
-                            <span class="history-v-reason" title="<?= ViewEscape::escape($fateDetail !== '' ? $fateDetail : $deletedAbs); ?>">
+                            <span class="history-v-reason" data-tooltip="<?= ViewEscape::escape($fateDetail !== '' ? $fateDetail : $deletedAbs) ?>">
                                 <i class="<?= ViewEscape::escape($statusIcon); ?>" aria-hidden="true"></i>
                                 <?= ViewEscape::escape($fateLabel !== '' ? $fateLabel : 'Removed'); ?>
                             </span>
@@ -294,11 +295,11 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                                 <span class="history-v-reason">No copy was kept</span>
                             <?php endif; ?>
                             <?php if ($replacedByJob > 0): ?>
-                                <span class="history-v-num history-extra" title="task_job_id">Job: <?= $replacedByJob; ?></span>
+                                <span class="history-v-num history-extra" data-tooltip="task_job_id">Job: <?= $replacedByJob; ?></span>
                             <?php endif; ?>
                             <?php // Details words the stored reason, and its tooltip keeps the raw value for debugging.?>
                             <?php if ($deletedReasonText !== ''): ?>
-                                <span class="history-v-num history-extra" title="media_files.deleted_reason: <?= ViewEscape::escape($deletedReason); ?>">Reason: <?= ViewEscape::escape($deletedReasonText); ?></span>
+                                <span class="history-v-num history-extra" data-tooltip="media_files.deleted_reason: <?= ViewEscape::escape($deletedReason); ?>">Reason: <?= ViewEscape::escape($deletedReasonText); ?></span>
                             <?php endif; ?>
                         <?php endif; ?>
                     </div>
@@ -338,14 +339,14 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                                 <?= $compareButton($tCompareBefore, Cast::toInt($task['compare_after'] ?? 0) ?: $fileId, Cast::toString($task['compare_title'] ?? '')) ?>
                             <?php endif; ?>
                             <?php if ($tJobId > 0): ?>
-                                <span class="history-v-num history-extra" title="task_job_id">Job: <?= $tJobId; ?></span>
+                                <span class="history-v-num history-extra" data-tooltip="task_job_id">Job: <?= $tJobId; ?></span>
                             <?php endif; ?>
                             <?php if ($tCreatedRel !== '' && $tCreatedRel !== '—'): ?>
-                                <span class="history-v-time" title="<?= ViewEscape::escape($tCreatedAbs); ?>"><?= ViewEscape::escape($tCreatedRel); ?></span>
+                                <span class="history-v-time" data-tooltip="<?= ViewEscape::escape($tCreatedAbs) ?>"><?= ViewEscape::escape($tCreatedRel); ?></span>
                             <?php endif; ?>
                         </div>
                         <?php if ($tSummary !== ''): ?>
-                            <div class="history-v-summary" title="<?= ViewEscape::escape($tSummary); ?>"><?= ViewEscape::escape($tSummary); ?></div>
+                            <div class="history-v-summary"<?= ValueTitle::attribute($tSummary) ?>><?= ViewEscape::escape($tSummary); ?></div>
                         <?php endif; ?>
                         <?php if ($tDescription !== ''): ?>
                             <div class="history-v-task-desc history-extra"><?= ViewEscape::escape($tDescription); ?></div>

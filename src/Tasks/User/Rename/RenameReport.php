@@ -8,6 +8,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Library\Rename\RenameRules;
 use App\Library\Rename\RenameTargetName;
+use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -84,7 +85,7 @@ final class RenameReport
         }
 
         return $report->withDetail(FileReportDetail::tags(self::SIDECARS, array_map(
-            static fn(SidecarMove $move): array => ['text' => basename($move->newPath), 'title' => 'From ' . basename($move->oldPath)],
+            static fn(SidecarMove $move): array => ['text' => SidecarFiles::shownName($move), 'title' => 'From ' . SidecarFiles::shownName($move, old: true)],
             $moves,
         ), FileReportTagTone::Changed));
     }
