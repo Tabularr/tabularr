@@ -988,7 +988,7 @@ final class AppStartSurfaceDeploymentTest extends TestCase
             . 'plugin window procedure, so the callback has to hand it to another thread first.',
         );
         self::assertStringContainsString('.run_on_main_thread(move || {', $callback);
-        self::assertStringContainsString('answer_a_second_launch(&handle, true)', $callback);
+        self::assertStringContainsString('answer_a_second_launch(&handle, front_first)', $callback);
 
         foreach (['open_window(', 'open_window_at(', 'build_window('] as $builds) {
             self::assertStringNotContainsString(
@@ -1001,14 +1001,17 @@ final class AppStartSurfaceDeploymentTest extends TestCase
     }
 
     /**
-     * A second launch from the Start menu or the desktop icon brings the open window forward on
-     * every system, and opens a window only when none is open, as the tray's Open does.
+     * On Windows every launch opens another window, from the Start menu, the desktop icon, the
+     * taskbar's New Window, or Shift+click on the taskbar button, as Chrome, Edge, and File
+     * Explorer do, and only the tray's Open, which passes --focus, brings the open window forward.
+     * On Linux and macOS a launch brings the open window forward, as their docks and app menus do
+     * for a running program.
      *
-     * Read as a request for another window, it opened a second window exactly over the first, on
-     * the home page, which looked like the first window losing its page. The tray's New Window,
-     * Ctrl+N, and a link that opens in a new window stay the ways to get a second window.
+     * A launch that brought the open window forward on Windows left Shift+click on the taskbar
+     * button unable to open a second window, which a Windows user expects of a program with
+     * several windows.
      */
-    public function testASecondLaunchBringsTheOpenWindowForwardOnEverySystem(): void
+    public function testALaunchOpensAnotherWindowOnWindowsAndShowsTheAppElsewhere(): void
     {
         $main = $this->codeOnly($this->read('desktop/src/main.rs'), 'single_instance::init');
         $begin = strpos($main, 'fn what_a_later_launch_asks(');
@@ -1017,9 +1020,49 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertIsInt($end);
         $reading = substr($main, $begin, $end - $begin);
 
-        self::assertFalse(str_contains($main, 'AnotherWindow'), 'A later launch can still ask for another window.');
-        self::assertFalse(str_contains($reading, 'target_os = "macos"'), 'A later launch is read differently on one system.');
-        self::assertStringEndsWith('LaterLaunch::ShowTheApp', rtrim($reading), 'A plain later launch does not show the app.');
+        self::assertStringContainsString('const A_LAUNCH_OPENS_ANOTHER_WINDOW: bool = cfg!(windows);', $main, 'A plain launch opens another window on some other set of systems than Windows alone.');
+        self::assertStringContainsString(
+            "if opens_another_window && !launch.focus {\n        return LaterLaunch::AnotherWindow;\n    }",
+            $reading,
+            'A plain later launch on Windows no longer opens another window, or the tray\'s Open opens one too.',
+        );
+        self::assertStringEndsWith('LaterLaunch::ShowTheApp', rtrim($reading), 'A later launch that is no request for another window does not show the app.');
+        self::assertStringContainsString('what_a_later_launch_asks(argv, A_LAUNCH_OPENS_ANOTHER_WINDOW)', $main, 'The launch is read for some system other than the one it runs on.');
+        self::assertStringContainsString('LaterLaunch::AnotherWindow => false,', $main, 'A request for another window fronts the open one first.');
+    }
+
+    /**
+     * Windows' tray icon and the menu a right-click on the taskbar button opens each offer New
+     * Window, as the Linux and macOS trays and a Windows browser's menus do. Each starts the window's
+     * program with no argument, which on Windows opens another window.
+     */
+    public function testTheWindowsTrayAndTaskbarMenuOfferNewWindow(): void
+    {
+        $tray = $this->codeOnly($this->read('deploy/windows/shell/tray/TrayIcon.cs'), 'OpenNewWindow');
+        self::assertStringContainsString('menu.Items.Add("New Window").Click += delegate { OpenNewWindow(); };', $tray, 'The Windows tray icon has no New Window item.');
+        $begin = strpos($tray, 'private void OpenNewWindow()');
+        self::assertIsInt($begin, 'The tray\'s New Window runs no method this gate can find.');
+        self::assertStringContainsString('if (!StartShell(""))', substr($tray, $begin, 200), 'The tray\'s New Window passes an argument, and only a launch with none opens another window.');
+
+        $main = $this->codeOnly($this->read('desktop/src/main.rs'), 'jump_list');
+        $jumpList = $this->codeOnly($this->read('desktop/src/jump_list.rs'), 'NEW_WINDOW_TITLE');
+        self::assertStringContainsString('pub const NEW_WINDOW_TITLE: &str = "New Window";', $jumpList);
+        self::assertStringContainsString('link.SetArguments(&HSTRING::new())?;', $jumpList, 'The taskbar menu\'s New Window passes an argument, and only a launch with none opens another window.');
+        self::assertStringContainsString('list.AddUserTasks(', $jumpList);
+        self::assertStringContainsString('list.SetAppID(&HSTRING::from(app_id))?;', $jumpList, 'The taskbar menu is written under some id other than the app\'s.');
+
+        // The process takes the Start menu shortcut's id before its first window, because a window's
+        // taskbar button takes the id the process has when the window opens, and the jump list shows
+        // only on a button with the id it was written under.
+        $setup = substr($main, (int) strpos($main, '.setup(move |app| {'));
+        $takes = strpos($setup, 'jump_list::take_the_app_id(&app_id);');
+        $first = strpos($setup, 'build_window(app.handle(), FIRST_WINDOW, selftest)');
+        self::assertIsInt($takes, 'The window process takes no taskbar id of its own.');
+        self::assertIsInt($first);
+        self::assertLessThan($first, $takes, 'The first window opens before the process takes the taskbar id, so its button lacks the menu.');
+        self::assertStringContainsString('let app_id = app.config().identifier.clone();', $setup);
+        self::assertStringContainsString('"identifier": "com.tabularr.tabularr.shell"', $this->read('desktop/tauri.conf.json'));
+        self::assertStringContainsString('AppUserModelID: "com.tabularr.tabularr.shell"', $this->read('deploy/windows/installer/tabularr.iss'), 'The Start menu shortcut declares another id than the window takes, so a pinned button and the window part.');
     }
 
     /**

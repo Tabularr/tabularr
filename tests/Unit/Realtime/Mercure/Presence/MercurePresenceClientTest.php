@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Http\MercureCurlScript;
 use Tests\Support\Net\FixedPortSocketTable;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Configuration-gating for the presence client. The live HTTP round-trip against
@@ -29,6 +30,8 @@ use Tests\Support\Net\FixedPortSocketTable;
  */
 final class MercurePresenceClientTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     protected function setUp(): void
     {
         MercureCurlScript::reset();
@@ -40,9 +43,9 @@ final class MercurePresenceClientTest extends TestCase
         PerfTrace::end();
     }
 
-    private function client(string $url = 'http://127.0.0.1/hub/', ?SettableMonotonicClock $clock = null): MercurePresenceClient
+    private function client(string $url = 'http://127.0.0.1/hub/', ?SettableMonotonicClock $clock = null, ?string $trustedRoots = ''): MercurePresenceClient
     {
-        return new MercurePresenceClient(new MercureSettings($url, null, 'pub-key', true, subscriberKey: 'sub-key'), new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)), $clock ?? new SettableMonotonicClock());
+        return new MercurePresenceClient(new MercureSettings($url, null, 'pub-key', true, subscriberKey: 'sub-key'), new \App\Core\Net\ServerPortCheck(new \App\Core\Net\PortHolder(null)), $clock ?? new SettableMonotonicClock(), $trustedRoots);
     }
 
     /** Presence authorization uses the subscriber key and an encoded topic segment. */
@@ -196,6 +199,29 @@ final class MercurePresenceClientTest extends TestCase
         self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1], 'A handle younger than the interval is kept.');
         self::assertNotSame(MercureCurlScript::$handles[1], MercureCurlScript::$handles[2], 'A handle as old as the interval resumes its TLS session.');
         self::assertSame(MercureCurlScript::$handles[2], MercureCurlScript::$handles[3], 'The new handle is kept for its own interval.');
+    }
+
+    /**
+     * The presence client replaces its handle as soon as the file of trusted roots is written
+     * again, however young the handle is, for the reason the publisher's test gives.
+     */
+    public function testTheHandleIsReplacedWhenTheTrustedRootsFileIsWrittenAgain(): void
+    {
+        $roots = $this->createTemporaryFile('trusted-roots', SystemCertificateStore::TRUSTED_ROOTS_FILE);
+        file_put_contents($roots, "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n");
+        MercureCurlScript::$responses = array_fill(0, 3, ['body' => '{"subscriptions":[]}', 'error' => '', 'code' => 200]);
+        $clock = new SettableMonotonicClock();
+        $client = $this->client('https://example.test/hub', $clock, $roots);
+
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+        $clock->advance(1.0);
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+        file_put_contents($roots, "-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n");
+        $clock->advance(1.0);
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+
+        self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1], 'A handle is kept while the file is as it was.');
+        self::assertNotSame(MercureCurlScript::$handles[1], MercureCurlScript::$handles[2], 'A handle resumes its TLS session after a root was removed from the file.');
     }
 
     /** Handle allocation failure returns unknown-presence input without a transfer. */

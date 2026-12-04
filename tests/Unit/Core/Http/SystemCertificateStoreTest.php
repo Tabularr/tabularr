@@ -8,6 +8,7 @@ use App\Core\Http\SystemCertificateStore;
 use App\Core\Platform\HostPlatform;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Tabularr's PHP on Windows trusts the Windows certificate store as well as the shipped
@@ -17,6 +18,8 @@ use PHPUnit\Framework\TestCase;
  */
 final class SystemCertificateStoreTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     /** @return iterable<string, array{string, bool}> */
     public static function systems(): iterable
     {
@@ -145,14 +148,41 @@ final class SystemCertificateStoreTest extends TestCase
             if (!str_contains($source, 'CURLOPT_CA_CACHE_TIMEOUT, SystemCertificateStore::CA_CACHE_SECONDS')) {
                 $missing[] = substr($file->getPathname(), strlen($root) + 1);
             }
-            if (!str_contains($source, '$now - $this->curlMadeAt < SystemCertificateStore::CA_CACHE_SECONDS')) {
+            if (!str_contains($source, '$now - $this->curlMadeAt < SystemCertificateStore::CA_CACHE_SECONDS')
+                || !str_contains($source, '$rootsStamp === $this->curlRootsStamp')
+            ) {
                 $kept[] = substr($file->getPathname(), strlen($root) + 1);
             }
         }
 
         self::assertGreaterThanOrEqual(2, $found, 'The search found no reused cURL handle, so it checks nothing.');
         self::assertSame([], $missing, 'These reuse a cURL handle without CURLOPT_CA_CACHE_TIMEOUT from SystemCertificateStore::CA_CACHE_SECONDS.');
-        self::assertSame([], $kept, 'These keep a reused cURL handle past SystemCertificateStore::CA_CACHE_SECONDS, so it resumes a TLS session that is not checked against the trusted roots again.');
+        self::assertSame([], $kept, 'These keep a reused cURL handle past SystemCertificateStore::CA_CACHE_SECONDS, or past a new writing of the file of trusted roots, so it resumes a TLS session that is not checked against the trusted roots again.');
+    }
+
+    /**
+     * The stamp of the file of trusted roots changes when the supervisor writes the file again, so a
+     * reused handle that compares it replaces itself within moments of a root being removed from
+     * Windows, rather than up to a minute later at its age. Any other bundle has no stamp, because
+     * nothing writes it while Tabularr runs.
+     */
+    public function testTheTrustedRootsStampChangesWhenTheFileIsWrittenAgain(): void
+    {
+        $file = $this->createTemporaryFile('trusted-roots', SystemCertificateStore::TRUSTED_ROOTS_FILE);
+        file_put_contents($file, "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n");
+        $first = SystemCertificateStore::trustedRootsStamp($file);
+
+        self::assertNotSame('', $first);
+        self::assertSame($first, SystemCertificateStore::trustedRootsStamp(str_replace('/', '\\', $file)), 'A Windows path reads as the same file.');
+        self::assertSame($first, SystemCertificateStore::trustedRootsStamp($file), 'A file nobody wrote again keeps its stamp.');
+
+        file_put_contents($file, "-----BEGIN CERTIFICATE-----\nAA\n-----END CERTIFICATE-----\n");
+        self::assertNotSame($first, SystemCertificateStore::trustedRootsStamp($file), 'A root removed from the file leaves its stamp as it was.');
+
+        unlink($file);
+        self::assertSame('missing', SystemCertificateStore::trustedRootsStamp($file));
+        self::assertSame('', SystemCertificateStore::trustedRootsStamp(dirname($file) . '/cacert.pem'), 'A bundle nothing writes again has a stamp.');
+        self::assertSame('', SystemCertificateStore::trustedRootsStamp(''));
     }
 
     /** The source with its comments and docblocks taken out, so a sentence that names curl_init() is no handle. */
