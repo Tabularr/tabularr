@@ -808,6 +808,9 @@ enum Icon: string
     /** The arrow on a context-menu or combobox entry that opens a submenu. */
     case SubmenuArrow = 'submenu-arrow';
 
+    /** The chevron after the name of a button that opens a menu under it, as each order's name in an Episode Matching card does. */
+    case OpensMenu = 'opens-menu';
+
     /** The chevron that descends into a folder, on folder rows and the folder picker. */
     case ExpandFolder = 'expand-folder';
 
@@ -1645,6 +1648,7 @@ enum Icon: string
             self::Reload            => 'fa-arrow-rotate-right',
             self::Settings          => 'fa-gear',
             self::SubmenuArrow      => 'fa-chevron-right',
+            self::OpensMenu         => 'fa-angle-down',
             self::ExpandFolder      => 'fa-chevron-right',
             self::ExpandRow         => 'fa-chevron-right',
             self::PathSeparator     => 'fa-chevron-right',

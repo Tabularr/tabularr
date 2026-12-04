@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\Web\Config\Icon;
 use App\Web\Presenters\BadgeTone;
@@ -119,7 +120,8 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame([EpisodeOrderWayAction::WritePlexmatch], $ways[1]->actions);
         self::assertSame('TMDB Aired counts 15 seasons differently from TVDB. Those seasons hold 65 of your files. Add an episode group on TMDB with the seasons of TVDB. The next scan then offers it here as an order.', $ways[2]->why());
         self::assertSame([EpisodeOrderWayAction::EpisodeGroups], $ways[2]->actions);
-        self::assertSame('Not offered, because Sonarr manages this series. Sonarr would rename the files back to the numbers of TVDB.', $ways[3]->why());
+        self::assertSame('Sonarr manages this series, so it would rename the files back to the numbers of TVDB.', $ways[3]->why());
+        self::assertSame('Not offered', $ways[3]->mark);
     }
 
     /** A few seasons that differ are named one by one, and a series no manager names can be renamed. */
@@ -145,7 +147,11 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame('Correct the numbers of the 10 episodes on TMDB that Compare Episodes lists. TMDB Aired then fits.', $ways[2]->why());
     }
 
-    /** An order that fits and that Plex offers is the way, set in Plex, and the others are not needed. */
+    /**
+     * An order that fits and that Plex offers is the way, set in Plex, and the others are not
+     * needed. Each says so in a mark beside its name, and the ways that can still run keep their
+     * buttons, so a person who wants the hints or an episode group anyway is not stopped.
+     */
     public function testAnOrderPlexOffersIsTheWayAndTheOthersAreNotNeeded(): void
     {
         $ways = self::fitting(EpisodeOrderLine::OFFERED)->ways();
@@ -154,8 +160,79 @@ final class EpisodeOrderReviewRowTest extends TestCase
         self::assertSame(EpisodeOrderWayState::Best, $ways[0]->state);
         self::assertSame([EpisodeOrderWayAction::UseOrder, EpisodeOrderWayAction::SetInPlex], $ways[0]->actions);
         self::assertSame('TMDB DVD holds all 10 files at their own numbers. Plex then shows every file as the right episode.', $ways[0]->why());
-        self::assertSame(['Not needed once Plex uses TMDB DVD.', 'Not needed, because a TMDB order fits.', 'Not offered, because Sonarr manages this series. Sonarr would rename the files back to the numbers of TVDB.'], array_map(static fn(EpisodeOrderWay $way): string => $way->why(), array_slice($ways, 1)));
+        self::assertSame([
+            'Plex shows the right episodes once it uses TMDB DVD, so the hints would change nothing. They still help while Plex stays on another order.',
+            'A TMDB order already holds every file at its own number.',
+            'Sonarr manages this series, so it would rename the files back to the numbers of TVDB.',
+        ], array_map(static fn(EpisodeOrderWay $way): string => $way->why(), array_slice($ways, 1)));
+        self::assertSame(['Not needed', 'Not needed', 'Not offered'], array_map(static fn(EpisodeOrderWay $way): string => $way->mark, array_slice($ways, 1)));
         self::assertSame([EpisodeOrderWayState::Out, EpisodeOrderWayState::Out, EpisodeOrderWayState::Out], array_map(static fn(EpisodeOrderWay $way): EpisodeOrderWayState => $way->state, array_slice($ways, 1)));
+        self::assertSame([[EpisodeOrderWayAction::WritePlexmatch], [EpisodeOrderWayAction::EpisodeGroups], []], array_map(static fn(EpisodeOrderWay $way): array => $way->actions, array_slice($ways, 1)));
+        self::assertSame('', $ways[0]->mark, 'The best way needs no mark.');
+    }
+
+    /**
+     * Orders that fit as well as the best one but that Plex does not offer are named in the best
+     * way, so a person sees that Tabularr weighed them and that each can still be picked by its
+     * name in the season table.
+     */
+    public function testTheOrdersThatFitAsWellButPlexDoesNotOfferAreNamed(): void
+    {
+        $score = static fn(): EpisodeOrderScore => new EpisodeOrderScore(89, 0, 0, 0, null);
+        $lines = [
+            self::line('Original Production by Seasons', 'alternate:a1', [1 => 89], $score(), best: true, offered: EpisodeOrderLine::OFFERED),
+            self::line('Order for mediaserver', 'alternate:a2', [1 => 89], $score(), offered: EpisodeOrderLine::NOT_OFFERED),
+            self::line('Seasons', 'alternate:a3', [1 => 89], $score(), offered: EpisodeOrderLine::OFFERED),
+            self::line('Absolute', 'alternate:a4', [1 => 89], new EpisodeOrderScore(40, 49, 0, 0, null), offered: EpisodeOrderLine::NOT_OFFERED),
+        ];
+        $one = self::row(EpisodeOrderGroup::Switch, [1 => 89], [...$lines, self::tvdb([1 => 89])])->ways()[0];
+
+        self::assertSame('TMDB Order for mediaserver fits as well, but Plex does not offer it. Click its name in the table to use it in Tabularr instead.', $one->sentences[1]);
+
+        $lines[2] = self::line('Netflix', 'alternate:a3', [1 => 89], $score(), offered: EpisodeOrderLine::NOT_OFFERED);
+        $two = self::row(EpisodeOrderGroup::Switch, [1 => 89], [...$lines, self::tvdb([1 => 89])])->ways()[0];
+
+        self::assertSame('TMDB Order for mediaserver and TMDB Netflix fit as well, but Plex does not offer them. Click a name in the table to use one of them in Tabularr instead.', $two->sentences[1]);
+        self::assertSame(2, count(self::fitting(EpisodeOrderLine::OFFERED)->ways()[0]->sentences), 'No other order fits as well, so nothing more is said.');
+    }
+
+    /**
+     * The season table of the Episode Matching card says how many files each order holds at their
+     * own numbers and whether Plex offers it, so a person sees why the best one wins.
+     */
+    public function testEachOrderOfTheSeasonTableSaysHowManyFilesItHoldsAndWhetherPlexOffersIt(): void
+    {
+        $lines = [
+            self::line('Seasons', 'alternate:5eb730', [1 => 3], new EpisodeOrderScore(3, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED),
+            self::line('Aired', 'aired:', [1 => 3], new EpisodeOrderScore(1, 2, 0, 0, null), inUse: true, offered: EpisodeOrderLine::OFFERED_UNKNOWN),
+            self::line('Absolute', 'absolute:', [1 => 3], new EpisodeOrderScore(0, 3, 0, 0, null), offered: EpisodeOrderLine::NOT_OFFERED),
+            self::tvdb([1 => 3]),
+        ];
+        $rows = self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines)->seasonTable()['rows'];
+
+        self::assertSame(['', '3 of 3', '1 of 3', '0 of 3', ''], array_column($rows, 'fit'));
+        self::assertSame([false, true, false, false, false], array_column($rows, 'fits'));
+        self::assertSame(['', 'Offered', 'After a refresh', 'Not offered', ''], array_column($rows, 'inPlex'));
+        self::assertSame([false, false, false, false, true], array_column($rows, 'tvdb'));
+        self::assertSame([false, false, true, false, true], array_column($rows, 'inUse'));
+        self::assertSame(['', 'alternate:5eb730', 'aired:', 'absolute:', 'aired:'], array_column($rows, 'value'));
+        self::assertSame(['', 'themoviedb', 'themoviedb', 'themoviedb', 'thetvdb'], array_column($rows, 'service'));
+        self::assertSame(['', '', '', '', ''], array_column(self::row(EpisodeOrderGroup::Switch, [1 => 3], $lines, serverOrder: '')->seasonTable()['rows'], 'inPlex'), 'No Plex offers orders for the series.');
+    }
+
+    /**
+     * A series ready to switch that Plex shows right today says why it should switch anyway: Plex
+     * stopped offering TheTVDB's orders, so a person who sees no wrong episode is not left asking.
+     */
+    public function testASeriesPlexShowsRightSaysWhyToSwitch(): void
+    {
+        $dates = new DateFormatter();
+        $right = [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 0, 0, true, 'Plex')];
+        $row = self::row(EpisodeOrderGroup::Switch, [1 => 10], [self::line('DVD', 'dvd:', [1 => 10], new EpisodeOrderScore(10, 0, 0, 0, null), best: true, offered: EpisodeOrderLine::OFFERED), self::tvdb([1 => 10])], $right);
+
+        self::assertSame('Plex stopped offering TheTVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.', $row->switchReason($dates));
+        self::assertSame('', self::row(EpisodeOrderGroup::Switch, [1 => 10], $row->lines, [new EpisodeServerShows(2, 'Plex Main', 'plex', 10, 3, 0, true, 'Plex')])->switchReason($dates), 'A Plex that shows files wrong is reason enough.');
+        self::assertSame('', self::row(EpisodeOrderGroup::Needs, [1 => 10], $row->lines, $right)->switchReason($dates), 'Only a series ready to switch says it.');
     }
 
     /** What Plex cannot do with an order it does not list, and what Tabularr still does with it, and the hints are the way out meanwhile. */

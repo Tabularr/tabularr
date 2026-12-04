@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
 /** One series on Metadata Matches' Episode Matching area. */
@@ -186,7 +187,13 @@ final readonly class EpisodeOrderReviewRow
      * Episode Order in Plex opens with, so a click on its name chooses it there, and every other
      * row carries ''.
      *
-     * @return array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish: string}>}
+     * Each order row also says how many files it holds at their own numbers as `fit`, `3 of 3`,
+     * whether that is every file as `fits`, and whether Plex offers it as `inPlex`: Offered, Not
+     * offered, After a refresh, or '' where no Plex offers orders for the series and for
+     * TheTVDB's orders, whose last day the view says. `service` and `value` name the order for Use
+     * and Compare Episodes, `inUse` says Tabularr follows it, and `tvdb` marks TheTVDB's own row.
+     *
+     * @return array{seasons: list<int>, rows: list<array{label: string, keys: list<string>, best: bool, cells: list<int>, wish: string, fit: string, fits: bool, inPlex: string, tvdb: bool, inUse: bool, service: string, value: string}>}
      */
     public function seasonTable(): array
     {
@@ -196,7 +203,7 @@ final readonly class EpisodeOrderReviewRow
         }
         $seasons = array_values(array_unique($seasons));
         sort($seasons);
-        $rows = [['label' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '']];
+        $rows = [['label' => 'On Disk', 'keys' => ['disk'], 'best' => false, 'cells' => self::cells($this->onDisk, $seasons), 'wish' => '', 'fit' => '', 'fits' => false, 'inPlex' => '', 'tvdb' => false, 'inUse' => false, 'service' => '', 'value' => '']];
         foreach ($this->lines as $line) {
             $keys = [];
             if ($line === $this->tvdbLine()) {
@@ -209,10 +216,51 @@ final readonly class EpisodeOrderReviewRow
                     $keys[] = 'best';
                 }
             }
-            $rows[] = ['label' => $line->name(), 'keys' => $keys, 'best' => $line->best && $line !== $this->tvdbLine(), 'cells' => self::cells($line->seasons, $seasons), 'wish' => $this->plexWish($line)];
+            $tvdb = $line === $this->tvdbLine();
+            $fitting = $line->score?->fitting() ?? 0;
+            $rows[] = [
+                'label'   => $line->name(),
+                'keys'    => $keys,
+                'best'    => $line->best && !$tvdb,
+                'cells'   => self::cells($line->seasons, $seasons),
+                'wish'    => $this->plexWish($line),
+                'fit'     => $tvdb || $line->score === null ? '' : CountFormatter::format($fitting) . ' of ' . CountFormatter::format($line->total()),
+                'fits'    => !$tvdb && $line->total() > 0 && $fitting === $line->total(),
+                'inPlex'  => $tvdb || $this->serverOrder === '' ? '' : self::offeredWords($line->offered),
+                'tvdb'    => $tvdb,
+                'inUse'   => $line->inUse,
+                'service' => $line->service,
+                'value'   => $line->value,
+            ];
         }
 
         return ['seasons' => $seasons, 'rows' => $rows];
+    }
+
+    /** What the In Plex column says of a TMDB order. */
+    private static function offeredWords(string $offered): string
+    {
+        return match ($offered) {
+            EpisodeOrderLine::OFFERED         => 'Offered',
+            EpisodeOrderLine::NOT_OFFERED     => 'Not offered',
+            EpisodeOrderLine::OFFERED_UNKNOWN => 'After a refresh',
+            default                           => '',
+        };
+    }
+
+    /**
+     * Why a series ready to switch should switch when every Plex server shows each of its files
+     * as the right episode, which leaves a person asking why the card asks anything, or ''. Plex
+     * stopped offering TheTVDB's orders on {@see EpisodeOrderLine::OFFERED_UNTIL_DAY}.
+     */
+    public function switchReason(DateFormatter $dates): string
+    {
+        $plex = array_filter($this->servers, static fn(EpisodeServerShows $server): bool => $server->readsHints);
+        if ($this->group !== EpisodeOrderGroup::Switch || $plex === [] || array_any($plex, static fn(EpisodeServerShows $server): bool => $server->wrong() > 0)) {
+            return '';
+        }
+
+        return 'Plex stopped offering TheTVDB\'s orders ' . $dates->onDay(EpisodeOrderLine::OFFERED_UNTIL_DAY) . ', so set this series to a TMDB order while Plex still shows every file as the right episode.';
     }
 
     /**

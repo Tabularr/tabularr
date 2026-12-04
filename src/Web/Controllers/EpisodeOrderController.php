@@ -121,9 +121,16 @@ final class EpisodeOrderController
         return $this->compareResponse($titleId, $service, $request->getStringInput('order'), true);
     }
 
-    /** POST /ui/title/{id}/episode-orders/use, the app following an order. */
+    /**
+     * POST /ui/title/{id}/episode-orders/use, the app following an order. On Metadata Matches the
+     * card draws itself again with what Use did and its Undo, so Set in Plex stays in reach.
+     */
     public function useOrder(Request $request): Response
     {
+        $titleId = $request->getRouteId();
+        if ($titleId !== null && $request->getStringInput('from') === 'review') {
+            return $this->useOnCard($request, $titleId);
+        }
         $undo = null;
         $response = $this->act($request, function (int $titleId) use ($request, &$undo): Result {
             $chosen = $this->choices->choose($titleId, $request->getStringInput('service'), $request->getStringInput('order'));
@@ -136,6 +143,68 @@ final class EpisodeOrderController
         $response = $response->withHeader('HX-Trigger', $response->getHeaders()['HX-Trigger'] ?? self::USED_EVENT);
 
         return $undo === null ? $response : MetadataChoicesController::announceOrder($response, (int) $request->getRouteId(), $this->logger);
+    }
+
+    /**
+     * POST /ui/title/{id}/episode-orders/undo-use, which takes back a Use on Metadata Matches: it
+     * chooses again the order chosen before and saves again the first source Use moved, and the
+     * card draws itself again.
+     */
+    public function undoUse(Request $request): Response
+    {
+        $titleId = $request->getRouteId();
+        if ($titleId === null) {
+            return Response::html(self::errorLine('Invalid title ID.'), 400);
+        }
+        $done = $this->choices->undoUse($titleId, $request->getStringInput('service'), $request->getStringInput('order'), $request->getStringInputOrNull('first_source'))
+            ->log($this->resultHandler, __METHOD__);
+        $response = $this->card($titleId, $done->isSuccess() ? $done->getValue() : ReaderMessage::of($done), $done->isFailure(), null);
+
+        return $done->isFailure() ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
+    }
+
+    /**
+     * Use from a card of Metadata Matches. It reads the order chosen before, so the card's Undo
+     * can choose it again, then draws the card again.
+     */
+    private function useOnCard(Request $request, int $titleId): Response
+    {
+        $service = $request->getStringInput('service');
+        $before = $this->choices->chosenValue($titleId, $service)->log($this->resultHandler, __METHOD__);
+        $chosen = $this->choices->choose($titleId, $service, $request->getStringInput('order'))->log($this->resultHandler, __METHOD__);
+        $used = self::used($chosen);
+        $moved = $chosen->isSuccess() ? $chosen->getValue()->undo : null;
+        // The order is saved even where its episodes wait, so Undo is offered whenever it is.
+        $undo = $chosen->isSuccess() && $before->isSuccess()
+            ? array_filter(['service' => $service, 'order' => $before->getValue(), 'first_source' => $moved], static fn(?string $value): bool => $value !== null)
+            : null;
+        $response = $this->card($titleId, $used->isSuccess() ? $used->getValue() : ReaderMessage::of($used), $used->isFailure(), $undo);
+
+        return $moved === null ? $response : MetadataChoicesController::announceOrder($response, $titleId, $this->logger);
+    }
+
+    /**
+     * A card of Metadata Matches' Episode Matching area drawn again, with what an action did over
+     * it, or the line alone where the series no longer has a card.
+     *
+     * @param array<string, string>|null $undo What the line's Undo posts, or null for no Undo.
+     */
+    private function card(int $titleId, string $notice, bool $failed, ?array $undo): Response
+    {
+        $row = $this->orders->rowFor($titleId)->log($this->resultHandler, __METHOD__);
+        if ($row->isFailure() || $row->getValue() === null) {
+            return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-done.php', [
+                'notice' => $notice,
+                'failed' => $failed,
+                'titleId' => $titleId,
+                'undo' => null,
+            ])));
+        }
+
+        return $this->matchesChanged->answer(Response::html($this->viewRenderer->render('partials/review-matches-order-card.php', [
+            'row' => $row->getValue(),
+            'done' => ['notice' => $notice, 'failed' => $failed, 'undo' => $undo],
+        ])));
     }
 
     /** POST /ui/title/{id}/episode-orders/fetch, TMDB's orders of a series no pass asked for. */
