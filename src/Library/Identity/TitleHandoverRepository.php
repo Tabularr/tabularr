@@ -1,0 +1,201 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Identity;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Database\SqliteRetryPolicy;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\SqliteStatementRunner;
+use App\Core\Logging\LogCategory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
+
+/**
+ * The reads and writes that hand an emptied title's matches to the new titles that took its
+ * files, for {@see EmptiedTitleHandover}. Each write copies a row only where the new title holds
+ * none of its own for the same connection, so what a source already answered about the new title
+ * stays as it is. The choices and tags are carried by {@see TitleFoldRepository}, which a fold
+ * uses for the same parts.
+ */
+class TitleHandoverRepository
+{
+    private readonly SqliteStatementRunner $runner;
+
+    public function __construct(MainDatabase $mainDatabase, LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    {
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+    }
+
+    /**
+     * The title of each item.
+     *
+     * @param list<int> $itemIds
+     * @return Result<array<int, int>> item id => title id
+     */
+    public function titlesOfItems(array $itemIds): Result
+    {
+        $read = $this->fetchByIds(
+            $itemIds,
+            static fn(string $in): string => "SELECT id, media_title_id AS value FROM media_items WHERE id IN ($in)",
+            [],
+            'findTitlesOfHandedOverItems',
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $titles = [];
+        foreach ($read->getValue() as $row) {
+            $titles[RowCast::int($row['id'] ?? null)] = RowCast::int($row['value'] ?? null);
+        }
+
+        return Result::successWithArray($titles);
+    }
+
+    /**
+     * The titles of `$titleIds` that hold no live file.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function titlesWithoutLiveFiles(array $titleIds): Result
+    {
+        return $this->idsOf($this->fetchByIds(
+            $titleIds,
+            static fn(string $in): string => "SELECT t.id FROM media_titles t
+              WHERE t.id IN ($in)
+                AND NOT EXISTS (SELECT 1 FROM media_items i JOIN media_files f ON f.media_item_id = i.id
+                                 WHERE i.media_title_id = t.id AND f.deleted_at IS NULL)",
+            [],
+            'findEmptiedTitles',
+        ));
+    }
+
+    /**
+     * The titles of `$titleIds` made at or after `$since`, which are the titles a scan that
+     * started then made.
+     *
+     * @param list<int> $titleIds
+     * @return Result<list<int>>
+     */
+    public function titlesMadeSince(array $titleIds, string $since): Result
+    {
+        return $this->idsOf($this->fetchByIds(
+            $titleIds,
+            static fn(string $in): string => "SELECT id FROM media_titles WHERE id IN ($in) AND created_at >= :since",
+            [':since' => [$since, SQLITE3_TEXT]],
+            'findTitlesMadeByTheScan',
+        ));
+    }
+
+    /**
+     * Gives the new title a copy of each media manager row of the emptied title, a Sonarr, Radarr,
+     * or Lidarr match, for each connection the new title holds no row of.
+     *
+     * @return Result<int> The rows copied.
+     */
+    public function carryMediaManagerRows(int $fromTitleId, int $toTitleId, string $now): Result
+    {
+        $columns = 'connection_id, service, remote_id, title, slug, title_sort, original_title, status, year, release_date, duration,
+                    tvdb_id, tmdb_id, imdb_id, certification, genres_json, tags_json, studio, original_language, monitored, quality_profile,
+                    rating_imdb, rating_tmdb, rating_metacritic, rating_rt_critic, rating_community, album_type, artist_title, artist_remote_id,
+                    musicbrainz_release_group_id, musicbrainz_artist_id, artwork_flags, remote_added_at, remote_updated_at, created_at,
+                    tvmaze_id, episode_order, episode_order_name, metadata_language, summary_id, home_release_date, collection';
+
+        return $this->runner->execute(
+            "INSERT OR IGNORE INTO mediamanager_titles (media_title_id, updated_at, $columns)
+             SELECT :to, :now, $columns FROM mediamanager_titles WHERE media_title_id = :from",
+            [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
+            'carryMediaManagerRows',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Gives the new title a copy of each metadata provider record of the emptied title, a TMDB or
+     * TheTVDB match, for each connection the new title holds no record of.
+     *
+     * @return Result<int> The records copied.
+     */
+    public function carryProviderRecords(int $fromTitleId, int $toTitleId, string $now): Result
+    {
+        $columns = 'connection_id, service, provider_id, match_kind, match_source, match_scheme, match_external_id, match_score, id_conflict,
+                    title, original_title, year, release_date, original_language, original_language_code, origin_countries_json,
+                    spoken_languages_json, status, duration, certification, genres_json, studio, rating_tmdb, tvdb_id, tmdb_id, imdb_id,
+                    fetched_at, failed_at, failure, created_at, episode_order, episode_order_name, episode_order_request,
+                    episode_order_source, episode_order_fell_back, episode_orders_json, episodes_fetched_at, episodes_failure, episodes_fit';
+
+        return $this->runner->execute(
+            "INSERT OR IGNORE INTO metadataprovider_titles (media_title_id, updated_at, $columns)
+             SELECT :to, :now, $columns FROM metadataprovider_titles WHERE media_title_id = :from",
+            [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
+            'carryProviderRecords',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Points each media server row of the emptied title at the new title, for each connection the
+     * new title holds no row of. A media server keys its row by the item it holds, so the row
+     * cannot be copied, and the caller moves it only when every file of the emptied title went to
+     * this one new title, which then holds every file the server's item describes.
+     *
+     * @return Result<int> The rows moved.
+     */
+    public function moveMediaServerRows(int $fromTitleId, int $toTitleId, string $now): Result
+    {
+        return $this->runner->execute(
+            'UPDATE mediaserver_titles SET media_title_id = :to, updated_at = :now
+              WHERE media_title_id = :from
+                AND connection_id NOT IN (SELECT connection_id FROM mediaserver_titles WHERE media_title_id = :to)',
+            [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
+            'moveMediaServerRows',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Runs a read over `$ids` 500 at a time, because SQLite caps the bound values of one statement.
+     *
+     * @param list<int> $ids
+     * @param \Closure(string): string $sql Builds the statement around the run of placeholders.
+     * @param array<string, array{mixed, int}> $bindings
+     * @return Result<list<array<string, mixed>>>
+     */
+    private function fetchByIds(array $ids, \Closure $sql, array $bindings, string $name): Result
+    {
+        $rows = [];
+        foreach (array_chunk(array_values(array_unique($ids)), 500) as $chunk) {
+            $in = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+            /* sql-identifier: a run of named placeholders inside constant SQL */
+            $read = $this->runner->fetchAll($sql($in->sql), [...$in->bindings, ...$bindings], $name, LogCategory::forClass(self::class));
+            if ($read->isFailure()) {
+                return $read;
+            }
+            array_push($rows, ...$read->getValue());
+        }
+
+        return Result::successWithArray($rows);
+    }
+
+    /**
+     * The `id` column of a read, in ascending order.
+     *
+     * @param Result<list<array<string, mixed>>> $read
+     * @return Result<list<int>>
+     */
+    private function idsOf(Result $read): Result
+    {
+        if ($read->isFailure()) {
+            return $read;
+        }
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $read->getValue());
+        sort($ids);
+
+        return Result::successWithArray($ids);
+    }
+}

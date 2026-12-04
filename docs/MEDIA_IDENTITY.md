@@ -551,6 +551,32 @@ returns the first entry for display; membership checks use the complete entry se
 > prunes when a file leaves disk. The cache holds no identity, so pruning never touches `media_files`, `media_items`,
 > `media_entry_items`, `media_entries`, `media_volumes`, or `media_titles`.
 
+### A title emptied by a new title depth hands its matches on
+
+A library added inside a removed library's folder at another title depth keeps every file row,
+and its scan relinks each file to the title the new depth gives it. An artist folder that the
+removed library made one title becomes a title per album folder, and the artist's title is left
+with no file. `EmptiedTitleHandover` then hands that title's matches to each title the scan made
+for its files, so the artist's matches do not stay on a title nothing shows.
+
+| What a new title takes | Where it holds none of its own |
+|---|---|
+| The media manager rows, a Sonarr, Radarr, or Lidarr match, copied | For each connection |
+| The TMDB and TheTVDB records, copied | For each connection |
+| The provider choices, the metadata choices, the manual tags with the pushes they owe, the hidden tag links, and the tag rules taken off | For each part, as a fold carries them |
+| The media server rows, moved | For each connection, and only when every file of the emptied title went to this one title, because a server keys its row by the one item it holds |
+
+| Rule | Why |
+|---|---|
+| Only a title the scan made takes anything | A title that already had its own matches keeps them, as when a title depth goes back |
+| A new title that took files from several emptied titles takes from the one that gave it the most files first | A connection's row is one per title, and the first one copied stays |
+| Nothing is deleted, and the emptied title keeps every row | It stays for the usual offer to purge it, as the owner chose on 2026-12-03 |
+| It runs after the identity pass and before the connections read | A source that answers about a new title replaces the copy with its own answer |
+
+A tag a connection's sync put on the emptied title is read again by that sync, as a fold leaves
+it. The scan's relinks are recorded in `ScanState::noteRelinkedItemMove()`, and a walk taken in
+during the scan adds its own.
+
 ## Identity rows are durable
 
 The identity chain is durable. It is derivable from file paths and metadata, because a scan
