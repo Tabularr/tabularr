@@ -111,7 +111,7 @@
     {
       "key": "file.file_size",
       "label": "Size",
-      "width": "100px",
+      "width": "110px",
       "format": "auto",
       "pinned": false,
       "wrap": false,

@@ -76,7 +76,7 @@ $about = $view->about();
 <?php foreach (['dark' => 'Dark', 'light' => 'Light'] as $theme => $label): ?>
             <figure class="ps-preview">
                 <figcaption class="ps-preview-bar"><span class="ps-preview-name"><?= Html::e($label) ?></span></figcaption>
-                <iframe class="ps-frame" sandbox="" src="/draft/table?theme=<?= Html::e($theme) ?>" title="The preview in the <?= Html::e($theme) ?> theme" height="340"></iframe>
+                <iframe class="ps-frame" sandbox="" src="/draft/table?theme=<?= Html::e($theme) ?>" title="The preview in the <?= Html::e($theme) ?> theme" height="<?= Html::e($view->previewHeight()) ?>"></iframe>
 <?php if ($view->hasMarks()): ?>
                 <iframe class="ps-frame ps-frame--marks" sandbox="" src="/draft/marks?theme=<?= Html::e($theme) ?>" title="What each style marks, in the <?= Html::e($theme) ?> theme" height="<?= Html::e($view->marksHeight()) ?>"></iframe>
 <?php endif; ?>

@@ -469,38 +469,57 @@
 /* The files of Media Server Episodes and of Hidden. The table is a fixed one, so a long value
    wraps inside its column, but the file's name stays on one line, cut in the middle, with its
    whole name in the cell's tooltip. Every column keeps a set width but File, which takes the
-   room the others leave, so the table fits its card at 1366 pixels with each row's buttons in
-   view, Series has room for a usual name and year on one line, and a wider window shows more of
-   each file's name. File Holds and It Shows both name an episode, so they keep one share of the
-   width, which at the table's narrowest is narrower than Status, because an episode's name wraps and the badge of Shows Another
-   Episode does not, so a narrower Status would let the badge run over the row's buttons. The
-   time Tabularr found the file is in the Status badge's tooltip, so a usual row is one line.
-   Below its narrowest width, where File keeps 8rem, the table scrolls sideways inside its card. */
+   room the others leave, so the table fits its card at 1280 pixels with each row's buttons in
+   view and no sideways scroll, and a wider window shows more of each file's name: File has about
+   8rem at 1280 pixels, 13rem at 1366, and 35rem at 1920. Series has room for a usual name and year
+   on one line, and a share of a wider table, so a longer name stays on one line there. File Holds
+   and It Shows both name an episode, so they keep one share of the width each, which at the
+   table's narrowest is narrower than Status, because an episode's name wraps and the badge of
+   Shows Another Episode does not, so a narrower Status would let the badge run over the row's
+   buttons. The time Tabularr found the file is in the Status badge's tooltip, so a usual row is
+   one line. Below its narrowest width, where File keeps 8rem, the table scrolls sideways inside
+   its card. That width is the set widths and File's 8rem, 49.75rem, over the 80% of the table
+   that File Holds and It Shows leave, rounded up. */
 .pm-table-card {
     overflow-x: auto;
 }
 
-.pm-wrong-table {
-    min-width: calc(12rem + 5rem + 8rem + 8.84rem + 6rem + 8.84rem + 10rem + 9.25rem);
+/* The box around the table of Media Server Episodes, as wide as its card, which decides the width of Series. */
+.pm-wrong-frame {
+    container-type: inline-size;
 }
 
-/* A usual series name with its year fits on one line. */
+.pm-wrong-table {
+    min-width: 62.25rem;
+}
+
+/* A usual series name with its year fits on one line, and a longer one in a wider window, where
+   18% of the table is wider than 12rem, which it is in a card of 1150 pixels. The page holds the
+   card to about 1180 pixels in a wide window, where 18% holds "My Magic Pet Morphle (2023)". A
+   fixed table does not take max() of a length and a share, so the box around the table decides. */
 .pm-wrong-col--series {
     width: 12rem;
 }
 
+@container (width >= 1150px) {
+    .pm-wrong-col--series {
+        width: 18%;
+    }
+}
+
+/* An episode number such as S12E104 and the cell's padding. */
 .pm-wrong-col--episode {
-    width: 5rem;
+    width: 4.5rem;
 }
 
 /* File Holds and It Shows each take a share of the table, so a wider window gives a usual episode
    name room for one line, rather than giving all of its room to File. */
 .pm-wrong-col--holds {
-    width: 13%;
+    width: 10%;
 }
 
 .pm-wrong-col--shows {
-    width: 13%;
+    width: 10%;
 }
 
 .pm-wrong-col--server {

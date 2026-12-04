@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **UI — Every column template's Size column holds a size such as "1,016.31 MB" whole.** Episode Anomalies, Folder
+  Review, Music Browser, Playback Summary, Quality Review, Season Consistency, Storage Review, and TV Episode Browser
+  give their Size column 110 pixels rather than 100, as Movie Browser does, so the last digits of a size are no
+  longer cut. A TV Episode Browser preset that a new install made and nobody changed takes the new width.
+- **UI — The tables of Media Server Episodes fit a window of 1280 pixels.** Wrong Episodes and Waiting for Episode
+  Matching no longer scroll sideways at 1280 pixels, the File column is wider at 1366 pixels, so more of a long file
+  name shows, and in a wide window a long series name such as "My Magic Pet Morphle (2023)" stays on one line.
+- **UI — The chevron of a series in Set Episode Order in Plex turns when its episodes open.** The button that shows
+  a series' episodes points down while they show and to the right while they are hidden, as other rows that open do.
+- **UI — Clean in Edit Subtitles counts the lines a cue loses.** A cue of a notice, a credit, and a request for a
+  donation said "The cue holds an ad line, which is removed" although it loses two lines. It now says "two ad lines,
+  which are removed", and a cue that loses one line reads as before.
+
 ## [0.1.0-beta] - 2026-12-03
 
 The first public release, and a beta. 0.0.1 was everything before GitHub.
