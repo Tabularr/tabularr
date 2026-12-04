@@ -325,13 +325,15 @@ final readonly class StyleMarkedSets
             return null;
         }
         $service = $parsed['service'];
-        $rows = ' WHERE _ss.service = ' . $service->sqlLiteral() . MediaServerWinningRow::inUsePredicate('_ss') . ' AND %s';
+        // Each arm names the rule that leaves out a connection that is off beside its own read, which
+        // SourceRowReadsSkipConnectionsOffTest counts statement by statement.
+        $ofService = ' WHERE _ss.service = ' . $service->sqlLiteral();
         $files = ' CROSS JOIN media_entry_items _ei ON _ei.media_entry_id = _e.id CROSS JOIN media_files _f ON _f.media_item_id = _ei.media_item_id';
 
         return match ($parsed['grain']) {
             // The winning row as {@see FilterSetSourceBuilder::mediaServerTitleFilterSetSource()} reads it for a narrow list.
             'title' => 'SELECT _f.id AS id FROM mediaserver_titles _ss CROSS JOIN media_items _i ON _i.media_title_id = _ss.media_title_id'
-                . ' CROSS JOIN media_files _f ON _f.media_item_id = _i.id' . $rows
+                . ' CROSS JOIN media_files _f ON _f.media_item_id = _i.id' . $ofService . MediaServerWinningRow::inUsePredicate('_ss') . ' AND %s'
                 . ' AND _ss.id = (SELECT _win.id FROM mediaserver_titles _win JOIN media_titles mtk ON mtk.id = _win.media_title_id'
                 . ' WHERE _win.media_title_id = _ss.media_title_id'
                 . MediaServerWinningRow::servicePredicate('_win', $service)
@@ -339,9 +341,9 @@ final readonly class StyleMarkedSets
                 . MediaServerWinningRow::inUsePredicate('_win')
                 . ' ORDER BY ' . MediaServerWinningRow::titleOrderBy('_win', 'mtk.kind') . ' LIMIT 1)',
             'volume' => 'SELECT _f.id AS id FROM mediaserver_volumes _ss CROSS JOIN media_volumes _v ON _v.id = _ss.media_volume_id'
-                . ' CROSS JOIN media_entries _e ON _e.media_volume_id = _v.id' . $files . $rows,
+                . ' CROSS JOIN media_entries _e ON _e.media_volume_id = _v.id' . $files . $ofService . MediaServerWinningRow::inUsePredicate('_ss') . ' AND %s',
             'entry' => 'SELECT _f.id AS id FROM mediaserver_entries _ss CROSS JOIN media_entries _e ON _e.id = _ss.media_entry_id'
-                . $files . $rows,
+                . $files . $ofService . MediaServerWinningRow::inUsePredicate('_ss') . ' AND %s',
             default => null,
         };
     }
