@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
   Matroska file, which the player reads, and sends a PGS track as before.
+- **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
+  `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
+  exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an
+  extension `composer.json` does not name would have passed. It now reads every extension the
+  program links, and leaves out only an entry that belongs to one file alone, such as the
+  command-line server's.
 
 ## [0.1.0-beta] - 2026-12-03
 
