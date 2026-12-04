@@ -61,24 +61,41 @@ services:
     container_name: tabularr
     ports:
       - "0.0.0.0:7676:7676"
+    # user: "568:568"
+    volumes:
+      - tabularr-data:/data
+      - [[/srv/media]]:/media
+    stop_grace_period: 45s
+    restart: unless-stopped
     environment:
-      PUID: [[1000]]
-      PGID: [[1000]]
       TABULARR_STAY_DOWN: "1"
+      PUID: "[[1000]]"
+      PGID: "[[1000]]"
       # Remove the # on the next line to ask for a claim code.
       # TABULARR_CLAIM_CODE: "1"
-    volumes:
-      - ./data:/data
-      - [[/srv/media]]:/media
-    restart: unless-stopped
-    stop_grace_period: 45s
+    init: false
+
+volumes:
+  tabularr-data:
 ```
 
-`/data` holds Tabularr's settings, databases, and logs. Everything else in the container is the program, so a newer image replaces it without touching your data.
+`/data` holds Tabularr's settings, databases, and logs. Everything else in the container is the program, so a newer image replaces it without touching your data. `tabularr-data` is a Docker volume, a folder that Docker keeps for the container and that the last two lines of the file make. It stays when the container is removed, and the next container finds it again. A folder of yours works in its place, such as `- ./data:/data` for a `data` folder beside this file.
 
 <!-- fold How do I read the `ports` and `volumes` lines? -->
 
-Each line has two sides of a colon, with the host on the left and the container on the right. `/srv/media:/media` shows the host's `/srv/media` to Tabularr as `/media`, and `./data` is the `data` folder beside this file. `7676:7676` passes the host's port to Tabularr's.
+Each line has two sides of a colon, with the host on the left and the container on the right. `/srv/media:/media` shows the host's `/srv/media` to Tabularr as `/media`, and `tabularr-data:/data` shows the volume to Tabularr as `/data`. `7676:7676` passes the host's port to Tabularr's.
+
+<!-- /fold -->
+
+<!-- fold What do the other lines of the file do? -->
+
+| Line | What it does |
+|---|---|
+| `container_name: tabularr` | Names the container `tabularr`, the name the commands on this page use |
+| `# user: "568:568"` | Names the account Tabularr runs as, in place of `PUID` and `PGID`. The `#` keeps it off, and the next section says when to use it |
+| `init: false` | Tells Docker to add no starting program of its own, because the image starts one already. It matters only where Docker's settings add one to every container |
+
+`stop_grace_period`, `restart`, and `TABULARR_STAY_DOWN` are the lines a NAS form leaves out, which a section below explains.
 
 <!-- /fold -->
 
@@ -102,7 +119,7 @@ $ stat -c '%u %g' [[/srv/media]]
 
 The container starts as root only long enough to take that account's IDs and take over `/data`, then runs Tabularr as that account. A mount under `/data` is never taken over, and `PUID: 0` is refused.
 
-The files Tabularr creates in `/data` can be read by that account and its group, and by no other account of the host. So read a log file in the mounted folder as that account, as a member of its group, or with `sudo`. `docker compose logs` and the {page:Settings.Logs} page in Tabularr show the logs without any of that.
+The files Tabularr creates in `/data` can be read by that account and its group, and by no other account of the host. So read a log file of the volume, or of the folder you mounted at `/data`, as that account, as a member of its group, or with `sudo`. `docker compose logs` and the {page:Settings.Logs} page in Tabularr show the logs without any of that.
 
 <!-- fold What are `PUID` and `PGID`? -->
 
@@ -116,7 +133,7 @@ Root is Linux's administrator account, which may do anything. `sudo` runs one co
 
 <!-- /fold -->
 
-A NAS field named Run As, or `user:` in the compose file, does the same job without the root start. `/data` must then already belong to that account. Set one of the two, because `user:` wins and the container logs that `PUID` was ignored.
+A NAS field named Run As, or the `user:` line in the compose file with its `#` removed and the account's two numbers in it, does the same job without the root start. `/data` must then already belong to that account. Set one of the two, because `user:` wins and the container logs that `PUID` was ignored.
 
 > [!NOTE]
 > **`PGID` decides whether Tabularr can write beside your files.** A subtitle, a renamed file, or a converted track lands in your library folder, so Tabularr's group needs write access there.
@@ -167,7 +184,7 @@ The first person who opens a new install sets up its sign-in in the *Security* s
 
 ## Keep the data outside the container
 
-A container is made to be thrown away, and everything kept inside it goes with it. The `- ./data:/data` line keeps Tabularr's settings and databases on the host instead. Tabularr runs without that line, so nothing looks wrong until the container is removed, such as by `docker compose down`. The log's last lines and {page:Settings.Status} both say so. The path after the colon has to be `/data`, so `./data:/dat` and `./data:/data/databases` both leave it unmounted.
+A container is made to be thrown away, and everything kept inside it goes with it. The `- tabularr-data:/data` line keeps Tabularr's settings and databases in a volume instead, which stays when the container goes. Tabularr runs without that line, so nothing looks wrong until the container is removed, such as by `docker compose down`. The log's last lines and {page:Settings.Status} both say so. The path after the colon has to be `/data`, so `tabularr-data:/dat` and `tabularr-data:/data/databases` both leave it unmounted.
 
 On a new install, correct the line and run `docker compose up -d`.
 
@@ -178,7 +195,7 @@ $ docker compose stop
 $ docker cp tabularr:/data/. ./data
 ```
 
-Then add `- ./data:/data` under `volumes` in `compose.yaml`, with the spaces the other lines there have, and start Tabularr on it:
+Then add `- ./data:/data` under `volumes` in `compose.yaml`, with the spaces the other lines there have, and start Tabularr on it. The data then stays in the `data` folder beside the file, which works as well as the volume:
 
 ```console title="Terminal"
 $ docker compose up -d

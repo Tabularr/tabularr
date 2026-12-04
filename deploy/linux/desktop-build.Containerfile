@@ -17,9 +17,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 # The toolchain is pinned, because build-desktop.sh refuses a warning in Tabularr's own crate and
-# a new compiler can add one. The Windows build takes the stable toolchain its machine has
-# installed, which was this version when it was set here.
-ARG RUST_TOOLCHAIN=1.99.1
+# a new compiler can add one. The version is the channel desktop/rust-toolchain.toml names, which
+# build-desktop.sh hands over, so the Windows, macOS, and Linux builds use one compiler. It has no
+# default here, so a build that names none stops rather than taking another version.
+ARG RUST_TOOLCHAIN
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     PATH=/usr/local/cargo/bin:$PATH
@@ -28,6 +29,7 @@ ENV RUSTUP_HOME=/usr/local/rustup \
 # publishes beside it, pinned here, so a file that is not the pinned one stops the build before it
 # runs. A new rustup release changes the version and both checksums together.
 RUN set -eu; \
+    [ -n "${RUST_TOOLCHAIN:-}" ] || { echo "Name the Rust version with --build-arg RUST_TOOLCHAIN." >&2; exit 1; }; \
     rustup_version=1.29.3; \
     case "$(dpkg --print-architecture)" in \
         amd64) triple=x86_64-unknown-linux-gnu; sha256=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 ;; \

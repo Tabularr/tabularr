@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace FeedbackSite\Mail;
 
 use FeedbackSite\Store\MessageStore;
+use Site\Mail\Mailbox;
 
 /**
  * One mail in plain text, with fixed headers. The website mails only the notice that messages arrived.
@@ -15,8 +16,8 @@ final readonly class Mail
 {
     public const string TO = 'contact@tabularr.com';
 
-    /** An address under the website's own name, which its mail records vouch for. */
-    public const string FROM = 'feedback@feedback.tabularr.com';
+    /** The mailbox the mail is sent as, which Hostinger signs with tabularr.com's DKIM key. */
+    public const string FROM = Mailbox::ADDRESS;
 
     private const array HEADERS = [
         'From'                      => 'Tabularr feedback <' . self::FROM . '>',
@@ -43,7 +44,7 @@ final readonly class Mail
         $named = self::count($arrived, 'new message');
 
         return new self('Tabularr feedback: ' . $named, implode("\n", [
-            ucfirst($named) . ' arrived since the last notice. Read them in the Inbox:',
+            ucfirst($named) . ' arrived since the last notice. Read ' . ($arrived === 1 ? 'it' : 'them') . ' in the Inbox:',
             $inbox,
             '',
             ...($held >= MessageStore::MOST ? ['The Inbox holds ' . number_format($held) . ' messages, the most it keeps, so the form takes no more until some are deleted.', ''] : []),

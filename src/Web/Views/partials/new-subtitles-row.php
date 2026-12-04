@@ -28,7 +28,9 @@ use App\Web\Services\AutomaticIcon;
  * alert, while a subtitle manager connection is turned on. While such a request is on its way the
  * row says that it waits for the subtitle manager, and once a sync ended it says what the sync
  * moved, with Compare. A file whose subtitle manager's history the background has not read yet
- * says so where the provider and the score go. An ignored row has Review and Stop Ignoring,
+ * says so where the provider and the score go. An alert that a step of Edit Subtitles fixes is
+ * a button that opens Edit Subtitles on that step, such as Fix for Long lines, and Review marks
+ * every such step in the dialog's bar. An ignored row has Review and Stop Ignoring,
  * and a checked row, crossed out, has Review alone. A row just ignored, which the Waiting list
  * draws in its place after Ignore in Edit Subtitles or in another tab, is crossed out as a
  * checked row is and wears the Ignored badge where a checked row wears Checked. Review opens Edit Subtitles on the subtitle,
@@ -156,7 +158,13 @@ $whenHtml = match (true) {
                 <span class="ns-ok" data-tooltip="<?= ViewEscape::escape($pageRow->alerts->measured) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape('Nothing asks for a look. ' . $pageRow->alerts->measured) ?>"><?= Icon::SubtitleNothingToSay->html() ?></span>
             <?php endif; ?>
             <?php foreach ($pageRow->alerts->alerts as $alert): ?>
-                <span class="ns-alert" data-tooltip="<?= ViewEscape::escape($alert->sentence) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alert->sentence) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) ?></span>
+                <?php if ($alert->step !== null): ?>
+                    <?php $alertTooltip = $alert->sentence . ' ' . $alert->stepSentence(); ?>
+                    <button type="button" class="ns-alert ns-opens-step" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs, $alert->step)) ?>" data-row-action="alert-step" data-step="<?= ViewEscape::escape($alert->step->value) ?>"
+                            data-tooltip="<?= ViewEscape::escape($alertTooltip) ?>" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alertTooltip) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) ?></button>
+                <?php else: ?>
+                    <span class="ns-alert" data-tooltip="<?= ViewEscape::escape($alert->sentence) ?>" tabindex="0" role="img" aria-label="<?= ViewEscape::escape($alert->label . '. ' . $alert->sentence) ?>"><?= Badge::html($alert->label, $alert->tone, small: true, wrap: true, attributes: ['aria-hidden' => 'true']) ?></span>
+                <?php endif; ?>
                 <?php if ($alert->opensBasicSync() && $waiting): ?>
                     <button type="button" class="btn btn--xs" data-action="new-subtitles.review" data-url="<?= ViewEscape::escape($pageRow->reviewUrl($alert->speed->value ?? '', $alert->offsetMs)) ?>"
                             data-tooltip="<?= ViewEscape::escape($alert->basicSyncTooltip()) ?>">

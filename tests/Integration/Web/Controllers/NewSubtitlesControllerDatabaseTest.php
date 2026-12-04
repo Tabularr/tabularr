@@ -290,8 +290,8 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
     /**
      * An alert's label is hidden from a screen reader, because its box carries the label and
-     * the whole sentence as its name, and a box with no role may not be named, so each alert
-     * has the role the green check beside it has.
+     * the whole sentence as its name. The alert of a subtitle that stops early opens Basic Sync,
+     * so its box is a button, which a screen reader names by its label and needs no other role.
      */
     public function testAnAlertIsNamedForAScreenReaderWithItsLabelAndItsSentence(): void
     {
@@ -300,9 +300,10 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<span class="ns-alert"[^>]*>/', $row, $alert), 'The row draws an alert.');
-        self::assertStringContainsString('role="img"', $alert[0] ?? '');
+        self::assertSame(1, preg_match('/<button type="button" class="ns-alert ns-opens-step"[^>]*>/', $row, $alert), 'The row draws an alert that opens its step.');
+        self::assertStringContainsString('data-step="sync"', $alert[0] ?? '');
         self::assertStringContainsString('aria-label="Stops at 33%. ', $alert[0] ?? '');
+        self::assertStringContainsString('Click the alert to open Basic Sync in Edit Subtitles.', $alert[0] ?? '');
     }
 
     public function testAnAlertsLabelMayWrapInsideItsBadgeSoThatItNeverRunsUnderTheButtons(): void
@@ -312,7 +313,7 @@ final class NewSubtitlesControllerDatabaseTest extends ControllerDatabaseTest
 
         $row = $this->trackRow($this->readFacts());
 
-        self::assertSame(1, preg_match('/<span class="ns-alert"[^>]*>\s*<span class="([^"]*)"/', $row, $badge), 'The alert holds a badge.');
+        self::assertSame(1, preg_match('/<(?:span|button)[^>]* class="ns-alert[^"]*"[^>]*>\s*<span class="([^"]*)"/', $row, $badge), 'The alert holds a badge.');
         self::assertContains('badge--wrap', explode(' ', $badge[1] ?? ''), 'Below 1200 pixels the Alerts column is narrower than the longest label.');
     }
 

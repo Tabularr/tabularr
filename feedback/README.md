@@ -62,6 +62,7 @@ says that it is not working before anybody types.
 | `database` | `host`, `name`, `user`, and `password` of the website's own user, and `port` where it is not 3306 |
 | `operator_github_id` | The operator's numeric GitHub id, the one account the Inbox opens to. It is never read from the database |
 | `github` | `client_id` and `client_secret` of the Inbox's GitHub App |
+| `mail` | `password`, the password of the mailbox noreply@tabularr.com that the notice is sent through. It may stay empty, and then no notice goes and the host check fails on it |
 
 Without `operator_github_id` and `github` the Inbox is off, and every address under `/inbox` is not
 found. One without the other is a config that cannot be used, so the form says that it is not working
@@ -184,11 +185,21 @@ Each takes a named lock, so a run that starts while the one before still works d
 also says when the table is full. The notices are the website's only mail, 24 a day at most, well
 under the host's 100.
 
+A notice goes through Hostinger's mail server, `smtp.hostinger.com` on port 465 over TLS, signed in as the
+mailbox noreply@tabularr.com with `mail.password` from the config, and that address is the sender in the
+envelope and in From. `Site\Mail\Mailbox` in `site/src/Mail` sends it, and the preset website sends its
+mail the same way. Hostinger signs mail from that mailbox with tabularr.com's DKIM key, so a notice passes
+DMARC, where PHP's `mail()` let the host's sendmail put its own address in the envelope and nothing signed
+it. tabularr.com's DMARC record stays at `p=none` until the source of one notice shows `dkim=pass` and
+`dmarc=pass`. The certificate of the mail server is always verified. `MailThroughTheMailboxTest` sends both
+websites' mail to a stand-in server that takes mail only after a sign-in.
+
 `bin/check-host.php` names the server and its version, refuses MySQL and a MariaDB older than
 `HostCheck::MARIADB_FLOOR`, 11.8.9, the version the tests ran on and the host's own, and says what is missing on a host,
 which privilege the website's user lacks or has one too many, and how many messages the table holds. It
-says whether the Inbox is on, and refuses an Inbox without PHP's `curl`. It prints no password or
-secret. `php bin/check-host.php FOLDER` reads `private/` in FOLDER, which the upload names.
+says whether the Inbox is on, and refuses an Inbox without PHP's `curl`. It signs in to the mailbox and
+sends nothing, and fails while `mail.password` is empty with a sentence that names the key. It prints no
+password or secret. `php bin/check-host.php FOLDER` reads `private/` in FOLDER, which the upload names.
 
 ### The database
 
@@ -242,7 +253,7 @@ $ php feedback/bin/build.php --out=feedback/build/release --web-root=public_html
 ```
 
 It is cut from a clean `master`, and `--preview` builds one anyway with the reasons in
-`data/release.json`. PHP 8.4.1 or later runs it, with `mbstring`, `pdo_mysql`, and `mail()`, which
+`data/release.json`. PHP 8.4.1 or later runs it, with `mbstring`, `openssl`, and `pdo_mysql`, which
 `HostCheck::PHP_FLOOR` and `HostCheck::EXTENSIONS` hold, and `curl` for the Inbox.
 
 `feedback` in `site/content/releases.yaml` holds this website's address, so `/feedback` on tabularr.com
@@ -268,4 +279,5 @@ describes each step, the setup, and what to do when one fails.
 - A host without `private/config.json` is refused before the switch, because the form would keep
   nothing. Where it is there, the new tree's `bin/check-host.php` runs before the switch, by links or by
   renames, and a FAIL line stops it. Run a new file of `database/` first, as [The database](#the-database) says.
-- Before the switch the host's PHP must report `mbstring`, `pdo_mysql`, and `mail()`.
+- Before the switch the host's PHP must report `mbstring`, `openssl`, and `pdo_mysql`. The host check
+  fails while `mail.password` is empty, so the first upload after this change waits until it is filled.

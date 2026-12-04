@@ -141,6 +141,7 @@ final class SubtitleCleaningOptionsTest extends TestCase
             CueTextCorrection::MusicNotes,
             CueTextCorrection::BrokenCharacters,
             CueTextCorrection::StrayCueNumbers,
+            CueTextCorrection::MalformedTimingLines,
         ]), $options);
     }
 

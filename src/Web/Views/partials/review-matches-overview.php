@@ -21,7 +21,8 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * The Metadata Matches overview's Suggested line and its cards, one for each area, stacked down the
- * page in the order the overview suggests.
+ * page in the order the overview suggests. The Suggested line ends with a button that opens the view
+ * it names.
  *
  * Every card has its numbered circle in a column of its own, and every line below its heading
  * starts where the heading starts: the notes, "Nothing waiting", the counts, and the sentence of
@@ -47,6 +48,8 @@ use App\Web\Presenters\ViewEscape;
 
 $overview = $matches['overview'] ?? null;
 $suggested = $overview?->suggested();
+// The Suggested line is drawn by the partial each area's heading draws it with.
+$suggestionHtml = $suggested !== null && $matches !== null ? $matches['menu']->suggestionHtml($suggested->suggestion, $suggested->opens) : '';
 ?>
 <div id="matches-overview" class="pm-over">
     <?php if ($overview === null): ?>
@@ -55,7 +58,8 @@ $suggested = $overview?->suggested();
         <?php if ($suggested === null): ?>
             <?= Callout::html('Nothing is waiting. Tabularr checks every step again after each scan and each sync.', CalloutTone::Success, tag: 'p', bodyTag: '') ?>
         <?php else: ?>
-            <?= Callout::html('<span class="pm-suggestion"><span class="pm-suggested-label">' . Icon::MatchesSuggested->html() . ' Suggested</span><span class="pm-suggestion__text">' . ViewEscape::escape($suggested->suggestion) . '</span></span>', tag: 'p', bodyTag: '') ?>
+            <?php $suggestionOfArea = false; ?>
+            <?php require __DIR__ . '/review-matches-suggestion.php'; ?>
         <?php endif; ?>
         <section class="pm-steps" aria-label="Steps">
             <?php foreach ($overview->steps as $number => $step): ?>

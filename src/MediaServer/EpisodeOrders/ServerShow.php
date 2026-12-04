@@ -104,6 +104,19 @@ final readonly class ServerShow
         return $this->libraryOrderId === '' ? 'The library\'s' : 'The library\'s, ' . $this->nameOf($this->libraryOrderId);
     }
 
+    /**
+     * The order with its name first, such as "TheTVDB (Aired), the library's default", so a column
+     * that cuts it at its end keeps the part that tells orders apart.
+     */
+    public function orderNameFirst(string $orderId): string
+    {
+        if ($orderId !== '') {
+            return $this->nameOf($orderId);
+        }
+
+        return $this->libraryOrderId === '' ? 'The library\'s default' : $this->nameOf($this->libraryOrderId) . ', the library\'s default';
+    }
+
     /** Whether an order's numbers come from TheTVDB. */
     public static function isTvdb(string $orderId): bool
     {

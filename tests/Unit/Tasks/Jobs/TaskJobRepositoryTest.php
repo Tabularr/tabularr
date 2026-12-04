@@ -206,6 +206,23 @@ final class TaskJobRepositoryTest extends TestCase
         self::assertCount(261, $every->getValue());
     }
 
+    /** The runs that ended since a time, newest first, which Active Now keeps a card for; a run still active is not one. */
+    public function testTheRunsThatEndedSinceATimeAreReadNewestFirst(): void
+    {
+        $this->db->exec('DELETE FROM jobs');
+        $this->db->exec("INSERT INTO jobs (id, task_key, status, finished_at) VALUES
+            (1, 'scan', 'completed', '2026-12-04 10:00:00'),
+            (2, 'scan', 'failed', '2026-12-04 10:00:20'),
+            (3, 'scan', 'canceled', '2026-12-04 10:00:30'),
+            (4, 'scan', 'running', NULL),
+            (5, 'scan', 'running', '2026-12-04 10:00:40')");
+
+        $ended = $this->repo->listJobsEndedSince('2026-12-04 10:00:10');
+
+        self::assertTrue($ended->isSuccess());
+        self::assertSame([3, 2], array_map(static fn(TaskJob $job): int => $job->id, $ended->getValue()));
+    }
+
     public function testEveryJobReadRetainsStoredDeadlines(): void
     {
         $this->db->exec("UPDATE jobs SET deadline_clock = 900,

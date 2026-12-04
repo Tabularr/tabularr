@@ -45,6 +45,8 @@ final readonly class HostConfig
         public string $clientSecret,
         #[SensitiveParameter]
         public string $webhookSecret,
+        #[SensitiveParameter]
+        public string $mailPassword = '',
     ) {}
 
     /**
@@ -79,6 +81,7 @@ final readonly class HostConfig
         }
         $operator = $data['operator_github_id'] ?? null;
         $open  = $data['open'] ?? null;
+        $mailPassword = self::mailPasswordOf($data);
 
         return match (true) {
             !is_int($operator) || $operator < 1                                        => 'operator_github_id must be a number without quotation marks.',
@@ -86,6 +89,7 @@ final readonly class HostConfig
             preg_match('~^https://[a-z0-9.-]+(?::\d+)?$~D', $texts['url']) !== 1 => 'url must be an https address without a path and without a slash at its end.',
             strlen($texts['github.client_secret']) < self::SHORTEST_SECRET       => 'github.client_secret is too short.',
             strlen($texts['github.webhook_secret']) < self::SHORTEST_SECRET      => 'github.webhook_secret is too short.',
+            $mailPassword === null                                               => 'mail.password must be text in quotation marks.',
             default                                                              => new self(
                 $texts['url'],
                 $open,
@@ -97,7 +101,21 @@ final readonly class HostConfig
                 $texts['github.client_id'],
                 $texts['github.client_secret'],
                 $texts['github.webhook_secret'],
+                $mailPassword,
             ),
         };
+    }
+
+    /**
+     * The password of the mailbox noreply@tabularr.com, under `mail.password`, which is empty until the
+     * operator fills it. An empty one keeps the site running and sends no mail, and the host check says so.
+     *
+     * @param array<mixed> $data
+     */
+    private static function mailPasswordOf(#[SensitiveParameter] array $data): ?string
+    {
+        $password = is_array($data['mail'] ?? null) ? $data['mail']['password'] ?? '' : '';
+
+        return is_string($password) ? $password : null;
     }
 }

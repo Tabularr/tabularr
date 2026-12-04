@@ -112,6 +112,12 @@
     outline: none;
 }
 
+/* A step of Edit Subtitles that fixes one of the alerts of the subtitle Review opened, in the
+   wash of the highlight that marks such a step's button. */
+.menu-item.is-alert-step {
+    background: var(--accent-highlight-bg-emphasis);
+}
+
 .menu-item.is-selected {
     background: var(--bg-selected);
     color: var(--accent-text);

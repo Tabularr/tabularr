@@ -23,6 +23,7 @@ use App\Core\Utils\MonotonicClock;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Process\NoNativeWindowsProcesses;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -140,7 +141,7 @@ final class AppMemoryProbeTest extends TestCase
             }
         };
 
-        return new WindowsProcessTable($reader, HostPlatform::Windows);
+        return new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses());
     }
 
     /**
@@ -717,7 +718,7 @@ final class AppMemoryProbeTest extends TestCase
         ];
 
         $reader = new CountingCommandOutputReader((string) json_encode($rows));
-        $table = new WindowsProcessTable($reader, HostPlatform::Windows);
+        $table = new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses());
 
         $firstSnapshot = $this->probe(procRoot: $this->procRoot . '/absent', table: $table)->snapshot();
         $secondSnapshot = $this->probe(procRoot: $this->procRoot . '/absent', table: $table)->snapshot();
@@ -747,7 +748,7 @@ final class AppMemoryProbeTest extends TestCase
 
         $snapshot = $this->probe(
             procRoot: $this->procRoot . '/absent',
-            table: new WindowsProcessTable($reader, HostPlatform::Windows),
+            table: new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses()),
             tableCache: $cache,
         )->snapshot();
 
@@ -804,7 +805,7 @@ final class AppMemoryProbeTest extends TestCase
 
         $snapshot = $this->probe(
             procRoot: $this->procRoot . '/absent',
-            table: new WindowsProcessTable($reader, HostPlatform::Windows),
+            table: new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses()),
         )->cachedSnapshot();
 
         self::assertNull($snapshot, 'a closed window answers with nothing rather than a fresh scan');
@@ -828,7 +829,7 @@ final class AppMemoryProbeTest extends TestCase
         $reader = new CountingCommandOutputReader('[]');
         $snapshot = $this->probe(
             procRoot: $this->procRoot . '/absent',
-            table: new WindowsProcessTable($reader, HostPlatform::Windows),
+            table: new WindowsProcessTable($reader, HostPlatform::Windows, new NoNativeWindowsProcesses()),
             tableCache: $cache,
         )->cachedSnapshot();
 

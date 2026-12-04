@@ -72,7 +72,6 @@ use App\Web\Controllers\SettingsLogsController;
 use App\Web\Controllers\TrackEditorController;
 use App\Web\Presenters\LogViewerToolbar;
 use App\Web\Services\ArtworkProxyUrlBuilder;
-use App\Web\Services\CoverProxyUrlBuilder;
 use App\Web\Services\MediaDiskCheck;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -1007,7 +1006,6 @@ final class ContainerDefinitionsResolveTest extends TestCase
     {
         $container = $this->bootstrap->getContainer();
         foreach ([
-            CoverProxyUrlBuilder::class,
             ArtworkProxyUrlBuilder::class,
             LibraryStatisticsCalculator::class,
             LibraryStatisticsCache::class,
