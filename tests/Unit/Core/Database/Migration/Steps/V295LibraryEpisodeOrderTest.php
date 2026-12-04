@@ -6,7 +6,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Config\Config;
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V294LibraryEpisodeOrder;
+use App\Core\Database\Migration\Steps\V295LibraryEpisodeOrder;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -17,13 +17,13 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V294LibraryEpisodeOrder.php
+ * Mirrors: src/Core/Database/Migration/Steps/V295LibraryEpisodeOrder.php
  *
- * V294 gives the media server libraries of a database of V293 the column of their episode order,
+ * V295 gives the media server libraries of a database of V294 the column of their episode order,
  * as a fresh database has it, empty for each library until the next reading of the server, keeps
  * every row, and adds nothing on a second run.
  */
-final class V294LibraryEpisodeOrderTest extends TestCase
+final class V295LibraryEpisodeOrderTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -47,7 +47,7 @@ final class V294LibraryEpisodeOrderTest extends TestCase
         $this->db->close();
     }
 
-    public function testTheStepGivesADatabaseOfV293TheColumnAFreshOneHasAndKeepsEveryRow(): void
+    public function testTheStepGivesADatabaseOfV294TheColumnAFreshOneHasAndKeepsEveryRow(): void
     {
         $fresh = $this->column();
         self::assertSame('TEXT', $fresh, 'A fresh database has the column.');
@@ -55,8 +55,8 @@ final class V294LibraryEpisodeOrderTest extends TestCase
         $this->exec("INSERT INTO connections (id, config_key, name, type, created_at, updated_at) VALUES (4, 'plex_main', 'Plex', 'plex', '2026-12-01 00:00:00', '2026-12-01 00:00:00')");
         $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, created_at, updated_at)
                      VALUES (4, 'plex', '2', 'Series', 'show', '2026-12-01 00:00:00', '2026-12-01 00:00:00', '2026-12-01 00:00:00')");
-        $step = new V294LibraryEpisodeOrder();
-        self::assertSame(294, $step->targetVersion());
+        $step = new V295LibraryEpisodeOrder();
+        self::assertSame(295, $step->targetVersion());
 
         self::assertTrue($this->apply($step));
         self::assertSame($fresh, $this->column());
@@ -78,7 +78,7 @@ final class V294LibraryEpisodeOrderTest extends TestCase
         return is_array($row) ? RowCast::string($row['type'] ?? null) : null;
     }
 
-    private function apply(V294LibraryEpisodeOrder $step): bool
+    private function apply(V295LibraryEpisodeOrder $step): bool
     {
         $logger = self::createStub(LoggerInterface::class);
 

@@ -1508,7 +1508,7 @@ final class CurrentSchema
         }
         // The index of the fetched provider records the counts of Metadata Matches read. See V293MatchesFetchedIndex.
         $this->db->exec(self::MATCHES_FETCHED_INDEX);
-        // The episode order each media server library follows. See V294LibraryEpisodeOrder.
+        // The episode order each media server library follows. See V295LibraryEpisodeOrder.
         $this->ddl->addColumnIfMissing('mediaserver_libraries', 'episode_order', self::MEDIASERVER_LIBRARY_EPISODE_ORDER);
     }
 
