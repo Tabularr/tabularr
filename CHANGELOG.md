@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — After a metadata provider is turned on, later Library Scans reach every title it
+  still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
+  owes, the ones that waited longest first. A title it could not answer, such as one no source
+  gives an ID for while Match Titles by Name is off, kept its place at the front, so once 1,000
+  such titles waited there, every later scan asked about the same titles and never reached the
+  rest. A title a scan could not answer now goes to the back, so the next scan reaches the titles
+  behind it.
 - **Library — A title that both TheTVDB and TMDB give a cast keeps both casts, and a Deep Scan &
   Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
   second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast

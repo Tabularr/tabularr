@@ -3143,6 +3143,9 @@ whose `ProvidersTurnedOn` compares the usable providers before and after the sav
   that worked 46,605 of them would hold the scan queue for about 3.8 hours, so a file found
   meanwhile would wait for it. The rest stay owed for the next scans, and Get Latest, whose pass
   fetches every title, works the whole list, as Get Recent Changes from Metadata Providers does.
+  A title of that share which the pass worked and left owed, as it leaves a title no source names
+  while no pass searches, goes to the back of the owed list, so the next scan's share reaches the
+  titles behind it rather than taking the same 1,000 again.
 - While Match Titles by Name is off, no pass searches, so a title no source names stays owed, and
   the first pass after it is turned on searches it.
 - A title the provider already owes keeps its place, its failures, and its wait. A save that leaves

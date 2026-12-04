@@ -212,6 +212,35 @@ class MetadataProviderOwedFetchRepository
     }
 
     /**
+     * Moves the connection's rows of these titles to the back of the owed list, with their failure
+     * counts and waits kept, for a title a pass that takes only a share of the list worked and left
+     * owed. The list is worked oldest first, so the next share starts with the titles behind them.
+     * A row the pass settled is gone already and moves nowhere.
+     *
+     * @param list<int> $titleIds
+     * @return Result<null>
+     */
+    public function requeue(int $connectionId, array $titleIds, ?string $now = null): Result
+    {
+        $now ??= DbClock::now();
+        foreach (array_chunk(array_values(array_unique($titleIds)), 500) as $chunk) {
+            $in = SqlFragment::inList('media_title_id', $chunk, new SqlPlaceholderAllocator());
+            $moved = $this->runner->execute(
+                'UPDATE "runtime"."metadataprovider_owed_fetches" SET owed_at = :now WHERE connection_id = :connection_id AND ' . $in->sql,
+                [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT], ...$in->bindings],
+                'requeue metadata provider fetches',
+                LogCategory::forClass(self::class),
+            );
+            if ($moved->isFailure()) {
+                return $moved;
+            }
+        }
+
+        /** @var Result<null> */
+        return Result::success('Owed fetches moved to the back of the list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Deletes the connection's rows of titles it answered for.
      *
      * @param list<int> $titleIds

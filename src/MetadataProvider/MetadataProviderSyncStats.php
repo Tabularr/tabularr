@@ -119,6 +119,12 @@ final class MetadataProviderSyncStats
         }
     }
 
+    /** Whether a round of the pass worked the title. */
+    public function worked(int $titleId): bool
+    {
+        return isset($this->seen[$titleId]);
+    }
+
     /** Counts a title the pass could not look up, and keeps it for the warning when it is among the first. */
     public function noteFailure(string $titlePath, MetadataProviderFailure $reason): void
     {

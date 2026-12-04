@@ -260,7 +260,8 @@ hold it.
   A save of connections that makes a provider usable, by adding it, turning it on, or giving it a
   key, owes that connection every movie and series title it holds no answer for and queues Get
   Latest from it. A scan's pass that does not fetch every title, such as a plain scan's, takes at most
-  1,000 owed titles beyond its own scope, oldest first, and leaves the rest owed, as [LIBRARY_SCAN_CONTRACT.md "A metadata provider turned on after a scan"](LIBRARY_SCAN_CONTRACT.md#a-metadata-provider-turned-on-after-a-scan)
+  1,000 owed titles beyond its own scope, oldest first, puts a title of them it could not answer at the
+  back of the owed list, and leaves the rest owed, as [LIBRARY_SCAN_CONTRACT.md "A metadata provider turned on after a scan"](LIBRARY_SCAN_CONTRACT.md#a-metadata-provider-turned-on-after-a-scan)
   describes, so the titles a scan found while it was off are searched. A
   recorded miss or refusal of the ID answers it in any scheme. A fetched row answers the other
   schemes, and the provider's own scheme when the row stands on the ID or on another ID whose

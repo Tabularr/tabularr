@@ -266,6 +266,13 @@ class MetadataProviderTitleSync
         if ($forceFetch && !$context->recheck && $context->coversEveryTitle && $context->stats->endedBy === null && !$context->pass->isStopped()) {
             $this->markFeedCovered($context, $context->startedAt);
         }
+        // A title of the owed list that a bounded pass worked and left owed, as one no source names
+        // is left while no pass searches, goes to the back of the list, so the next scan's share
+        // reaches the titles behind it rather than taking the same titles again.
+        $workedOwed = array_values(array_filter(array_keys($context->owedTaken), $context->stats->worked(...)));
+        if ($context->boundsOwed && $workedOwed !== []) {
+            $this->owed->requeue($context->connectionId, $workedOwed)->log($this->resultHandler, __METHOD__);
+        }
 
         return $this->finish($context);
     }
