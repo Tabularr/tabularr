@@ -11,6 +11,7 @@ use App\Core\Files\LongNamePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
@@ -384,8 +385,9 @@ class SidecarFiles
             $newFolder = $subs === '' ? dirname($newVideoPath) : PathNormalizer::join(dirname($newVideoPath), self::subsFolder(dirname($newVideoPath)) ?? $subs);
             $newPath = PathNormalizer::join($newFolder, $subs === '' ? $stem . self::TRICKPLAY : $stem);
             // Windows keeps no folder name that ends in a dot or a space, as a stem a cut ends in
-            // `...` would give the folder in Subs, so that folder stays rather than lose its name.
-            if ($newPath !== (string) $folder && rtrim(basename($newPath), '. ') === basename($newPath)) {
+            // `...` would give the folder in Subs, so there that folder stays rather than lose its
+            // name. Linux and macOS keep such a name, so the folder follows the video there.
+            if ($newPath !== (string) $folder && (!HostPlatform::current()->isWindows() || rtrim(basename($newPath), '. ') === basename($newPath))) {
                 $moves[] = new SidecarMove((string) $folder, $newPath, true);
             }
         }

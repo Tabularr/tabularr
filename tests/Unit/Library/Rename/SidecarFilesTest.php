@@ -9,6 +9,7 @@ use App\Core\Files\LongNameMode;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
@@ -696,15 +697,18 @@ final class SidecarFilesTest extends TestCase
 
     /**
      * A folder in Subs is named exactly as the video's stem, and Windows keeps no folder name that
-     * ends in a dot or a space, so the folder stays when a cut leaves the stem ending in `...`,
-     * while the `.trickplay` folder, whose name ends in its own word, follows.
+     * ends in a dot or a space, so there the folder stays when a cut leaves the stem ending in `...`,
+     * while the `.trickplay` folder, whose name ends in its own word, follows. Linux and macOS keep
+     * such a name, so there both folders follow.
      */
-    public function testAFolderInSubsStaysWhenTheNewStemEndsInADot(): void
+    public function testAFolderInSubsStaysOnWindowsWhenTheNewStemEndsInADot(): void
     {
         $dir = $this->season(['Show.S01E02 Long Title.mkv', 'Show.S01E02 Long Title.trickplay/0.jpg', 'Subs/Show.S01E02 Long Title/1.srt']);
+        $trickplay = new SidecarMove($dir . '/Show.S01E02 Long Title.trickplay', $dir . '/Show.S01E02 Long....trickplay', true);
+        $subs = new SidecarMove($dir . '/Subs/Show.S01E02 Long Title', $dir . '/Subs/Show.S01E02 Long...', true);
 
-        self::assertEquals(
-            [new SidecarMove($dir . '/Show.S01E02 Long Title.trickplay', $dir . '/Show.S01E02 Long....trickplay', true)],
+        self::assertEqualsCanonicalizing(
+            HostPlatform::current()->isWindows() ? [$trickplay] : [$trickplay, $subs],
             $this->folderSidecars()->folderMoves($dir . '/Show.S01E02 Long Title.mkv', $dir . '/Show.S01E02 Long....mkv'),
         );
     }
