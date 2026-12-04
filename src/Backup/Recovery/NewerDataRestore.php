@@ -164,6 +164,8 @@ final readonly class NewerDataRestore
                     @unlink($stagingPath . $suffix);
                 }
             }
+            // The copy is gone or in place, so this restore stops holding it from the next start.
+            SqliteFileSwap::releaseStaging($stagingPath);
         }
 
         // Every connection this process holds reads the restored file at its next boundary.

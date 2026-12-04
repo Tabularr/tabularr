@@ -308,11 +308,13 @@ library.
   and deadlock the single-threaded development server.
 - Every dynamic request costs about 570 ms on Windows, and that is the floor. The built-in
   server builds a fresh DI container for every request, and the cost is uniform across every
-  route, a 404 included. `AppMemoryProbe` shells out to `Get-CimInstance Win32_Process`, the
-  only Windows source for another process's working set, which costs about 1.2 s. Its memo is
-  backed by `runtime/process-table.json` through `App\Core\Diagnostics\AppProcessTableCache`, so
-  the call is paid once per `SettingsRegistry::APP_MEMORY_SNAPSHOT_TTL_SECONDS_WINDOWS`. When a
-  Windows page is slow here, count PowerShell spawns first. Opcache measured no change.
+  route, a 404 included. `AppMemoryProbe` reads the process table through kernel32 over FFI,
+  which the preview server's `-d ffi.enable=1` allows and which takes tens of milliseconds. A
+  server started without that switch asks `Get-CimInstance Win32_Process` through PowerShell,
+  which costs about 1.2 s. Either answer is kept in `runtime/process-table.json` through
+  `App\Core\Diagnostics\AppProcessTableCache` for
+  `SettingsRegistry::APP_MEMORY_SNAPSHOT_TTL_SECONDS_WINDOWS`. When a Windows page is slow here,
+  count PowerShell spawns first. Opcache measured no change.
 - It is single-threaded, so a slow request blocks every other request. A queue of parallel
   requests is the server, not an application concurrency problem.
 - Opened as `localhost` or `<name>.localhost`, every connection waits about 300 ms. The browser

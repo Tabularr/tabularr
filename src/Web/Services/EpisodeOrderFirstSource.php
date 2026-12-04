@@ -52,4 +52,21 @@ readonly class EpisodeOrderFirstSource
 
         return Result::successWithArray(['before' => $before->value ?? ''], 'First source saved.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
+
+    /**
+     * Saves again the first source {@see follow()} moved, which the Undo of Use does.
+     *
+     * @param string $before The first source before, '' for the default.
+     * @return Result<null>
+     */
+    public function putBack(int $titleId, string $before): Result
+    {
+        $saved = $this->editor->save([$titleId], new MetadataChoicePatch([MetadataChoicePart::FirstSource], MetadataSource::tryFrom($before)));
+        if ($saved->isFailure()) {
+            return $saved;
+        }
+        $this->mercure->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forTitles([$titleId]))->log($this->resultHandler, __METHOD__);
+
+        return Result::success('First source put back.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+    }
 }

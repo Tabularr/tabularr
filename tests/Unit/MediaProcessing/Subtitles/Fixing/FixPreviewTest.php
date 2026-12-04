@@ -441,6 +441,25 @@ final class FixPreviewTest extends TestCase
         self::assertNotContains(FixReason::Unparsed, $byBefore[1]->reasons);
     }
 
+    /**
+     * The clean removes a malformed timing line from a cue before the fix measures its lines, so
+     * Fix Subtitles proposes no wrap for it and names the clean as its one reason.
+     */
+    public function testAMalformedTimingLineIsCleanedAndNotWrapped(): void
+    {
+        $source = "1\n00:00:01,000 --> 00:00:03,000\nWhere were you last night?\n\n"
+            . "2\n00:00:04,000 --> 00:00:07,000\nWe waited by the river ? 412 00:31: 00:31:07,250 ?And then the boat came back for us ?\n\n"
+            . "3\n00:00:08,000 --> 00:00:10,000\nI was at home.\n\n";
+
+        $preview = $this->preview($source, 'episode.en.srt', ['clean_first' => true, 'break_long_lines' => true]);
+
+        self::assertSame('We waited by the river ? ?And then the boat came back for us ?', $preview['after']->cues[1]->text);
+        $changed = array_values(array_filter($preview['groups'], static fn(FixPreviewGroup $group): bool => $group->changed));
+        self::assertCount(1, $changed);
+        self::assertSame([1], $changed[0]->before);
+        self::assertSame([FixReason::Cleaned], $changed[0]->reasons);
+    }
+
     /** Both parsers read a time with no hours, as WebVTT writes it, so the cue is matched by its text. */
     public function testACueWithNoHoursIsReadByBothParsers(): void
     {

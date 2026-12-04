@@ -226,12 +226,10 @@
     color: var(--text-muted);
 }
 
-/* The notice that a newer version exists.
-   This is the whole of the app's unsolicited update notification: one dot, on the
-   line a user already reads to find out what version they are on. There is no modal,
-   no page-top banner and nothing to dismiss, because an app that interrupts its
-   owner to talk about itself is one whose interruptions stop being read. The Status
-   settings page explains and offers the button.
+/* The notice that a newer version exists, as one dot on the line a user already reads
+   to find out what version they are on. The top bar's health badge carries the reminder
+   that names the new version on every page, and the Status settings page explains it
+   and offers the button.
 
    The text brightens rather than turning warning-colored. A newer release is news
    rather than a fault, and the health badge in the topbar is what red means here. */

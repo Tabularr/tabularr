@@ -340,7 +340,7 @@ stay brighter than the text role of the same tone, because WCAG asks 3 to 1 of a
 | Tone | Meaning |
 |---|---|
 | `accent` | The brand and every control: focus, selection, links, primary buttons |
-| `accent-highlight` | The reader's own marks, such as a value an edit changed or a filter narrowing a list, and the top bar's current page. Never any other control's own color |
+| `accent-highlight` | The reader's own marks, such as a value an edit changed or a filter narrowing a list, the steps of Edit Subtitles that fix the alerts of the subtitle Review opened, and the top bar's current page. Never any other control's own color |
 | `accent2` | The second color where two are needed, such as a second chart series, the gold mark a selected item adds to its teal state, a rating's star, and a track's Forced flag beside the teal of its Default flag |
 | `success` | Completed, succeeded, healthy |
 | `info` | Help, which is the help button and a help tip. Outside a callout, an informational notice such as an info toast |
@@ -1947,6 +1947,14 @@ is not a menu.
   title folder's right-click menu, and share its row builders, so a row added there is added
   here too. Move Title… and Delete Title… stand in for Move to Folder… and Move to Trash, and
   Select All Files is the band's alone. `title-tag-panel.test.js` compares the two menus.
+- A menu whose rows send their own HTMX requests is drawn by its view instead, as a hidden
+  `menu menu--fixed` after the content it serves, which its button names through `aria-controls`
+  with `aria-haspopup="menu"`, so a table cell holds only the button. The script opens it through
+  `openMenu()`, pins it to the button with `pinPopoverToAnchor()`, and closes it once a row that is
+  not disabled is chosen. A row that cannot be chosen is a `menu-item--described` div with
+  `aria-disabled="true"` and its reason as the description, so no button holds a second line. The
+  order menus of an Episode Matching row are built so, and their button's `Icon::OpensMenu` arrow
+  is the only mark that it opens a menu.
 
 ```php
 <div class="menu menu--end" role="menu" hidden>

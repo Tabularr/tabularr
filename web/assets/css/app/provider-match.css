@@ -303,6 +303,101 @@
     color: var(--accent-text);
 }
 
+/* In an Episode Matching card each order's name opens a menu of what can be done with the order.
+   It is the accent color with a chevron after it, as a button that opens a menu is, and lights
+   like a quiet button under the pointer and while its menu is open. The name ends in an ellipsis
+   before the chevron, so the chevron always shows. */
+.pm-seasons__pick--menu {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-inline-start: calc(var(--space-2) * -1);
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-sm);
+    color: var(--accent-text);
+}
+
+.pm-seasons__pick--menu:hover,
+.pm-seasons__pick--menu:focus-visible,
+.pm-seasons__pick--menu.is-open {
+    background: var(--bg-hover);
+}
+
+.pm-seasons__pick-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pm-seasons__caret {
+    flex: none;
+    font-size: var(--text-micro);
+}
+
+.pm-order-menu {
+    width: 300px;
+}
+
+/* A card's table names orders with a chevron and their Fits Best mark, so its name column is
+   wider than the comparison's, and a long TMDB group name still shows the mark. */
+.pm-seasons--orders .pm-seasons__name {
+    width: 22rem;
+    min-width: 22rem;
+    max-width: 22rem;
+}
+
+/* How many files each order holds at their own numbers, and whether Plex offers it, after the
+   names. An order that holds every file is in the accent color, as its Fits Best mark is. */
+.pm-seasons .pm-seasons__fit {
+    width: 7rem;
+    min-width: 7rem;
+    max-width: 7rem;
+}
+
+/* Its heading takes two lines in the column rather than running into Specials, which stands next
+   to it when no Plex server holds the series and In Plex is left out. */
+.pm-seasons th.pm-seasons__fit {
+    line-height: 1.2;
+    white-space: normal;
+}
+
+.pm-seasons .pm-seasons__plex {
+    width: 8.5rem;
+    min-width: 8.5rem;
+    max-width: 8.5rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pm-seasons td.pm-seasons__fit.is-all {
+    color: var(--accent-text);
+    font-weight: 600;
+}
+
+/* What Use or its Undo did, over the card it drew again, with the Undo beside it. */
+.pm-done {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-5);
+}
+
+/* While a button of a card runs, htmx marks the card busy and disables the button, which shows
+   its spinner. Every group of the card's buttons and its order names wait dimmed until the answer
+   arrives, the spinner in the pressed one still turning, and none of them takes a click meanwhile. */
+.pm-busy {
+    display: none;
+}
+
+.htmx-request :disabled > .pm-busy {
+    display: inline-block;
+}
+
+.pm-row.htmx-request :is(.pm-row-actions, .pm-done, .pm-way__act, .pm-seasons__pick--menu) {
+    opacity: var(--ctl-disabled-opacity);
+    pointer-events: none;
+}
+
 .pm-seasons td.is-none {
     color: var(--text-muted);
 }
@@ -331,7 +426,8 @@
 }
 
 /* The ways out of a series, in the order to try them, each led by its own icon in a ring. The best
-   is tinted in teal, and a way that is not needed or not offered is muted with a dashed ring. A
+   is tinted in teal, and a way that is not needed or not offered has a dashed ring and a mark
+   beside its name that says so, in text as readable as the rest, because it explains why. A
    heading sits closer to the part it introduces than to the part above it. */
 .pm-row--episodes {
     gap: var(--space-8);
@@ -389,10 +485,6 @@
     color: var(--accent-text);
 }
 
-.pm-way.is-out {
-    color: var(--text-muted);
-}
-
 .pm-way.is-out .pm-way__mark {
     border-style: dashed;
 }
@@ -405,10 +497,6 @@
     margin: 0;
     color: var(--text-emphasis);
     font-weight: 600;
-}
-
-.pm-way.is-out .pm-way__name {
-    color: var(--text-muted);
 }
 
 .pm-way__why {

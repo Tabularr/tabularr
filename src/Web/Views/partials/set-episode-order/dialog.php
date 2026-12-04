@@ -101,7 +101,8 @@ $commit = match ($mode) {
                 </div>
             </div>
         <?php endif; ?>
-        <div class="modal-body modal-body--scrollable">
+        <?php // One series keeps its settings, Preserve Watch History, and the status in sight, and only its list scrolls.?>
+        <div class="modal-body modal-body--scrollable<?= !$several && $targets !== [] ? ' so-body--one' : '' ?>">
             <div class="so-stack">
                 <?php if ($subject !== ''): ?>
                     <p class="modal-description"><?= ViewEscape::escape(trim($art !== null ? $about : $subject . $about)) ?></p>
