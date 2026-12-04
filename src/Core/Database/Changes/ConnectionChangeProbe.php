@@ -44,6 +44,18 @@ class ConnectionChangeProbe
     private const array SQLITE_WRITES = [9, 18, 23];
 
     /**
+     * SQLite's authorizer actions that change the schema of a database that is not TEMP: creating
+     * and dropping an index, a table, a trigger, a view, and a virtual table, and altering a table.
+     */
+    private const array SQLITE_SCHEMA_CHANGES = [1, 2, 7, 8, 10, 11, 16, 17, 26, 29, 30];
+
+    /** What {@see learn()} keeps in place of a view's name for a change of the schema. */
+    private const string SCHEMA_CHANGE = "\0schema change";
+
+    /** The first word of a statement that writes no table, which {@see writtenBy()} need not prepare. */
+    private const string WRITES_NOTHING = '/^\s*(SELECT|PRAGMA|EXPLAIN|BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i';
+
+    /**
      * The TEMP table whose presence says that the connection is the one the change counts
      * {@see changeCounts()} remembers were read on, because a connection opened again has none.
      */
@@ -70,6 +82,15 @@ class ConnectionChangeProbe
      * @var array<string, array<string, array<string, true>>|false>
      */
     private array $readsByText = [];
+
+    /**
+     * The tables of the main and the runtime database each statement text writes, keyed as
+     * {@see $readsByText} keys a table, or false for a text whose writes SQLite cannot say: one
+     * that changes the schema, holds several statements, or cannot be prepared.
+     *
+     * @var array<string, list<string>|false>
+     */
+    private array $writesByText = [];
 
     /**
      * The change counts each TEMP table a materializer keeps on this connection was filled at,
@@ -618,20 +639,85 @@ class ConnectionChangeProbe
         return $reads;
     }
 
+    /**
+     * The tables of the main and the runtime database that these statements write, keyed as
+     * {@see changeCounts()} keys a table, such as `main.metadataprovider_title_choices`, with the
+     * tables their triggers write, or null when SQLite cannot say what one of them writes or the
+     * change counts cannot be read. A statement that writes only TEMP tables writes none of them.
+     *
+     * {@see OwnWrites} asks it of the statements a request ran, so the shared counts that read none
+     * of those tables are left to the process that wrote them. Each text is prepared once under
+     * SQLite's authorizer, as {@see readsOf()} prepares it, and a read, which writes nothing, is not
+     * prepared at all.
+     *
+     * @param list<string> $texts
+     * @return list<string>|null
+     */
+    public function writtenBy(array $texts): ?array
+    {
+        $unseen = array_values(array_filter(
+            $texts,
+            fn(string $text): bool => !array_key_exists($text, $this->writesByText) && preg_match(self::WRITES_NOTHING, $text) !== 1,
+        ));
+        if ($unseen !== []) {
+            $this->learn($unseen);
+        }
+        $written = [];
+        foreach ($texts as $text) {
+            if (preg_match(self::WRITES_NOTHING, $text) === 1) {
+                continue;
+            }
+            $known = $this->writesByText[$text] ?? false;
+            if ($known === false) {
+                return null;
+            }
+            foreach ($known as $table) {
+                $written[$table] = true;
+            }
+        }
+        $counts = $written === [] ? [] : $this->changeCounts();
+        if ($counts === null) {
+            return null;
+        }
+        $tables = [];
+        foreach (array_keys($written) as $table) {
+            // A table SQLite named without its schema is the main database's when that one has a
+            // count of it, else runtime.db's, as watchedCounts() reads a table without its schema.
+            if (str_starts_with($table, '.')) {
+                $name = substr($table, 1);
+                $table = isset($counts['main.' . $name]) ? 'main.' . $name : 'runtime.' . $name;
+            }
+            $tables[$table] = true;
+        }
+
+        return array_keys($tables);
+    }
+
     /** @param list<string> $texts */
     private function learn(array $texts): void
     {
-        if (count($this->readsByText) + count($texts) > self::TEXTS_KEPT) {
+        if (count($this->readsByText) + count($this->writesByText) + count($texts) > self::TEXTS_KEPT) {
             $this->readsByText = [];
+            $this->writesByText = [];
         }
-        // A write is kept as a read of the table named '', which no statement reads.
+        // A write is kept as a read of the table named '', which no statement reads, and as a
+        // table the text writes. A change of the schema is kept as a read of the table named ''
+        // too, with SCHEMA_CHANGE in place of a view, which says that what the text writes is not
+        // known.
         /** @var list<array{0: string|null, 1: string, 2: string, 3: string|null}> $reads */
         $reads = [];
-        $this->db->setAuthorizer(static function (int $action, ?string $name, ?string $column, ?string $schema, ?string $view) use (&$reads): int {
+        /** @var array<string, true> $writes */
+        $writes = [];
+        $this->db->setAuthorizer(static function (int $action, ?string $name, ?string $column, ?string $database, ?string $view) use (&$reads, &$writes): int {
             if ($action === self::SQLITE_READ && $name !== null) {
-                $reads[] = [$schema, $name, $column ?? '', $view];
-            } elseif (in_array($action, self::SQLITE_WRITES, true) && $schema !== 'temp') {
-                $reads[] = [$schema, '', '', null];
+                $reads[] = [$database, $name, $column ?? '', $view];
+            } elseif (in_array($action, self::SQLITE_WRITES, true) && $database !== 'temp') {
+                $reads[] = [$database, '', '', null];
+                if ($name !== null && !str_starts_with($name, 'sqlite_') && !in_array($name, self::UNCOUNTED_NAMES, true)) {
+                    $writes[($database ?? '') . '.' . $name] = true;
+                }
+            } elseif (in_array($action, self::SQLITE_SCHEMA_CHANGES, true) && $database !== 'temp') {
+                $reads[] = [$database, '', '', self::SCHEMA_CHANGE];
             }
 
             return 0;
@@ -639,12 +725,14 @@ class ConnectionChangeProbe
         try {
             foreach ($texts as $text) {
                 $reads = [];
+                $writes = [];
                 // A prepare reads only the first of several statements, so a text that may hold
                 // more, which only exec() runs, counts as one no count covers. A semicolon inside
                 // a quoted text or name, such as a list of punctuation, ends no statement.
                 $unquoted = (string) preg_replace('/\'(?:[^\']|\'\')*\'|"(?:[^"]|"")*"/', "''", $text);
                 if (str_contains(rtrim(trim($unquoted), "; \t\r\n"), ';')) {
                     $this->readsByText[$text] = false;
+                    $this->writesByText[$text] = false;
 
                     continue;
                 }
@@ -652,15 +740,33 @@ class ConnectionChangeProbe
                 $statement = $this->db->keepingLastError(fn(): mixed => $this->db->prepare($text));
                 if ($statement === false) {
                     $this->readsByText[$text] = false;
+                    $this->writesByText[$text] = false;
 
                     continue;
                 }
                 $statement->close();
                 $this->readsByText[$text] = self::tablesOf($reads);
+                $this->writesByText[$text] = self::changesSchema($reads) ? false : array_map(strval(...), array_keys($writes));
             }
         } finally {
             $this->db->setAuthorizer(null);
         }
+    }
+
+    /**
+     * Whether the authorizer saw a change of the schema of a database that is not TEMP.
+     *
+     * @param list<array{0: string|null, 1: string, 2: string, 3: string|null}> $reads
+     */
+    private static function changesSchema(array $reads): bool
+    {
+        foreach ($reads as [, , , $view]) {
+            if ($view === self::SCHEMA_CHANGE) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

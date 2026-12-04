@@ -1297,9 +1297,7 @@ class WebKernel
 
         $this->ensureBackgroundRunner($container);
 
-        $writesBefore = $this->writeMarks($container, $request);
-        $response = $router->dispatch($request);
-        $this->refreshSharedCountsAfterWrites($container, $writesBefore);
+        $response = $this->dispatchSettlingOwnWrites($container, $router, $request);
         // A failed sign-in leaves no session behind. A successful one filled it and keeps it.
         if ($request->getPath() === '/login') {
             $this->discardSessionNobodySignedInTo();
@@ -1569,33 +1567,19 @@ class WebKernel
     }
 
     /**
-     * The marks {@see \App\Core\Database\Changes\OwnWrites} reads before a request that may
-     * write, which is any request but a GET or a HEAD, or null for one that does not.
-     *
-     * @return array{counts: array<string, array{count: int, columns: list<string>|null}>, own: int}|null
+     * Dispatches the request, and for one that may write, which is any request but a GET or a
+     * HEAD, counts again the counts every page shows that read a table this request's own writes
+     * changed, before the response goes, so a decision a person made shows in the top bar of the
+     * next page. See {@see \App\Core\Database\Changes\OwnWrites}.
      */
-    private function writeMarks(\DI\Container $container, Request $request): ?array
+    private function dispatchSettlingOwnWrites(\DI\Container $container, Router $router, Request $request): ?Response
     {
         $method = strtoupper($request->getMethod());
         if ($method === 'GET' || $method === 'HEAD') {
-            return null;
+            return $router->dispatch($request);
         }
 
-        return $this->resolve($container, \App\Core\Database\Changes\OwnWrites::class)->mark();
-    }
-
-    /**
-     * Counts again the counts every page shows when this request's own writes moved a change
-     * count, before the response goes, so a decision a person made shows in the top bar of the
-     * next page. See {@see \App\Core\Database\Changes\OwnWrites}.
-     *
-     * @param array{counts: array<string, array{count: int, columns: list<string>|null}>, own: int}|null $before
-     */
-    private function refreshSharedCountsAfterWrites(\DI\Container $container, ?array $before): void
-    {
-        if ($before !== null) {
-            $this->resolve($container, \App\Core\Database\Changes\OwnWrites::class)->settle($before);
-        }
+        return $this->resolve($container, \App\Core\Database\Changes\OwnWrites::class)->settling(static fn(): ?Response => $router->dispatch($request));
     }
 
     private function logRequestTiming(\DI\Container $container, float $reqStart, Request $request, int $statusCode): void

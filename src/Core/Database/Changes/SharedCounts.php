@@ -6,6 +6,8 @@ namespace App\Core\Database\Changes;
 
 use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqlFragment;
+use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -47,6 +49,14 @@ class SharedCounts
 
     /** Whether {@see SharedCountRefresher} is counting the stale values again, see {@see refreshing()}. */
     private bool $refreshing = false;
+
+    /**
+     * The tables whose stale values {@see refreshing()} counts again, keyed as
+     * {@see ConnectionChangeProbe::changeCounts()} keys a table, or null for every stale value.
+     *
+     * @var array<string, true>|null
+     */
+    private ?array $touched = null;
 
     /** How many values this process counted since {@see beginRequest()}, for the slow request line. */
     private int $recounts = 0;
@@ -93,7 +103,8 @@ class SharedCounts
         if ($stored !== null) {
             $counts = $this->probe->changeCounts();
             $current = $counts !== null && ConnectionChangeProbe::unchanged($stored['watched'], $counts);
-            if ($current || (!$this->refreshing && $this->writers->anyRunning())) {
+            $leftAlone = $this->refreshing && $this->touched !== null && array_intersect_key($stored['watched'], $this->touched) === [];
+            if ($current || $leftAlone || (!$this->refreshing && $this->writers->anyRunning())) {
                 /** @var Result<T> */
                 return $stored['result'];
             }
@@ -171,18 +182,47 @@ class SharedCounts
 
     /**
      * Runs `$work` with {@see remember()} counting again every stale value it is asked for, for
-     * {@see SharedCountRefresher}.
+     * {@see SharedCountRefresher}. With `$touched`, a list of tables keyed as
+     * {@see ConnectionChangeProbe::changeCounts()} keys them, it counts again only a stale value
+     * that read one of them and gives every other stale value as it is stored, for the process
+     * that wrote it, or the next page, to count again.
      *
      * @param callable(): void $work
+     * @param list<string>|null $touched
      */
-    public function refreshing(callable $work): void
+    public function refreshing(callable $work, ?array $touched = null): void
     {
         $this->refreshing = true;
+        $this->touched = $touched === null ? null : array_fill_keys($touched, true);
         try {
             $work();
         } finally {
             $this->refreshing = false;
+            $this->touched = null;
         }
+    }
+
+    /**
+     * Whether a value is stored that read one of the tables, keyed as
+     * {@see ConnectionChangeProbe::changeCounts()} keys them, so the refresher asks no source for
+     * its counts after a write that no stored value read. A failed read says that one may be.
+     *
+     * @param list<string> $tables
+     */
+    public function watchesAny(array $tables): bool
+    {
+        if ($tables === []) {
+            return false;
+        }
+        $in = SqlFragment::inList('w.key', array_values($tables), new SqlPlaceholderAllocator('watched'));
+        $found = $this->runner->fetchScalarInt(
+            'SELECT EXISTS (SELECT 1 FROM "runtime"."cache_shared_counts" s, json_each(s.watched_json) w WHERE ' . $in->sql . ')',
+            $in->bindings,
+            'shared counts that read a table',
+            LogCategory::forClass(self::class),
+        )->log($this->resultHandler, __METHOD__);
+
+        return $found->isFailure() || $found->getValue() === 1;
     }
 
     /**
