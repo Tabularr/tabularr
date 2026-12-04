@@ -78,6 +78,12 @@ final class GateSession
     private static function run(GateRepository $repository, string $tree, array $args, string $priority, bool $keepsGoing): int
     {
         $base = GateGit::out($tree, ['merge-base', 'refs/heads/' . $repository->target, 'HEAD']);
+        // A schema number a branch in the line takes too is said before the tests, so it is renumbered before a wait.
+        $branch = trim(GateGit::run($tree, ['symbolic-ref', '--short', '-q', 'HEAD'])['out']);
+        $claims = GateQueue::schemaClaims($repository->common, $branch, GateGit::out($tree, ['rev-parse', 'HEAD']), GateGit::out($tree, ['rev-parse', 'refs/heads/' . $repository->target]), GateQueue::live($repository->state('queue')));
+        foreach ($claims as $line) {
+            echo $line, "\n";
+        }
         $blobs = self::blobs($tree);
         $changes = [];
         $then = GateGit::blobs($tree, $base);

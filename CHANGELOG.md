@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — A check and a landing say when a branch in the line takes the same schema number.**
+  `php tools/gate.php check` and `land` name the branch in the line that raises the same schema
+  version and the files the two would conflict in, so a session renumbers its step before the wait
+  rather than after a rejected landing.
 - **Internal — A check runs the tests that list every table when a branch changes the schema.**
   A branch that adds or changes a table now runs, in `php tools/gate.php check`, every test that
   checks a rule against the whole schema, such as the names of tables and the list of what a new
