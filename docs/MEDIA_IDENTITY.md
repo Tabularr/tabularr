@@ -570,7 +570,7 @@ for its files, so the artist's matches do not stay on a title nothing shows.
 |---|---|
 | Only a title the scan made takes anything | A title that already had its own matches keeps them, as when a title depth goes back |
 | A new title that took files from several emptied titles takes from the one that gave it the most files first | A connection's row is one per title, and the first one copied stays |
-| Nothing is deleted, and the emptied title keeps every row | It stays for the usual offer to purge it, as the owner chose on 2026-12-03 |
+| Nothing is deleted, and the emptied title keeps every row | It stays for the usual offer to purge it |
 | It runs after the identity pass and before the connections read | A source that answers about a new title replaces the copy with its own answer |
 
 A tag a connection's sync put on the emptied title is read again by that sync, as a fold leaves
