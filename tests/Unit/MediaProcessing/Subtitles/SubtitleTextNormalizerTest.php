@@ -141,7 +141,7 @@ final class SubtitleTextNormalizerTest extends TestCase
             ],
             'UTF-16LE BOM' => [
                 "\xFF\xFE" . mb_convert_encoding("Hello\n", 'UTF-16LE', 'UTF-8'),
-                [SubtitleChangeReason::ByteOrderMarkRemoved, SubtitleChangeReason::EncodingConverted],
+                [SubtitleChangeReason::ByteOrderMarkRemoved, SubtitleChangeReason::UnicodeDecoded],
             ],
             'Windows-1252' => [
                 "caf\xE9 na\xEFve\n",
@@ -189,7 +189,7 @@ final class SubtitleTextNormalizerTest extends TestCase
         $normalization = $this->normalizer->normalizeWithReasons(mb_convert_encoding($text, $encoding, 'UTF-8'));
 
         self::assertSame($text, $normalization->text);
-        self::assertSame([SubtitleChangeReason::EncodingConverted], $normalization->reasons);
+        self::assertSame([SubtitleChangeReason::UnicodeDecoded], $normalization->reasons);
         self::assertTrue($normalization->encodingIsSure);
     }
 

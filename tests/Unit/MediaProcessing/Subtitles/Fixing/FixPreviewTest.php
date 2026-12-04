@@ -559,6 +559,27 @@ final class FixPreviewTest extends TestCase
         }
     }
 
+    /**
+     * A fix writes a UTF-16 or UTF-32 file back in its own encoding, so a fix that changes no cue
+     * of one leaves it as it is, as it leaves the same text in UTF-8, although the blank lines and
+     * cue numbers the fixer writes differ from the file's.
+     */
+    public function testAFixThatChangesNoCueLeavesAUnicodeFileAsItLeavesItsUtf8Twin(): void
+    {
+        $text = "7\n00:00:01,000 --> 00:00:03,000\nWhere did he go?\n\n\n\n9\n00:00:04,000 --> 00:00:06,000\nI do not know.\n\n";
+        foreach ([false, true] as $clean) {
+            self::assertNull($this->runTask($text, 'episode.en.srt', ['clean_first' => $clean]), 'The fix changes no cue of the UTF-8 file.');
+
+            foreach (['UTF-16LE' => "\xFF\xFE", 'UTF-16BE' => "\xFE\xFF", 'UTF-32LE' => "\xFF\xFE\x00\x00", 'UTF-16LE with no mark' => ''] as $name => $mark) {
+                $source = $mark . mb_convert_encoding($text, explode(' ', $name)[0], 'UTF-8');
+                $label = $name . ($clean ? ', clean on' : ', clean off');
+
+                self::assertNull($this->runTask($source, 'episode.en.srt', ['clean_first' => $clean]), $label);
+                self::assertFalse($this->preview($source, 'episode.en.srt', ['clean_first' => $clean])['wouldWrite'], $label);
+            }
+        }
+    }
+
     public function testAFileThatIsNotSrtIsRefused(): void
     {
         $result = $this->fixture->preview->fromText("[Script Info]\n", 'episode.ass', []);

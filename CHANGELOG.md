@@ -102,6 +102,11 @@ All notable changes to this project are documented here. The format follows
   Such a path names no file. When Sonarr, Radarr, Lidarr, Plex, Jellyfin, or Emby sends one, or a
   stored row holds one, Tabularr leaves it out and says so in the log, where PHP 8.6, which Tabularr
   runs on, threw an error at the first check of the disk.
+- **Processing — Clean Subtitle Files and Fix Subtitle Files leave a UTF-16 or UTF-32 subtitle that needs
+  nothing as it is.** Both tasks write such a subtitle back in its own encoding, but they still counted
+  reading it as a change, so Clean Subtitle Files rewrote a clean UTF-16 subtitle and said its encoding
+  was converted to UTF-8, and Fix Subtitle Files rewrote one whose cues it kept as they were. Both now
+  leave it as they leave the same subtitle in UTF-8, and the subtitle preview still says it is not UTF-8.
 
 ## [0.1.0-beta] - 2026-12-03
 
