@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The Posters view opens in about a second the first time after an idle spell.**
+  On a library of a million files, the first visit to the Posters view read the whole table of
+  files from the disk and took 5 to 10 seconds, and the grid's first block, served by Tabularr's
+  other worker, built the same list of titles again. The list now reads an index of a few
+  megabytes, and Tabularr stores it once for every worker, so the other worker, a restart, and an
+  idle spell read the stored list until a file changes. The update adds the index, which takes a
+  few seconds on a large library.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer

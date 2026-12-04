@@ -234,6 +234,13 @@ History and Logs deletes a row that no count was stored under for
 `SettingsRegistry::SHARED_COUNT_KEEP_DAYS`, 30 days, such as one of a connection no library names any
 more, and a key a page still asks for is counted and stored again.
 
+`cache_title_sets` and `cache_title_set_positions` in `runtime.db` hold the titles of the Posters
+view, in their order, stored once for every process by `SharedTitleSets`, with the change counts and
+the stamp each set was built at. `RuntimeSchema` creates them, and R94 adds them to an existing
+`runtime.db`. A build stores a new set and drops the sets of its view older than the two newest,
+and every set past the newest sixteen, so the tables hold at most sixteen views' titles.
+VIRTUAL_SCROLL.md "Its blocks" says when a stored set is read.
+
 ### Change counts
 
 `Schema\TableChangeCounts` lists the tables whose changes a kept value can follow, in the main
