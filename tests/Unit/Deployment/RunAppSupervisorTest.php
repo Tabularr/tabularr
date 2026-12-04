@@ -7,7 +7,6 @@ namespace Tests\Unit\Deployment;
 use App\Core\Process\PhpCliCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -1176,11 +1175,10 @@ Content-Type: application/json
             $this->reap($process);
             usleep(100_000);
         }
-        try {
-            $process->wait();
-        } catch (ProcessSignaledException) {
-            // The SIGKILL above ended the stand-in launcher, which is this process itself on a Mac
-            // or Linux, and only Windows reports that end as an exit code.
+        // The SIGKILL ended the stand-in launcher, which is this process itself, and outside Windows
+        // wait() throws for a process a signal ended, so the test waits on its status instead.
+        while ($process->isRunning() && microtime(true) < $killed + 15) {
+            usleep(100_000);
         }
 
         self::assertSame(1, $this->recorded('holds-ended'), 'The server ran on after its launcher ended.');
