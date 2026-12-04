@@ -17,6 +17,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Security — A trigger's token goes to Sonarr, Radarr, or Lidarr only after this Tabularr received
+  the app's test message at that address.** Setup's Automation step, Add to Sonarr in the trigger
+  wizard, and Update Webhooks on Settings, Status ask the app to send a test with a check code first,
+  and the app reports that test as passed when any server answers it, so an address where a server
+  other than Tabularr answers every request now reads as a server that did not answer as Tabularr, and
+  gets no token and no webhook.
 - **Library — A title that both TheTVDB and TMDB give a cast keeps both casts, and a Deep Scan &
   Update no longer writes them again every time.** Each provider replaces only the cast it gave, so a
   second Deep Scan & Update of a title that did not change writes no credit. The title shows the cast

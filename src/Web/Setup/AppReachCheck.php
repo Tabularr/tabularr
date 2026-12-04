@@ -12,6 +12,7 @@ use App\Core\AppAddress;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Net\UrlRedactor;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\MediaManagerWebhookSetups;
 use App\MediaManager\Models\MediaManagerWebhook;
@@ -26,8 +27,9 @@ use App\Web\Routing\HookRoutes;
  * step both show.
  *
  * The test goes to `/hooks/check` with a code from {@see AddressCheckCode} as its password, so it
- * needs no token or trigger, stores nothing in the app or here, and passes only when the address
- * leads to this install.
+ * needs no token or trigger and stores nothing in the app. The app reports any answer with a
+ * success as a pass, so a pass counts as {@see MediaManagerWebhookReach::Reached} only when this
+ * install's hook left a receipt for the code, and the address then leads to this install.
  */
 final readonly class AppReachCheck
 {
@@ -103,8 +105,17 @@ final readonly class AppReachCheck
             return Result::invalidArgumentFailure('Tabularr cannot ask ' . $connection->name . ' to send a test message.', LogLevel::Notice);
         }
 
-        return $setup->check($connection, new MediaManagerWebhook(self::CHECK_NAME, rtrim($address, '/') . HookRoutes::CHECK_PATH, $this->checkCode->issue()))
+        $code = $this->checkCode->issue();
+        $checked = $setup->check($connection, new MediaManagerWebhook(self::CHECK_NAME, rtrim($address, '/') . HookRoutes::CHECK_PATH, $code))
             ->log($this->resultHandler, __METHOD__);
+        if ($checked->isFailure() || !$checked->getValue()->reached() || $this->checkCode->wasReceived($code)) {
+            return $checked;
+        }
+        // A server that answers every request with a success passed the app's test, but only this
+        // install's hook leaves a receipt, so the address leads somewhere else.
+        $reason = sprintf('%s sent its test message to %s and a server answered it, but this Tabularr never received it.', $connection->name, UrlRedactor::origin($address));
+
+        return Result::successWithObject(new MediaManagerWebhookCheck(MediaManagerWebhookReach::Refused, $reason), $reason, LogLevel::Notice);
     }
 
     /** The reach values a check answers, as a sentence names them after the app. */

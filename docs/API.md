@@ -924,8 +924,11 @@ Lidarr to send, before any token or trigger exists, and starts nothing. The requ
 check code where a trigger's request carries its token, as Basic credentials with the username
 `token` or as Bearer. The code is an expiry, a nonce, and an HMAC of both under a key in the
 runtime directory, and it is accepted for five minutes. A valid code answers `200` with
-`{"data": {"event": "test"}}`, and anything else answers `401`, so the test in Sonarr, Radarr, or
-Lidarr passes only when the address leads to this install. The code fires no trigger and reads no data.
+`{"data": {"event": "test"}}` and leaves a receipt for the code, a file named after its expiry and
+nonce in `address-check-receipts` beside the key, and anything else answers `401`. Sonarr, Radarr,
+and Lidarr pass a test whenever the address answers with a success, which a server that answers
+every request does as well, so `AppReachCheck` counts a passed test as reaching this install only
+when it finds the receipt, which it then removes. The code fires no trigger and reads no data.
 
 ### Bazarr external webhook
 

@@ -245,7 +245,9 @@ compared as Norwegian.
 - The app's test of a webhook sends the webhook's password, which is the trigger's token, to its
   address, so Add to Sonarr, `SetupTriggers` and the port move first call `AppReachCheck::reach()`,
   which sends a test with a check code to `/hooks/check`, and write the webhook only when that test
-  reached this install. `MediaManagerWebhookCheck::$waitedOut` marks a check that got no answer
+  reached this install. The app passes a test that any server answered with a success, so a passed
+  test counts only when this install's hook left a receipt for its code, as docs/API.md
+  "Setup's address check at `/hooks/check`" says. `MediaManagerWebhookCheck::$waitedOut` marks a check that got no answer
   within the wait, which the port move lists as held by a firewall, as it lists a save that waited out.
 
 `ServarrConnectionTester` reads `GET /api` only after the status route fails with an HTTP error
