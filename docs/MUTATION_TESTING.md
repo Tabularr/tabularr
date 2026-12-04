@@ -27,6 +27,9 @@ nobody modified.
 
 - An escaped mutant lands in `var/local/infection/escaped.log`, and the wrapper's own list of
   escapes, one entry per mutant with its `+` line, in `var/local/infection/escaped-named.log`.
+- Infection's coverage and mutated copies go to `tabularr-mutate/<tree>-<hash>` under the system
+  temp directory, because nothing reads them after the run, and the wrapper removes that folder
+  when the run ends.
 - `php tools/mutate.php src/Core/Utils` scopes a run by hand, and `--base=<ref>` changes the
   base.
 - `--tests=<path>` names a subject's tests when they do not sit where the mirror convention

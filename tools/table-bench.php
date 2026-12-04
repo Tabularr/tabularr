@@ -25,9 +25,11 @@ declare(strict_types=1);
  * Run it with `php -dxdebug.mode=off -dopcache.enable_cli=1`, which is how production runs
  * PHP. The tool refuses to measure with Xdebug active.
  *
- * Snapshots and runs live under `$TABULARR_DATA_DIR/bench/`. `TABULARR_DATA_DIR` must name a data root that
+ * Runs live under `$TABULARR_DATA_DIR/bench/`. `TABULARR_DATA_DIR` must name a data root that
  * already has a config.json, so a worktree cannot create a stray one. A snapshot is a data
- * root of its own, and a run boots the app on it.
+ * root of its own under the system temp directory, and a run boots the app on it. The tool
+ * removes a snapshot nothing has used for a month, and the runs of a removed snapshot after
+ * half a year, as `TableBenchRetention` decides.
  *
  * Exit codes: 0 nothing got worse, 1 a regression against the accepted baseline, 2 the runs
  * are incomparable, 3 the tool could not do its job.
@@ -148,10 +150,78 @@ function bench_data_root(): string
     return $dataRoot;
 }
 
-/** Where snapshots and runs live, under the data root. */
+/** Where runs live, under the data root, because `compare` and `accept` read them back. */
 function bench_root(): string
 {
     return bench_data_root() . '/bench';
+}
+
+/** Where snapshots live, under the system temp directory, because each is a whole data root. */
+function bench_snapshots_dir(): string
+{
+    return TableBenchRetention::snapshotRoot(sys_get_temp_dir());
+}
+
+/** Deletes a folder and everything in it, and says whether it is gone. */
+function bench_remove_tree(string $dir): bool
+{
+    if (!is_dir($dir)) {
+        return true;
+    }
+    $entries = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST,
+    );
+    foreach ($entries as $entry) {
+        /** @var SplFileInfo $entry */
+        $entry->isDir() && !$entry->isLink() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+    }
+
+    return @rmdir($dir) || !is_dir($dir);
+}
+
+/**
+ * Removes the snapshots nothing has used for a month, and the run folders of removed snapshots
+ * once they are half a year old.
+ *
+ * A snapshot another process holds the run lock of is in use and stays. Each removal is
+ * reported, and one that fails leaves the snapshot for the next command to try again.
+ */
+function bench_prune(string $root): void
+{
+    $lastUsed = [];
+    foreach (bench_snapshot_names() as $name) {
+        $dir = bench_snapshots_dir() . '/' . $name;
+        $lastUsed[$name] = max((int) @filemtime($dir . '/snapshot.json'), (int) @filemtime($dir . '/run.lock'));
+    }
+    foreach (TableBenchRetention::idleSnapshots($lastUsed, time()) as $name) {
+        $dir = bench_snapshots_dir() . '/' . $name;
+        $handle = @fopen($dir . '/run.lock', 'c');
+        if ($handle === false || !flock($handle, LOCK_EX | LOCK_NB)) {
+            continue;
+        }
+        flock($handle, LOCK_UN);
+        fclose($handle);
+        bench_say(bench_remove_tree($dir)
+            ? sprintf('Removed snapshot %s, which nothing has used for %d days.', $name, TableBenchRetention::SNAPSHOT_IDLE_DAYS)
+            : 'Could not remove all of snapshot ' . $name . ' at ' . $dir . '. The next command tries again.');
+    }
+
+    $used = [];
+    foreach (bench_snapshot_names() as $name) {
+        $used[] = $name;
+        $used[] = bench_lineage(bench_read_json(bench_snapshots_dir() . '/' . $name . '/snapshot.json'));
+    }
+    $lastChanged = [];
+    foreach (bench_run_folders($root) as $name) {
+        $times = array_map(static fn(string $file): int => (int) @filemtime($file), glob($root . '/runs/' . $name . '/*') ?: []);
+        $lastChanged[$name] = $times === [] ? 0 : max($times);
+    }
+    foreach (TableBenchRetention::expiredRunFolders($lastChanged, $used, time()) as $name) {
+        if (bench_remove_tree($root . '/runs/' . $name)) {
+            bench_say(sprintf('Removed the runs of snapshot %s, which is gone and whose last run is over %d days old.', $name, TableBenchRetention::RUN_KEEP_DAYS));
+        }
+    }
 }
 
 function bench_ensure_dir(string $dir): void
@@ -236,6 +306,8 @@ function bench_lock_snapshot(string $snapshotDir)
     if ($handle === false || !flock($handle, LOCK_EX | LOCK_NB)) {
         bench_fail('another table-bench process is using the snapshot at ' . $snapshotDir);
     }
+    // The lock file's time is when the snapshot was last used, which keeps it from being pruned.
+    touch($snapshotDir . '/run.lock');
 
     return $handle;
 }
@@ -293,16 +365,17 @@ function bench_write_snapshot_config(string $sourceConfig, string $targetConfig)
 function bench_cmd_snapshot(array $options): int
 {
     $root = bench_root();
+    bench_prune($root);
     $name = bench_opt($options, 'name', date('Y-m-d')) ?? '';
     if (preg_match('/^[A-Za-z0-9._-]+$/', $name) !== 1) {
         bench_fail('a snapshot name may hold letters, digits, dots, dashes and underscores only');
     }
-    $dir = $root . '/snapshots/' . $name;
+    $dir = bench_snapshots_dir() . '/' . $name;
     if (file_exists($dir)) {
         bench_fail('snapshot ' . $name . ' already exists at ' . $dir . '. Pass --name to create another one.');
     }
     $from = bench_opt($options, 'from');
-    $fromDir = $from !== null ? $root . '/snapshots/' . $from : null;
+    $fromDir = $from !== null ? bench_snapshots_dir() . '/' . $from : null;
     $fromManifest = [];
     if ($fromDir !== null) {
         $fromManifest = bench_read_json($fromDir . '/snapshot.json');
@@ -375,12 +448,21 @@ function bench_cmd_snapshot(array $options): int
 }
 
 /** @return list<string> Snapshot names, oldest first. */
-function bench_snapshot_names(string $root): array
+function bench_snapshot_names(): array
 {
     $names = [];
-    foreach (glob($root . '/snapshots/*/snapshot.json') ?: [] as $manifest) {
+    foreach (glob(bench_snapshots_dir() . '/*/snapshot.json') ?: [] as $manifest) {
         $names[] = basename(dirname($manifest));
     }
+    sort($names);
+
+    return $names;
+}
+
+/** @return list<string> The names of the snapshots that have a run folder, whether or not the snapshot is left. */
+function bench_run_folders(string $root): array
+{
+    $names = array_map('basename', glob($root . '/runs/*', GLOB_ONLYDIR) ?: []);
     sort($names);
 
     return $names;
@@ -432,7 +514,7 @@ function bench_resolve_run(string $root, string $arg): string
         return $arg;
     }
     $all = [];
-    foreach (bench_snapshot_names($root) as $snapshot) {
+    foreach (bench_run_folders($root) as $snapshot) {
         foreach (bench_run_files($root, $snapshot) as $file) {
             $all[basename($file, '.jsonl')] = $file;
         }
@@ -480,20 +562,27 @@ function bench_thresholds(array $options): array
 function bench_cmd_list(): int
 {
     $root = bench_root();
-    $names = bench_snapshot_names($root);
+    bench_prune($root);
+    $snapshots = bench_snapshot_names();
+    $names = array_values(array_unique([...$snapshots, ...bench_run_folders($root)]));
+    sort($names);
     if ($names === []) {
-        bench_say('No snapshots under ' . $root . '. Create one with: php tools/table-bench.php snapshot');
+        bench_say('No snapshots under ' . bench_snapshots_dir() . '. Create one with: php tools/table-bench.php snapshot');
         return TABLE_BENCH_EXIT_OK;
     }
     foreach ($names as $name) {
-        $manifest = bench_read_json($root . '/snapshots/' . $name . '/snapshot.json');
-        echo sprintf(
-            "%s  %s live files, schema %d, created %s\n",
-            $name,
-            number_format((int) ($manifest['live_files'] ?? 0)),
-            (int) ($manifest['user_version'] ?? 0),
-            $manifest['created_at'] ?? '?',
-        );
+        if (!in_array($name, $snapshots, true)) {
+            echo sprintf("%s  snapshot removed, runs kept\n", $name);
+        } else {
+            $manifest = bench_read_json(bench_snapshots_dir() . '/' . $name . '/snapshot.json');
+            echo sprintf(
+                "%s  %s live files, schema %d, created %s\n",
+                $name,
+                number_format((int) ($manifest['live_files'] ?? 0)),
+                (int) ($manifest['user_version'] ?? 0),
+                $manifest['created_at'] ?? '?',
+            );
+        }
         $baseline = bench_baseline_path($root, $name);
         foreach (bench_run_files($root, $name) as $file) {
             $run = bench_load_run($file);
@@ -1339,9 +1428,10 @@ final class TableBenchRunner
 function bench_cmd_run(array $options): int
 {
     $root = bench_root();
-    $names = bench_snapshot_names($root);
+    bench_prune($root);
+    $names = bench_snapshot_names();
     $snapshot = bench_opt($options, 'snapshot') ?? (end($names) ?: bench_fail('there is no snapshot yet. Create one with: php tools/table-bench.php snapshot'));
-    $snapshotDir = $root . '/snapshots/' . $snapshot;
+    $snapshotDir = bench_snapshots_dir() . '/' . $snapshot;
     $snapshotDb = $snapshotDir . '/databases/tabularr.db';
     if (!is_file($snapshotDb)) {
         bench_fail('snapshot ' . $snapshot . ' has no database at ' . $snapshotDb);

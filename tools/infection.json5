@@ -48,8 +48,8 @@
         "json": "../var/local/infection/mutants.json"
     },
 
-    // Gitignored (var/local/), same as the gate snapshots.
-    "tmpDir": "../var/local/infection/tmp",
+    // No tmpDir, so Infection works under the temp directory it is given, which tools/mutate.php
+    // points at a folder of this tree under the system temp. Nothing reads it after the run.
 
     "testFramework": "phpunit",
 

@@ -192,7 +192,8 @@ says what had not run. `--keep-going` runs everything and lists every failure.
 The check exits 0 when everything passes, 1 when something fails again alone, and 3 when all that
 is left could not finish. It does not ask the trunk about a failure, and a landing does. It writes no
 timing. It needs the worktree's own `vendor/` and `node_modules/`. Its output is in
-`var/local/gate-check/`, which the next check replaces.
+`tabularr-gate-check/<worktree folder>-<hash>/` under the system temp directory, which the next check
+of the same worktree replaces, so nothing of a check lands in the checkout.
 
 ### How long a check waits
 

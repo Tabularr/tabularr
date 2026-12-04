@@ -139,6 +139,28 @@ final class PreviewServerTest extends TestCase
         self::assertSame('/srv/private', $this->asked('--data-root=/srv/private')['dataRoot']);
     }
 
+    /** A scratch data root belongs under the system temp, one per tree, never inside the checkout. */
+    public function testDataRootNamesTheSystemTempAndTheTreeByPlaceholder(): void
+    {
+        $asked = PreviewServer::options(['--data-root={temp}/tabularr-preview-data/{tree}'], 'S:/trees/feature', 'S:\\Windows\\Temp\\');
+        self::assertIsArray($asked);
+        self::assertSame('S:/Windows/Temp/tabularr-preview-data/feature', $asked['dataRoot']);
+
+        $asked = PreviewServer::options(['--data-root={temp}/tabularr-preview-data/{tree}'], '/home/dev/tabularr/', '/tmp');
+        self::assertIsArray($asked);
+        self::assertSame('/tmp/tabularr-preview-data/tabularr', $asked['dataRoot']);
+    }
+
+    /** A tool's scratch for one tree goes under the system temp, apart from every other tree's. */
+    public function testATreesScratchFolderIsUnderTheSystemTemp(): void
+    {
+        $folder = PreviewServer::treeTempFolder('S:/Windows/Temp/', 'dev-server', 'S:/Worktrees/feature');
+
+        self::assertStringStartsWith('S:/Windows/Temp/tabularr-dev-server/feature-', $folder);
+        self::assertSame($folder, PreviewServer::treeTempFolder('S:/Windows/Temp', 'dev-server', 's:/worktrees/FEATURE/'));
+        self::assertNotSame($folder, PreviewServer::treeTempFolder('S:/Windows/Temp', 'dev-server', 'D:/other/feature'));
+    }
+
     /** The default port is an installed app's, and a runner on that port would reach it. A new root starts read only, as a new install does. */
     public function testANewPrivateRootNamesThePreviewsOwnPort(): void
     {
@@ -183,7 +205,7 @@ final class PreviewServerTest extends TestCase
 
         self::assertNotSame([], $options);
         self::assertSame(
-            ['tabularr-private' => ['--data-root=var/local/preview-data', '--with-jobs', '--stand-in=127.0.0.1:8372']],
+            ['tabularr-private' => ['--data-root={temp}/tabularr-preview-data/{tree}', '--with-jobs', '--stand-in=127.0.0.1:8372']],
             array_filter($options),
         );
     }

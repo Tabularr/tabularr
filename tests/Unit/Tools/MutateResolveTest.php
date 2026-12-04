@@ -3528,6 +3528,16 @@ final class MutateResolveTest extends TestCase
         self::assertSame('C:/scratch/run', MutateResolve::snapshotPath('/tree', 'C:\\scratch\\run'));
     }
 
+    /** Infection's working files go under the system temp, one folder per tree, never into the checkout. */
+    public function testInfectionWorksInAFolderOfItsTreeUnderTheSystemTemp(): void
+    {
+        $first = MutateResolve::infectionTempDir('S:\\Windows\\Temp\\', 'S:\\Worktrees\\feature');
+
+        self::assertStringStartsWith('S:/Windows/Temp/tabularr-mutate/feature-', $first);
+        self::assertSame($first, MutateResolve::infectionTempDir('S:/Windows/Temp', 's:/worktrees/FEATURE/'), 'One tree, however it is spelled.');
+        self::assertNotSame($first, MutateResolve::infectionTempDir('S:/Windows/Temp', 'D:/other/feature'), 'Two trees with one folder name.');
+    }
+
     /** An unchanged timeout ratio is not a claim of improvement. */
     public function testEqualAndLowerTimeoutRatiosAreNotInflated(): void
     {
