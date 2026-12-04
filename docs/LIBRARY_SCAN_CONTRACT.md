@@ -3547,6 +3547,11 @@ them in this scan. It reads them only while List New Subtitles and List Embedded
 both on, so with the switches as they come no scan reads anything more, as
 [SUBTITLE_MANAGER.md](SUBTITLE_MANAGER.md#checked-subtitle-tracks) describes.
 
+A path moved to another library in one save, as Move to Library on Settings, Libraries moves it, keeps
+its row and so its record, whichever library the save writes first, and it does not wait for Start
+First Scan. A media server keeps its fill record of the moved files under the library they joined, so
+no scan reads them again as a first fill, and the move queues no scan and no read.
+
 A path that is removed keeps its record on its removed row. A path added again at the same folder,
 or at a folder inside it, takes the record of a removed row at that folder only while a file row
 still lies under the new path's folder, because the scan that started it is what left those

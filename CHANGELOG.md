@@ -14,6 +14,14 @@ All notable changes to this project are documented here. The format follows
   new tab, where you can paste a preset's text from *Export*. It is there whether Online Presets is
   on or off, because sharing asks nothing of it.
 
+- **Settings — A library path can move to another library while its files stay where they are.**
+  *Move to Library…*, in the menu of each path on *Settings*, *Libraries*, moves the path to the
+  library you choose in its dialog. Its files stay live and keep their MediaInfo and their matches
+  in Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, the path keeps its own settings and its
+  first scan, and no scan or read starts. Nothing changes on disk or in those apps. A config.json
+  edited by hand that moves a path from one library to another in one edit is applied at the next
+  start too, where the bulk deletion guard held it before.
+
 ### Changed
 
 - **Diagnostics — A newer release shows as a reminder in the top bar on every page.** While the

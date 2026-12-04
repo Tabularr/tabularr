@@ -82,6 +82,14 @@ A path of the *Other* type holds media that is not movies, series, or music, as 
 
 A path that gives a connection its first library queues a read of that library from the connection, and a message says so. The menu at the end of a row, the ⋮ button, edits and scans the path. *Edit* opens the path's dialog at its top, as *Add Path* does, however far down it was scrolled when it last closed, and *Metadata Settings* and *Title Folder Exceptions* open the same dialog at that section, whose title then names it. *Get Latest Data* reads one media manager or media server again for the path, and its NFO files when the path reads them, and *Advanced* has the less common actions, including {task:3dd385ff}. *Purge Scanned Data* and *Delete Path* remove what the scans recorded about the path, or the path itself.
 
+### Moving a path to another library
+
+*Move to Library…*, in the menu at the end of a row, moves the path to another library while its folder stays where it is on disk. Choose the library in its dialog and select *Move*. The files keep their MediaInfo and their matches in Sonarr, Radarr, Lidarr, Plex, Jellyfin, and Emby, and the path keeps its own settings, such as its media type, its media manager, its media servers, and its monitoring. Nothing changes in those apps, no scan starts, and both libraries count their titles and files again. The menu offers it when there is more than one library. To move the files themselves to another folder, use *Change Location…* in *Advanced* instead.
+
+<!-- fold When would I move a path? -->
+A library is a group of folders that Tabularr shows and scans together, and a path is one of those folders. You might have added a folder of 4K movies as a library of its own and later want it in *Movies*, or put a folder of documentaries in *TV Shows* and want them apart. Deleting the path and adding it to the other library would mark its files removed and read every file again, and *Move to Library…* keeps everything Tabularr knows about them.
+<!-- /fold -->
+
 ### Several paths at once
 
 *Select Multiple*, at the top of the list of paths, puts a checkbox before each path. The checkbox on a library's row in *All Libraries* selects every path of that library, and the one in the table's heading selects every path shown. With a path selected, a bar at the bottom of the page says how many are selected, and its *Edit* button opens one dialog for all of them. With only one path selected, *Edit* opens that path's own dialog. Press *Select Multiple* again to hide the checkboxes and clear the selection. Picking another library also clears it, and a path whose library the filter box hides leaves the selection, so *Edit* only changes paths you can see.
