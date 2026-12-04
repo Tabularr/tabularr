@@ -153,7 +153,7 @@ foreach ($choiceGroups as $choiceName => $cards) {
     <?php endif; ?>
 
     <form class="setup-section" data-setup-form data-save-url="/settings/trash/save">
-        <h3 class="setup-section__title"><label for="setup-trash-dir">Trash Directory</label> <?= Badge::html('Recommended', BadgeTone::Accent, small: true) ?></h3>
+        <h3 class="setup-section__title"><label for="setup-trash-dir">Trash Folder</label> <?= Badge::html('Recommended', BadgeTone::Accent, small: true) ?></h3>
         <p class="setup-section__desc">The one folder that files moved to trash go to. Without one, each library gets a hidden .trash folder of its own at the top of its folder, and a file outside every library gets one beside it.<span data-setup-when="library_read_only=1"<?= $safety['readOnly'] ? '' : ' hidden' ?>> Tabularr uses it once <?= OptionName::html('Library Access') ?> is <?= OptionName::html('Read and Write') ?>.</span></p>
         <div class="setup-narrow" data-setup-muted-when="library_read_only=1">
             <div class="dir-status-wrap">
@@ -164,7 +164,7 @@ foreach ($choiceGroups as $choiceName => $cards) {
                            hx-params="trash_dir" hx-target="#setup-trash-dir-status">
                     <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                             data-directory-picker hidden
-                            aria-label="Choose Trash Directory" title="Choose directory">
+                            aria-label="Choose Trash Folder" title="Choose a folder">
                         <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                     </button>
                 </div>

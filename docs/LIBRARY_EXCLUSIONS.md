@@ -112,9 +112,9 @@ The app's own files never enter a library, whatever the toggle says.
 | The app's file | Told by |
 |---|---|
 | Anything in a `.tmp` or a `.trash` folder | The folder's name |
-| A trashed copy, in a Trash Directory of any name and in one the setting no longer names | The name's end, `.trashed` |
+| A trashed copy, in a Trash Folder of any name and in one the setting no longer names | The name's end, `.trashed` |
 | A write probe's file, which a crash can leave behind | The name's start, `.write-probe-` |
-| Anything in a Trash, Temp, or Transcode Directory inside a library or a work folder | The folder's path, through `AppFolderRule` |
+| Anything in a Trash, Temp, or Transcode Folder inside a library or a work folder | The folder's path, through `AppFolderRule` |
 
 `AppFolderPlaces` says where each of the three lies. It compares a path as it is spelled, and a
 folder that exists by what the disk says too, so a share path, a drive letter, and a second mount of
@@ -125,12 +125,12 @@ share that does not answer holds nothing up, and the answers are kept for
 `APP_FOLDER_PLACE_TTL_SECONDS`. A folder left at its default is never asked about.
 
 A library or work folder at or below such a folder keeps its files, so a wrong setting hides no
-library. Where the Temp Directory is a library's own folder, its `scratch-*` and
+library. Where the Temp Folder is a library's own folder, its `scratch-*` and
 `scan-enrich-lanes-*` folders are left out, and its outputs are in `.tmp`. Where the Transcode
 Directory is one, `transcode/hls` is. The walk prunes such a folder before the descent, Tier A's
 built-in branch retires a row indexed inside one, and the watcher drops its events.
 
-Settings refuses a Temp, Trash, or Transcode Directory that is a library's or a work folder's own
+Settings refuses a Temp, Trash, or Transcode Folder that is a library's or a work folder's own
 folder or holds one, and a library path at or in one. One set that way before keeps running, a save
 of the same value included, and `AppFolderInLibraryHealthCheck` warns of it on Settings, Status.
 

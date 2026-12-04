@@ -107,7 +107,7 @@ final class SettingsTextSweepTextsTest extends TestCase
             'Library statistics older than this are worked out again in the background when the library\'s drawer shows them, and the older figures show until the new ones are ready.',
             'Statistics older than this are recalculated in the background when the library panel shows them.',
         ];
-        yield 'Says which folder blank uses, as Backup Directory does' => [
+        yield 'Says which folder blank uses, as Backup Folder does' => [
             'partials/settings/media-table/section-playback.php',
             'Blank uses the transcode folder under the data root.',
             'Blank uses the default folder.',

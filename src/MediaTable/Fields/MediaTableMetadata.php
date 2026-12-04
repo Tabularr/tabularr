@@ -468,7 +468,7 @@ class MediaTableMetadata
                     // which MediaColumnReferenceCatalog::fieldValueSql() works out from the file path.
                     'folder_name'    => $t('Folder Name'),
                     'folder_path'    => $t('Folder Path'),
-                    'root_dir'       => $t('Root Directory'),
+                    'root_dir'       => $t('Root Folder'),
                 ],
             ],
 

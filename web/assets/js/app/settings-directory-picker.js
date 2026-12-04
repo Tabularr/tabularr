@@ -104,7 +104,7 @@ async function chooseNativeDirectory(button, input, invoke) {
 
         writeDirectory(input, selected);
     } catch (error) {
-        toast.error("The directory picker could not be opened. " + String(error?.message ?? error));
+        toast.error("The folder picker could not be opened. " + String(error?.message ?? error));
     } finally {
         button.disabled = false;
     }
@@ -299,11 +299,11 @@ function browserPickerLayer(doc) {
     layer.className = ["settings-directory-picker-layer", ...POPOVER_CLASSES].join(" ");
     layer.hidden = true;
     layer.innerHTML = `
-        <section data-settings-directory-dialog role="dialog" aria-label="Choose a Directory">
+        <section data-settings-directory-dialog role="dialog" aria-label="Choose a Folder">
             <header class="modal-header modal-header--sm">
-                ${modalTitleHtml("Choose a Directory", {extra: "modal-title--sm"})}
+                ${modalTitleHtml("Choose a Folder", {extra: "modal-title--sm"})}
                 ${modalHelpHtml("directory-picker")}
-                ${modalCloseHtml({label: "Close directory picker"})}
+                ${modalCloseHtml({label: "Close folder picker"})}
             </header>
             <div class="settings-directory-picker-host" data-settings-directory-host></div>
         </section>`;

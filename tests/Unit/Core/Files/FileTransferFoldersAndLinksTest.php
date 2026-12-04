@@ -138,7 +138,7 @@ final class FileTransferFoldersAndLinksTest extends TestCase
         self::assertStringContainsString('destination already exists', FileTransferFactory::sameDevice()->renameFolder($this->root . '/a', $this->root . '/taken')->getMessage());
         self::assertStringContainsString('destination already exists', FileTransferFactory::sameDevice()->renameFolder($this->root . '/a', $this->root . '/file')->getMessage());
         self::assertStringContainsString('source is not a folder', FileTransferFactory::sameDevice()->renameFolder($this->root . '/file', $this->root . '/b')->getMessage());
-        self::assertStringContainsString('destination directory does not exist', FileTransferFactory::sameDevice()->renameFolder($this->root . '/a', $this->root . '/none/b')->getMessage());
+        self::assertStringContainsString('destination folder does not exist', FileTransferFactory::sameDevice()->renameFolder($this->root . '/a', $this->root . '/none/b')->getMessage());
         self::assertStringContainsString('different filesystems', FileTransferFactory::crossDevice()->renameFolder($this->root . '/a', $this->root . '/b')->getMessage());
         self::assertTrue(FileTransferFactory::readOnlyUnder($this->root)->renameFolder($this->root . '/a', $this->root . '/b')->isFailure());
         self::assertDirectoryExists($this->root . '/a');

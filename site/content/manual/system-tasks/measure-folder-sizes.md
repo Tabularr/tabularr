@@ -64,5 +64,5 @@ On a new install the closing line can count fewer than the eight folders listed 
 On a new install, the task ends with this line.
 
 ```text title="Closing line"
-Measured 7 data directories.
+Measured 7 data folders.
 ```

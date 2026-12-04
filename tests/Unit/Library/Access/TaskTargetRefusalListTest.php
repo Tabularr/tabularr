@@ -54,14 +54,14 @@ final class TaskTargetRefusalListTest extends TestCase
         yield 'a bare drive' => ['D:', 'root of a filesystem'];
         yield 'a share root' => ['\\\\nas\\media', 'root of a filesystem'];
         yield 'traversal to the root' => ['/downloads/../..', 'root of a filesystem'];
-        yield 'etc' => ['/etc', 'operating system directory /etc'];
-        yield 'under usr' => ['/usr/share/fonts', 'operating system directory /usr'];
-        yield 'traversal into etc' => ['/downloads/../etc/ssl', 'operating system directory /etc'];
-        yield 'dev' => ['/dev', 'operating system directory /dev'];
-        yield 'the windows directory' => ['C:\\Windows', 'operating system directory C:/Windows'];
-        yield 'the windows directory in another case' => ['c:/WINDOWS/System32', 'operating system directory C:/Windows'];
-        yield 'program files' => ['C:\\Program Files\\MKVToolNix', 'operating system directory C:/Program Files'];
-        yield 'program files x86' => ['C:/Program Files (x86)/Steam', 'operating system directory C:/Program Files (x86)'];
+        yield 'etc' => ['/etc', 'operating system folder /etc'];
+        yield 'under usr' => ['/usr/share/fonts', 'operating system folder /usr'];
+        yield 'traversal into etc' => ['/downloads/../etc/ssl', 'operating system folder /etc'];
+        yield 'dev' => ['/dev', 'operating system folder /dev'];
+        yield 'the windows folder' => ['C:\\Windows', 'operating system folder C:/Windows'];
+        yield 'the windows folder in another case' => ['c:/WINDOWS/System32', 'operating system folder C:/Windows'];
+        yield 'program files' => ['C:\\Program Files\\MKVToolNix', 'operating system folder C:/Program Files'];
+        yield 'program files x86' => ['C:/Program Files (x86)/Steam', 'operating system folder C:/Program Files (x86)'];
         yield 'a relative path' => ['downloads/complete', 'not an absolute path'];
         yield 'the empty string' => ['', 'not an absolute path'];
     }
@@ -80,9 +80,9 @@ final class TaskTargetRefusalListTest extends TestCase
     {
         yield 'a posix downloads folder' => ['/downloads/complete'];
         yield 'a folder whose name starts like etc' => ['/etcetera/subs'];
-        yield 'a folder named like a system directory deeper down' => ['/srv/usr/subs'];
+        yield 'a folder named like a system folder deeper down' => ['/srv/usr/subs'];
         yield 'a windows downloads folder' => ['T:\\qbittorrent\\Shows'];
-        yield 'a folder beside the windows directory' => ['C:/WindowsApps2/subs'];
+        yield 'a folder beside the windows folder' => ['C:/WindowsApps2/subs'];
         // Windows asks the network for a share's host, and gives this one up within seconds.
         yield 'a share folder' => ['//0.0.0.0/media/downloads'];
     }
@@ -99,13 +99,13 @@ final class TaskTargetRefusalListTest extends TestCase
         yield 'the data root' => [self::POSIX_DATA_ROOT, "inside Tabularr's data root"];
         yield 'inside the data root' => [self::POSIX_DATA_ROOT . '/runtime/uploads', "inside Tabularr's data root"];
         yield 'a folder holding the data root' => ['/var/lib', "holds Tabularr's data root"];
-        yield 'the database directory' => ['/srv/db', "inside Tabularr's database directory /srv/db"];
-        yield 'the backup directory' => ['/srv/backups/2026', "inside Tabularr's backup directory /srv/backups"];
-        yield 'the log directory' => ['/srv/logs', "inside Tabularr's log directory"];
-        yield 'the temp directory' => ['/scratch/tmp', "inside Tabularr's temp directory"];
-        yield 'the transcode directory' => ['/scratch/hls/x', "inside Tabularr's transcode directory"];
-        yield 'the trash directory' => ['/mnt/media/.trash/Clean Subtitle Files', 'inside the trash directory'];
-        yield 'a folder holding the trash directory' => ['/mnt/media', 'holds the trash directory'];
+        yield 'the database folder' => ['/srv/db', "inside Tabularr's database folder /srv/db"];
+        yield 'the backup folder' => ['/srv/backups/2026', "inside Tabularr's backup folder /srv/backups"];
+        yield 'the log folder' => ['/srv/logs', "inside Tabularr's log folder"];
+        yield 'the temp folder' => ['/scratch/tmp', "inside Tabularr's temp folder"];
+        yield 'the transcode folder' => ['/scratch/hls/x', "inside Tabularr's transcode folder"];
+        yield 'the trash folder' => ['/mnt/media/.trash/Clean Subtitle Files', 'inside the trash folder'];
+        yield 'a folder holding the trash folder' => ['/mnt/media', 'holds the trash folder'];
     }
 
     #[DataProvider('appDirectoryTargets')]
@@ -123,7 +123,7 @@ final class TaskTargetRefusalListTest extends TestCase
         yield 'the data root' => ['C:\\ProgramData\\Tabularr', "inside Tabularr's data root"];
         yield 'the data root in another case' => ['c:/programdata/tabularr/logs', "inside Tabularr's data root"];
         yield 'a folder holding the data root' => ['C:\\ProgramData', "holds Tabularr's data root"];
-        yield 'the trash directory' => ['E:\\Media\\.trash', 'inside the trash directory'];
+        yield 'the trash folder' => ['E:\\Media\\.trash', 'inside the trash folder'];
     }
 
     #[DataProvider('windowsAppDirectoryTargets')]

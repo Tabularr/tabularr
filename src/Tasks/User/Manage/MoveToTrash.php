@@ -46,7 +46,7 @@ use App\Tasks\Execution\TaskRunOptions;
     label        : 'Move to Trash',
     writesFiles  : true,
     schedulable  : Schedulable::RemovesPickedFiles,
-    description  : 'Files are moved to the trash folder inside their library, or to the Trash Directory set on the ' . SettingsPath::Trash->value . ' page.',
+    description  : 'Files are moved to the trash folder inside their library, or to the Trash Folder set on the ' . SettingsPath::Trash->value . ' page.',
     changeVerb   : 'trashed',
     icon         : 'fa-trash',
     category     : 'manage',

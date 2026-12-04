@@ -204,8 +204,8 @@ class SettingsLogsController
 
         $logDir = $this->config->getLogDir();
         if ($logDir === '') {
-            $this->logger->error('tail() log directory not configured', LogCategory::forClass(self::class));
-            return ApiResponder::error('Log directory not configured', 500, 'server_error');
+            $this->logger->error('tail() log folder not configured', LogCategory::forClass(self::class));
+            return ApiResponder::error('Log folder not configured', 500, 'server_error');
         }
 
         $info = $this->lister->resolve($logDir, $file);
@@ -258,8 +258,8 @@ class SettingsLogsController
 
         $logDir = $this->config->getLogDir();
         if ($logDir === '') {
-            $this->logger->error('download() log directory not configured', LogCategory::forClass(self::class));
-            return ApiResponder::error('Log directory not configured', 500, 'server_error');
+            $this->logger->error('download() log folder not configured', LogCategory::forClass(self::class));
+            return ApiResponder::error('Log folder not configured', 500, 'server_error');
         }
 
         $info = $this->lister->resolve($logDir, $file);

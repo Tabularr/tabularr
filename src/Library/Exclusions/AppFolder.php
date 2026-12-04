@@ -17,9 +17,9 @@ enum AppFolder: string
     public function label(): string
     {
         return match ($this) {
-            self::Temp => 'Temp Directory',
-            self::Trash => 'Trash Directory',
-            self::Transcode => 'Transcode Directory',
+            self::Temp => 'Temp Folder',
+            self::Trash => 'Trash Folder',
+            self::Transcode => 'Transcode Folder',
         };
     }
 

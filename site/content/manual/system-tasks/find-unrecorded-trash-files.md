@@ -23,8 +23,8 @@ A task that was stopped in an older version could leave files in the trash that 
 
 <!-- task:summary ee46c31f -->
 
-1. It looks through the trash directory set in {page:Settings.General}, and the `.trash` folder of each library.
-2. It takes only names that end in `.trashed`, which Tabularr gives every file it trashes. A trash directory shared with Sonarr's or Radarr's own recycle bin keeps their files out of it.
+1. It looks through the trash folder set in {page:Settings.General}, and the `.trash` folder of each library.
+2. It takes only names that end in `.trashed`, which Tabularr gives every file it trashes. A trash folder shared with Sonarr's or Radarr's own recycle bin keeps their files out of it.
 3. It skips each file a record names, and each file a running task is moving.
 4. With *Record in Trash*, a file that was a library file Tabularr knows of becomes that file's copy in the trash, so *Restore* puts it back where it was. Any other file is listed as *Found in the trash*.
 5. With *Delete*, each file is deleted for good. A file in a library that is read only, or every file while {setting:library_read_only} is *Read Only*, stays, and the closing line says why.

@@ -127,7 +127,7 @@ final class TaskTargetExpanderTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())
             ->method('warning')
-            ->with($this->stringContains('malformed directory entry'));
+            ->with($this->stringContains('malformed folder entry'));
 
         $resolver = new TaskTargetExpander(
             $logger,

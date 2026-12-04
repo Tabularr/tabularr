@@ -409,7 +409,7 @@ class MachineBundleSection
     public static function keepPlacementWithItsFolder(array $accepted, array $kept): array
     {
         if (isset($kept['temp_dir']) && isset($accepted['temp_placement'])) {
-            $kept['temp_placement'] = 'Working File Location, which needs that Temp Directory';
+            $kept['temp_placement'] = 'Working File Location, which needs that Temp Folder';
             unset($accepted['temp_placement']);
         }
 
@@ -420,12 +420,12 @@ class MachineBundleSection
     private static function settingName(string $key): string
     {
         return match ($key) {
-            'log_dir'       => 'Log Directory',
-            'db_backup_dir' => 'Backup Directory',
+            'log_dir'       => 'Log Folder',
+            'db_backup_dir' => 'Backup Folder',
             'library_list_dir' => 'Library List Folder',
-            'trash_dir'     => 'Trash Directory',
-            'temp_dir'      => 'Temp Directory',
-            'transcode_dir' => 'Transcode Directory',
+            'trash_dir'     => 'Trash Folder',
+            'temp_dir'      => 'Temp Folder',
+            'transcode_dir' => 'Transcode Folder',
             default         => $key,
         };
     }

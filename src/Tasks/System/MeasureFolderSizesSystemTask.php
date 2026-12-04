@@ -60,19 +60,19 @@ class MeasureFolderSizesSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $this->logger->debug('execute: jobId=' . $context->getJobId(), LogCategory::forClass(self::class));
-        $reporter->emit('running', 5, 'Measuring the data directories.', null, 'info');
+        $reporter->emit('running', 5, 'Measuring the data folders.', null, 'info');
         $this->trashRootWait->await(static function (string $line) use ($reporter): void {
             $reporter->emit('running', 5, $line, null, 'info');
         });
 
         $result = $this->directorySizeMeter->run();
         if ($result->isFailure()) {
-            $reporter->emit('failed', 100, 'Could not measure the data directories: ' . ReaderMessage::of($result), null, 'error');
+            $reporter->emit('failed', 100, 'Could not measure the data folders: ' . ReaderMessage::of($result), null, 'error');
             return Result::runtimeFailure(ReaderMessage::of($result))->withCause($result)->withCategory(LogCategory::forClass(self::class));
         }
 
         $measured = Cast::toInt($result->getValue());
-        $message = 'Measured ' . CountFormatter::withNoun($measured, 'data directory', 'data directories') . '.';
+        $message = 'Measured ' . CountFormatter::withNoun($measured, 'data folder', 'data folders') . '.';
 
         // This measures only. It refreshes a number on a settings page and changes nothing,
         // so a scheduled run has nothing to tell an event history.

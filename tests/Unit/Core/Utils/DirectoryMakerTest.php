@@ -72,7 +72,7 @@ final class DirectoryMakerTest extends TestCase
         file_put_contents($path, 'x');
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Failed to create directory: ' . $path);
+        $this->expectExceptionMessage('Failed to create folder: ' . $path);
 
         $this->maker->ensureDirectoryExists($path);
     }
@@ -211,7 +211,7 @@ final class DirectoryMakerTest extends TestCase
 
         // Callers and the lab record both quote this sentence; the retry does not reword it.
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Failed to create directory: ' . $path);
+        $this->expectExceptionMessage('Failed to create folder: ' . $path);
 
         $maker->ensureDirectoryExists($path);
     }

@@ -311,7 +311,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
     public function testAnUnavailableTrashRefusesBeforeTheSplit(): void
     {
         $trashPaths = $this->createMock(TrashPathProvider::class);
-        $trashPaths->method('unavailableReason')->willReturn('The trash directory does not exist: /gone.');
+        $trashPaths->method('unavailableReason')->willReturn('The trash folder does not exist: /gone.');
         $trashPaths->expects(self::never())->method('getTrashFile');
 
         $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: false, trashPaths: $trashPaths)
@@ -319,7 +319,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame('The trash is unavailable for the original file', \App\Tasks\Batch\Results\FileReport::failure($result)->summary);
-        self::assertSame('The trash directory does not exist: /gone.', \App\Tasks\Batch\Results\FileReport::failure($result)->details[0]->text);
+        self::assertSame('The trash folder does not exist: /gone.', \App\Tasks\Batch\Results\FileReport::failure($result)->details[0]->text);
     }
 
     private function trashPaths(): TrashPathProvider

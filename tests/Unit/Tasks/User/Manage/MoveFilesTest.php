@@ -643,7 +643,7 @@ final class MoveFilesTest extends TestCase
         $summary = match ($case) {
             'unplanned' => 'No plan entry for this file',
             'missing' => 'Source file is missing on disk',
-            'same' => 'File is already in the destination directory',
+            'same' => 'File is already in the destination folder',
             'occupied' => 'A file with the same name already exists at the destination',
             'dry' => 'Would move to lib/dest',
             'outside' => 'Moved to outside',

@@ -87,7 +87,7 @@ foreach ($items as $item) {
         <?= Callout::html(ViewEscape::escape($error), CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?>
     </div>
 <?php elseif ($items === []): ?>
-    <p class="data-table-caption">No backup file was found. <?= OptionName::html('Create Backup') ?> writes one to the backup directory.</p>
+    <p class="data-table-caption">No backup file was found. <?= OptionName::html('Create Backup') ?> writes one to the backup folder.</p>
 <?php else: ?>
     <table class="data-table data-table--share data-table--lg data-table--one-line data-table--inset">
         <thead>

@@ -29,11 +29,11 @@ class TaskTargetRefusalList
 {
     /** The words a refusal uses for each {@see AppDirectories::configured()} label. */
     private const array APP_DIRECTORY_WORDS = [
-        'Log'       => 'log directory',
-        'Db'        => 'database directory',
-        'DbBackup'  => 'backup directory',
-        'Temp'      => 'temp directory',
-        'Transcode' => 'transcode directory',
+        'Log'       => 'log folder',
+        'Db'        => 'database folder',
+        'DbBackup'  => 'backup folder',
+        'Temp'      => 'temp folder',
+        'Transcode' => 'transcode folder',
     ];
 
     public function __construct(private readonly Config $config) {}
@@ -55,7 +55,7 @@ class TaskTargetRefusalList
 
         foreach ($this->systemDirectories() as $directory) {
             if (self::isInsideOrEqual($candidate, $directory)) {
-                return 'A task cannot run on ' . $path . ', because it is inside the operating system directory ' . $directory . '.';
+                return 'A task cannot run on ' . $path . ', because it is inside the operating system folder ' . $directory . '.';
             }
         }
 
@@ -101,7 +101,7 @@ class TaskTargetRefusalList
     {
         $directories = ["Tabularr's data root" => $this->config->getDataDir()];
         foreach (AppDirectories::configured($this->config) as $label => $directory) {
-            $words = $label === 'Trash' ? 'the trash directory' : "Tabularr's " . (self::APP_DIRECTORY_WORDS[$label] ?? strtolower($label) . ' directory');
+            $words = $label === 'Trash' ? 'the trash folder' : "Tabularr's " . (self::APP_DIRECTORY_WORDS[$label] ?? strtolower($label) . ' folder');
             $directories[$words] = $directory;
         }
 

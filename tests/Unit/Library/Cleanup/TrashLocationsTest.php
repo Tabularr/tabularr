@@ -211,8 +211,8 @@ final class TrashLocationsTest extends TestCase
         $missing = $library . '/offline';
         $result = $this->locations($missing, $library)->rootFor($library . '/a.mkv');
         self::assertTrue($result->isFailure());
-        self::assertSame('The trash directory does not exist: ' . $missing
-            . '. Nothing can be moved to the trash until it is back. Reconnect the drive, or set a different trash directory under ' . SettingsPath::Trash->value . '.', $result->getMessage());
+        self::assertSame('The trash folder does not exist: ' . $missing
+            . '. Nothing can be moved to the trash until it is back. Reconnect the drive, or set a different trash folder under ' . SettingsPath::Trash->value . '.', $result->getMessage());
         self::assertDirectoryDoesNotExist($missing);
         $result = $this->locations('', $missing)->rootFor($missing . '/a.mkv');
         self::assertTrue($result->isFailure());
@@ -220,11 +220,11 @@ final class TrashLocationsTest extends TestCase
         self::assertDirectoryDoesNotExist($missing);
         $result = $this->locations('', $library, FixedDirectoryWriteAccess::refusing([$library => 'Permission denied']))->rootFor($library . '/a.mkv');
         self::assertTrue($result->isFailure());
-        self::assertSame('The trash folder in ' . $library . ' cannot be written: Permission denied. Fix the ownership and permissions, or set a trash directory under ' . SettingsPath::Trash->value . '.', $result->getMessage());
+        self::assertSame('The trash folder in ' . $library . ' cannot be written: Permission denied. Fix the ownership and permissions, or set a trash folder under ' . SettingsPath::Trash->value . '.', $result->getMessage());
         self::assertDirectoryDoesNotExist($library . '/.trash');
         $result = $this->locations($library, $library, FixedDirectoryWriteAccess::refusing([$library => 'Permission denied']))->rootFor($library . '/a.mkv');
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('The trash directory cannot be written: ' . $library . ': Permission denied.', $result->getMessage());
+        self::assertStringContainsString('The trash folder cannot be written: ' . $library . ': Permission denied.', $result->getMessage());
     }
 
     public function testExactEntriesAndWindowsRoots(): void
