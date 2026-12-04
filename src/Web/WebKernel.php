@@ -770,6 +770,9 @@ class WebKernel
         $cache->beginRequest();
         // The tally of kept values this request counts again, which the slow request line reports.
         $this->resolve($container, \App\Core\Database\Changes\MemoRecounts::class)->begin();
+        // The change counts the probe gives again belong to the database it read them from, which
+        // the reopen below may replace, so each request reads them once afresh.
+        $this->resolve($container, \App\Core\Database\Changes\ConnectionChangeProbe::class)->forgetCounts();
 
         // Pick up a database that was restored underneath this worker
         // A restore swaps the file with rename(), which leaves this long-lived process
