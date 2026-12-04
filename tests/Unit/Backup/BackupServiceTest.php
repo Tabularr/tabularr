@@ -11,6 +11,7 @@ use App\Backup\BackupService;
 use App\Backup\BackupStaging;
 use App\Backup\ConfigRestoreSection;
 use App\Backup\ConnectionServingSave;
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Backup\RestoreLock;
 use App\Backup\RestoreOutcome;
 use App\Backup\RestoreReportService;
@@ -432,6 +433,27 @@ final class BackupServiceTest extends TestCase
         self::assertFileExists($newest, 'The newest backup made before an update is kept.');
         self::assertFileDoesNotExist($older, 'An older one counts like any other backup.');
         self::assertFileDoesNotExist($plain);
+    }
+
+    /**
+     * A backup named by hand like one an update makes has a row dated now and an older date in
+     * its name, but an older version offers the newest by the date in its name, so that one is kept.
+     */
+    public function testTheKeptBackupBeforeAnUpdateIsTheNewestByTheDateInItsName(): void
+    {
+        mkdir($this->backupDir, 0777, true);
+        $offered = $this->writeBackupFile('pre_update_v0.3.0.200-beta_from_v289_20260201_120000.db');
+        $service = $this->createServiceWithSettings(['backups.retention_count' => '1'], $this->backupDir);
+        $namedByHand = $service->createBackup('pre_update_' . AppVersion::display() . '_from_v288_20260101_120000');
+        self::assertTrue($namedByHand->isSuccess(), $namedByHand->getMessage());
+        $namedByHandPath = Cast::toString(Cast::toStringKeyedArray($namedByHand->getValue())['backup_path'] ?? '');
+        self::assertNotNull(PreUpdateBackupName::parse(basename($namedByHandPath)), $namedByHandPath);
+
+        $result = $service->createBackup('fresh');
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileExists($offered, 'The backup an older version offers is kept.');
+        self::assertFileDoesNotExist($namedByHandPath, 'The one named by hand counts like any other backup.');
     }
 
     /** @return iterable<string, array{string, bool}> */

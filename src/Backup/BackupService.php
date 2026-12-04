@@ -2003,7 +2003,8 @@ class BackupService
 
         $toDelete = [];
         $kept = 0;
-        $newestUpdateBackupSeen = false;
+        /** @var list<SystemBackup> $counted The rows that take a place among the N, newest first. */
+        $counted = [];
         // Every file a row that stays names. Two rows can name one file, as a restored
         // database's rows can, and the file goes only with the last of them.
         /** @var array<string, true> $staying */
@@ -2036,12 +2037,16 @@ class BackupService
                 $this->logger->verbose('Retention does not count backup #' . $backup->id . ', because Restore would refuse it: ' . $refusal . ': ' . $backup->backupPath, LogCategory::forClass(self::class));
                 continue;
             }
-            // The newest backup an update made before it changed the database is the one an older
-            // version offers to restore, so it stays outside the count until the next update's
-            // backup replaces it, and then counts like any other backup.
-            if (!$newestUpdateBackupSeen && $backup->isRestorable() && is_file($backup->backupPath)
-                && PreUpdateBackupName::parse(basename($backup->backupPath)) !== null) {
-                $newestUpdateBackupSeen = true;
+            $counted[] = $backup;
+        }
+        $result->finalize();
+
+        // The newest backup an update made before it changed the database is the one an older
+        // version offers to restore, so it stays outside the count until the next update's
+        // backup replaces it, and then counts like any other backup.
+        $keptUpdateBackup = self::newestUpdateBackup($counted);
+        foreach ($counted as $backup) {
+            if ($backup === $keptUpdateBackup) {
                 $staying[PathNormalizer::onDiskKey($backup->backupPath)] = true;
                 $this->logger->verbose('Retention keeps backup #' . $backup->id . ' outside the count, because it is the newest backup made before an update: ' . $backup->backupPath, LogCategory::forClass(self::class));
                 continue;
@@ -2060,7 +2065,6 @@ class BackupService
                 $kept++;
             }
         }
-        $result->finalize();
 
         foreach ($toDelete as $backup) {
             if ($backup->id < 1) {
@@ -2084,6 +2088,33 @@ class BackupService
             }
             $this->logger->info('Pruned old backup #' . $backup->id . ': ' . $backup->backupPath, LogCategory::forClass(self::class));
         }
+    }
+
+    /**
+     * The backup an update made that an older version offers to restore, which is the newest by
+     * the date in its name, as {@see \App\Backup\Recovery\NewerDataRestore::offer()} reads it. The
+     * row's date does not decide, because the row of a backup made with a name given by hand is
+     * dated when it was made, so one named like an update's backup with an older date in its name
+     * would take the kept place. Of two with the same date in their names, the newer row is kept.
+     *
+     * @param list<SystemBackup> $backups Newest row first.
+     */
+    private static function newestUpdateBackup(array $backups): ?SystemBackup
+    {
+        $newest = null;
+        $newestMadeAt = 0;
+        foreach ($backups as $backup) {
+            $name = PreUpdateBackupName::parse(basename($backup->backupPath));
+            if ($name === null || !$backup->isRestorable() || !is_file($backup->backupPath)) {
+                continue;
+            }
+            if ($newest === null || $name->madeAt > $newestMadeAt) {
+                $newest = $backup;
+                $newestMadeAt = $name->madeAt;
+            }
+        }
+
+        return $newest;
     }
 
     /**

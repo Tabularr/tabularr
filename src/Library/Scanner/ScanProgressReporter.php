@@ -873,9 +873,10 @@ final class ScanProgressReporter implements WorkProgressListener
      * until the walk ends, so the walk's whole time sets the last one, and it stops at
      * {@see SettingsRegistry::SCAN_SLOW_WALK_MEDIA_INFO_SLOWDOWN_CAP}. A walk less than
      * {@see SettingsRegistry::SCAN_SLOW_WALK_FACTOR} times slower than its estimate leaves media
-     * info at its cost, because production's own walks vary that much. The time media info has
-     * earned stays as it is, and the part of its estimate still to come is scaled, as
-     * {@see useMediaInfoReads()} scales it.
+     * info at its cost, because production's own walks vary that much. A slower one prices the
+     * reads from their Standard cost even at Fast, see {@see ScanCostModel::withMediaInfoSlowdown()}.
+     * The time media info has earned stays as it is, and the part of its estimate still to come is
+     * scaled, as {@see useMediaInfoReads()} scales it.
      */
     private function followTheWalkPace(): void
     {
@@ -890,7 +891,8 @@ final class ScanProgressReporter implements WorkProgressListener
         if ($slowdown === $this->costs->mediaInfoSlowdown()) {
             return;
         }
-        $scale = $slowdown / $this->costs->mediaInfoSlowdown();
+        $newFiles = $this->workload === null ? 0 : $this->workload->newAudioFiles + $this->workload->newVideoFiles;
+        $scale = $this->costs->mediaInfoSlowdownScale($slowdown, $newFiles);
         $key = ScanPhase::mediaInfo()->value;
         if (isset($this->estimates[$key])) {
             $done = min($this->mediaInfoSecondsDone, $this->estimates[$key]);

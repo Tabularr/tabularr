@@ -5,6 +5,9 @@ declare(strict_types=1);
 /**
  * Checks existing data before Windows Setup replaces an installed build.
  *
+ * It takes the data root, the target's database schema, the oldest database schema the target
+ * brings up to date, its settings file schema, and its version.
+ *
  * Exit 0 permits replacement, 3 means newer data, and 2 means the check could not finish. On
  * newer data the report also says whether a backup an update made before it changed the database
  * is there for the target version to offer, and what restoring it loses, because Setup asks the
@@ -19,8 +22,8 @@ foreach (is_array($rawArguments) ? $rawArguments : [] as $argument) {
         $arguments[] = $argument;
     }
 }
-if (count($arguments) !== 5 || !ctype_digit($arguments[2]) || !ctype_digit($arguments[3])) {
-    fwrite(STDOUT, "Downgrade check needs a data root, both target schema versions, and the target version.\n");
+if (count($arguments) !== 6 || !ctype_digit($arguments[2]) || !ctype_digit($arguments[3]) || !ctype_digit($arguments[4])) {
+    fwrite(STDOUT, "Downgrade check needs a data root, the target's database schema, the oldest database schema it updates, its settings file schema, and the target version.\n");
     exit(2);
 }
 
@@ -29,8 +32,9 @@ $shown = static fn(string $path): string => preg_match('#^(?:[A-Za-z]:|\\\\\\\\)
 
 $dataRoot = rtrim($arguments[1], '/\\');
 $targetDatabaseSchema = (int) $arguments[2];
-$targetConfigSchema = (int) $arguments[3];
-$targetVersion = $arguments[4];
+$targetMinimumDatabaseSchema = (int) $arguments[3];
+$targetConfigSchema = (int) $arguments[4];
+$targetVersion = $arguments[5];
 $configPath = $dataRoot . '/config.json';
 $source = @file_get_contents($configPath);
 if (!is_string($source)) {
@@ -59,17 +63,21 @@ if ($configSchema === null) {
 }
 $global = $config['global_config'];
 
-// What the older version offers on newer data: the newest backup an update made before it changed
-// the database, from a schema the target opens. The installer runs this file without the app's
-// autoloader, so the name is read with the pattern of App\Backup\Recovery\PreUpdateBackupName,
-// which DowngradePreflightTest holds to the same names.
+// What the older version offers on newer data, by the rules of App\Backup\Recovery\NewerDataRestore::offer():
+// the newest backup an update made before it changed the database, from a schema the target opens
+// and brings up to date, in the backup folder or still waiting in the working folder beside the
+// database, where an update leaves it while the backup folder is on another disk. The installer
+// runs this file without the app's autoloader, so the name is read with the pattern of
+// App\Backup\Recovery\PreUpdateBackupName, which DowngradePreflightTest holds to that class.
 $configuredBackups = is_string($global['db_backup_dir'] ?? null) ? trim($global['db_backup_dir']) : '';
-$offerSentence = static function (string $effectiveDataRoot) use ($configuredBackups, $targetDatabaseSchema, $targetVersion, $shown): string {
+$offerSentence = static function (string $effectiveDataRoot, string $databaseDirectory) use ($configuredBackups, $targetDatabaseSchema, $targetMinimumDatabaseSchema, $targetVersion, $shown): string {
     $backupDirectory = $configuredBackups !== '' ? rtrim($configuredBackups, '/\\') : $effectiveDataRoot . '/backups';
+    // The name of App\Backup\BackupWorkingFolder, beside the database.
+    $workingFolder = $databaseDirectory . '/.backup-working';
     $newest = null;
-    foreach (glob($backupDirectory . '/pre_update_*') ?: [] as $path) {
+    foreach ([...(glob($backupDirectory . '/pre_update_*') ?: []), ...(glob($workingFolder . '/*.db') ?: []), ...(glob($workingFolder . '/*.db.gz') ?: [])] as $path) {
         if (preg_match('/^pre_update_(v\d[^_]*)_from_v(\d+)_(\d{8})_(\d{6})\.db(?:\.gz)?$/', basename($path), $parts) !== 1
-            || (int) $parts[2] > $targetDatabaseSchema || !is_file($path)) {
+            || (int) $parts[2] > $targetDatabaseSchema || (int) $parts[2] < $targetMinimumDatabaseSchema || !is_file($path)) {
             continue;
         }
         $madeAt = $parts[3] . $parts[4];
@@ -93,7 +101,11 @@ $offerSentence = static function (string $effectiveDataRoot) use ($configuredBac
 $configuredDataRoot = $global['data_dir'] ?? '';
 $rootForBackups = is_string($configuredDataRoot) && trim($configuredDataRoot) !== '' ? rtrim(trim($configuredDataRoot), '/\\') : $dataRoot;
 if ($configSchema > $targetConfigSchema) {
-    fwrite(STDOUT, "The settings file {$shown($configPath)} was changed by a newer version of Tabularr (schema v{$configSchema}), and {$targetVersion} reads up to schema v{$targetConfigSchema}. {$offerSentence($rootForBackups)}\n");
+    $configuredForBackups = is_string($global['db_dir'] ?? null) ? trim($global['db_dir']) : '';
+    $overrideForBackups = trim((string) getenv('TABULARR_DB_PATH'));
+    $directoryForBackups = $overrideForBackups !== '' ? dirname($overrideForBackups)
+        : ($configuredForBackups !== '' ? rtrim($configuredForBackups, '/\\') : $rootForBackups . '/databases');
+    fwrite(STDOUT, "The settings file {$shown($configPath)} was changed by a newer version of Tabularr (schema v{$configSchema}), and {$targetVersion} reads up to schema v{$targetConfigSchema}. {$offerSentence($rootForBackups, $directoryForBackups)}\n");
     exit(3);
 }
 
@@ -191,7 +203,7 @@ foreach ($databasePaths as $path) {
         exit(2);
     }
     if ($schema > $targetDatabaseSchema) {
-        fwrite(STDOUT, "The database {$shown($path)} was changed by a newer version of Tabularr (schema v{$schema}), and {$targetVersion} reads up to schema v{$targetDatabaseSchema}. {$offerSentence($effectiveDataRoot)}\n");
+        fwrite(STDOUT, "The database {$shown($path)} was changed by a newer version of Tabularr (schema v{$schema}), and {$targetVersion} reads up to schema v{$targetDatabaseSchema}. {$offerSentence($effectiveDataRoot, dirname($databasePath))}\n");
         exit(3);
     }
     $schemas[] = 'v' . $schema;

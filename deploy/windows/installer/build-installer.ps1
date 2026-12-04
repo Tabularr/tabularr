@@ -656,12 +656,14 @@ $channel = [regex]::Match($versionSource, "const\s+string\s+CHANNEL\s*=\s*'([^']
 if (-not $core.Success) { throw 'Could not read VERSION from src\Core\AppVersion.php' }
 $databaseSchemaSource = Get-Content -Path (Join-Path $appRoot 'src\Core\Database\Migration\SchemaMigrator.php') -Raw
 $databaseSchemaMatch = [regex]::Match($databaseSchemaSource, 'const\s+int\s+SCHEMA_VERSION\s*=\s*(\d+)')
+$databaseMinimumSchemaMatch = [regex]::Match($databaseSchemaSource, 'const\s+int\s+MIN_SUPPORTED_VERSION\s*=\s*(\d+)')
 $configSchemaSource = Get-Content -Path (Join-Path $appRoot 'src\Config\ConfigSchema.php') -Raw
 $configSchemaMatch = [regex]::Match($configSchemaSource, 'const\s+int\s+VERSION\s*=\s*(\d+)')
-if (-not $databaseSchemaMatch.Success -or -not $configSchemaMatch.Success) {
+if (-not $databaseSchemaMatch.Success -or -not $databaseMinimumSchemaMatch.Success -or -not $configSchemaMatch.Success) {
     throw 'Could not read the database and config schema versions for downgrade checks.'
 }
 $databaseSchemaVersion = [int]$databaseSchemaMatch.Groups[1].Value
+$databaseMinimumSchemaVersion = [int]$databaseMinimumSchemaMatch.Groups[1].Value
 $configSchemaVersion = [int]$configSchemaMatch.Groups[1].Value
 
 # The base offset every build number carries, read from deploy/build-number-base. git counts
@@ -1459,7 +1461,7 @@ Assert-FileHash (Join-Path $sevenZipDir '7za.exe') $sevenZaShipped '7za.exe'
 Assert-FileHash (Join-Path $sevenZipDir 'License.txt') $sevenLicenseSha256 'The 7-Zip License.txt'
 if (-not (Test-Path $OutputDir)) { New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null }
 Write-Log 'compiling'
-$isccArguments = @("/DAppVersion=$version", "/DDbSchemaVersion=$databaseSchemaVersion", "/DConfigSchemaVersion=$configSchemaVersion", "/DStageDir=$stageDir", "/DOutputDir=$OutputDir")
+$isccArguments = @("/DAppVersion=$version", "/DDbSchemaVersion=$databaseSchemaVersion", "/DDbMinimumSchemaVersion=$databaseMinimumSchemaVersion", "/DConfigSchemaVersion=$configSchemaVersion", "/DStageDir=$stageDir", "/DOutputDir=$OutputDir")
 # ISCC runs the sign tool on the uninstaller and then on Setup, and fails the compile when it exits
 # with anything but 0. In the command, $q stands for a quotation mark and $f for the quoted file, and
 # a dollar sign of a path is written twice.

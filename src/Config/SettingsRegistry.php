@@ -3336,7 +3336,7 @@ final class SettingsRegistry
     /**
      * The most times its cost media info is priced at after a walk slower than its estimate. A lab
      * guest's Samba share with 20 ms added each way walked 300 new files 4.5 times slower than
-     * their estimate and read their media info 3.1 times slower than its cost. A read slower still
+     * their estimate and read their media info 3.1 times slower than its Standard cost. A read slower still
      * is priced at its own pace once it has shown one, but an estimate too high holds the bar back
      * until the step ends, so the walk's factor is not taken past this.
      */

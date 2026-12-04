@@ -15,6 +15,9 @@
 #ifndef DbSchemaVersion
   #define DbSchemaVersion "0"
 #endif
+#ifndef DbMinimumSchemaVersion
+  #define DbMinimumSchemaVersion "0"
+#endif
 #ifndef ConfigSchemaVersion
   #define ConfigSchemaVersion "0"
 #endif
@@ -2224,6 +2227,7 @@ begin
     + ' -DataDir "' + DataRootPath() + '"'
     + ' -Checker "' + ExpandConstant('{tmp}\check-downgrade.php') + '"'
     + ' -TargetDatabaseSchema {#DbSchemaVersion}'
+    + ' -TargetMinimumDatabaseSchema {#DbMinimumSchemaVersion}'
     + ' -TargetConfigSchema {#ConfigSchemaVersion}'
     + ' -TargetVersion "{#AppVersion}"'
     + ' -Report "' + ReportPath + '"';

@@ -83,6 +83,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
+  leaves Tabularr without a database.** A power cut or a killed process between moving the newer
+  database aside and putting the backup in its place left no database, and the next start showed
+  *The database is missing*. The restore now records each step first, so the next start either
+  finishes it, with the newer databases kept beside the restored one, or puts the newer databases
+  back and offers the backup again.
+- **Deploy — Windows Setup names the same backup the older version offers when you install it over
+  newer data.** Setup's question could name a backup from a version too old for the one being
+  installed, or say there was none while a backup made before the update still waited beside the
+  database because the backup folder is on another disk.
+- **Backup — Retention Count keeps the backup that an older version offers to restore.** Of the
+  backups made before an update, Tabularr kept the one with the newest row, so a backup you named
+  by hand like one, with an older date in its name, took its place and the offered backup could be
+  deleted. It now keeps the newest by the date in its name, as the offer picks it.
+- **Library — The scan's progress bar no longer runs ahead while MediaInfo reads files from a slow
+  network share.** After a slow walk of the folders, the bar priced each fast MediaInfo read at a
+  ninth of a full read, but over a slow share a fast read waits on the network as long as a full
+  one, so the bar reached 89% at 70% of the scan's time. It now counts those reads as full reads,
+  and a scan of a fast disk keeps its pace.
 - **Performance — Metadata Matches opens at once after a restart and while a library scan runs.**
   The counts that the Metadata Matches pages, their Matches list, and the top bar's Matches count
   show were kept in the memory of each of Tabularr's web workers, so after a restart, and after each
