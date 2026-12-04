@@ -204,7 +204,7 @@ final class SiteChangelogTest extends TestCase
         $highlights = $app->handle(new Request('GET', '/changelog'));
         self::assertSame(200, $highlights->status);
         self::assertStringContainsString('<a href="/changelog" aria-current="page">Changelog</a>', $highlights->body);
-        self::assertMatchesRegularExpression('~<a class="btn small release-more" href="/changelog/' . preg_quote($newest['slug'], '~') . '">Show all [\d,]+ changes in this version</a>~', $highlights->body);
+        self::assertMatchesRegularExpression('~<a class="btn small release-more" href="/changelog/' . preg_quote($newest['slug'], '~') . '">(?:Show all [\d,]+ changes|Show the one change) in this version</a>~', $highlights->body, 'A version with one change, such as the first entry under Unreleased, names it alone.');
         self::assertSame($newest['slug'] === 'next', str_contains($highlights->body, '<span class="release-pill">In progress</span>'));
         self::assertMatchesRegularExpression('~<time datetime="\d{4}-\d{2}-\d{2}">[A-Z][a-z]+ \d+, \d{4}</time>~', $highlights->body);
 

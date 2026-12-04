@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format follows
   filter that matches most of a library, such as Series, opens more than twice as fast the first
   time. The two pages a view opens with are often asked for at the same moment, and one of them now
   waits up to 5 seconds for the other's count rather than counting the same files again.
+- **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
+  `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
+  exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an
+  extension `composer.json` does not name would have passed. It now reads every extension the
+  program links, and leaves out only an entry that belongs to one file alone, such as the
+  command-line server's.
 
 ## [0.1.0-beta] - 2026-12-03
 
