@@ -1057,6 +1057,8 @@ function stayForWebhookJobs() {
         return false;
     }
     startedWebhookJobs = false;
+    // The save took every change, so the foot and the rail stop saying that some are unsaved.
+    showUnsaved(setupHasUnsavedChanges());
     document.body.dispatchEvent(new CustomEvent("setup-webhooks-updated", {bubbles: true}));
     toast.info(WEBHOOK_JOBS_TEXT);
     return true;
