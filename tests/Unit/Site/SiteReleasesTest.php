@@ -122,6 +122,15 @@ final class SiteReleasesTest extends TestCase
         self::assertStringNotContainsString('>Download</a>', $html);
     }
 
+    public function testAPublishedImageShowsItsAddressInsteadOfTheWaitingText(): void
+    {
+        $html = $this->download([], 'example/app:latest');
+
+        self::assertStringContainsString('<small>example/app:latest<br>64-bit Intel, AMD, or ARM</small>', $html);
+        self::assertStringNotContainsString('first public release', $html);
+        self::assertStringNotContainsString('>Download</a>', $html);
+    }
+
     public function testAPublishedFileShowsItsDownloadButtonAndSize(): void
     {
         $file = ['name' => 'tabularr_1_amd64.deb', 'detail' => '64-bit', 'size' => 48_200_000, 'sha256' => str_repeat('ab', 32), 'url' => 'https://example.com/tabularr_1_amd64.deb'];
@@ -169,13 +178,13 @@ final class SiteReleasesTest extends TestCase
     /**
      * @param list<array<string, mixed>> $files
      */
-    private function download(array $files): string
+    private function download(array $files, string $image = ''): string
     {
         $releases = Releases::from([
             'version'   => '1.0.0',
             'label'     => '1.0',
             'checksums' => '',
-            'platforms' => [$this->platform(['files' => $files])],
+            'platforms' => [$this->platform(['files' => $files, 'image' => $image])],
         ]);
         self::assertInstanceOf(Releases::class, $releases, implode("\n", is_array($releases) ? $releases : []));
 
