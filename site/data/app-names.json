@@ -3637,6 +3637,7 @@
         "data-subtitle-part",
         "in Tabularr",
         "key)) . '\">' . Icon::Close->html() . '",
+        "label()) . '\">Open ' . ViewEscape::escape($view['label']) . '",
         "noticeKey()) . '\" aria-label=\"Hide this tip\" data-tooltip=\"Hide this tip for good. Show Hidden Tips Again on brings it back.\">",
         "notification-event-chevron",
         "preview",

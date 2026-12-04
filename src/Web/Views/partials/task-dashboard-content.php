@@ -231,7 +231,7 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
          hx-include="#task-activity-content"
          hx-sync="this:replace"
          data-active-now="<?= $activeNow->on ? 'on' : 'off' ?>"
-         data-task-next-change-ms="<?= $activeNow->nextChangeMs ?>"
+         data-task-next-change-ms="<?= (int) $activeNow->nextChangeMs ?>"
          data-live-morph>
         <?php if ($activeNow->cards !== []): ?>
         <div class="td-active-now"<?= $activeNow->anyShown() ? '' : ' hidden' ?>>

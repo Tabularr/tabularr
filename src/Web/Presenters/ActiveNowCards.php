@@ -50,6 +50,17 @@ final readonly class ActiveNowCards
     ) {}
 
     /**
+     * The stored time from which a run that ended still has its card, which the query of the runs
+     * that ended reads from.
+     *
+     * @param int $now The time, as a Unix timestamp.
+     */
+    public static function endedSince(int $now): string
+    {
+        return DbClock::fromTimestamp($now - self::LEAVE_AFTER_SECONDS);
+    }
+
+    /**
      * @param list<TaskJob> $activeJobs Every run that has not ended.
      * @param list<TaskJob> $endedJobs The runs that ended in the last {@see self::LEAVE_AFTER_SECONDS}.
      * @param int $now The time, as a Unix timestamp.

@@ -1331,7 +1331,6 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringContainsString('hx-get="/partials/task-dashboard?status=errors&amp;date_range=all&amp;kind=all"', $html);
     }
 
-    /** @param array<string, mixed> $options */
     /**
      * A run younger than Active Now's delay has its card drawn hidden, so the live updates keep it
      * current, and while no card shows, neither does the heading. The region says when its next
@@ -1405,6 +1404,7 @@ final class TaskDashboardContentViewTest extends TestCase
         ]);
     }
 
+    /** @param array<string, mixed> $options */
     private function createJob(
         int $id,
         string $taskKey,

@@ -11,11 +11,16 @@ use App\Web\Presenters\Callout;
  * along, so its count follows the view's, and the empty place lets a line that no longer applies
  * go away. A hidden element takes no gap in the area's heading.
  *
+ * The overview draws its own Suggested line with it too, without the id, because the Matches list's
+ * refresh on the overview brings the whole overview along rather than the line.
+ *
  * @var string $suggestionHtml The sentence and the button that opens the view it names, as HTML, or '' when nothing waits in the area.
+ * @var bool|null $suggestionOfArea False on the overview, where the line has no id.
  */
+$suggestionAttributes = ($suggestionOfArea ?? true) ? ['id' => 'review-matches-suggestion'] : [];
 ?>
 <?php if ($suggestionHtml !== ''): ?>
-    <?= Callout::html('<span class="pm-suggestion"><span class="pm-suggested-label">' . Icon::MatchesSuggested->html() . ' Suggested</span>' . $suggestionHtml . '</span>', attributes: ['id' => 'review-matches-suggestion'], tag: 'p', bodyTag: '') ?>
+    <?= Callout::html('<span class="pm-suggestion"><span class="pm-suggested-label">' . Icon::MatchesSuggested->html() . ' Suggested</span>' . $suggestionHtml . '</span>', attributes: $suggestionAttributes, tag: 'p', bodyTag: '') ?>
 <?php else: ?>
     <p id="review-matches-suggestion" hidden></p>
 <?php endif; ?>

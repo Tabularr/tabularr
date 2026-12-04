@@ -65,7 +65,7 @@ final class MatchesSuggestionLinksTest extends TestCase
             $html = MatchesMenu::of($figures, $overview, $query)->suggestionHtml($step->suggestion, $step->opens);
 
             self::assertStringContainsString(
-                '<a class="btn btn--sm pm-suggestion__go" href="' . htmlspecialchars(MatchesMenu::viewUrl($step->opens[0], $step->opens[1])) . '"',
+                '<a class="btn btn--sm pm-suggestion__go" href="' . htmlspecialchars(MatchesMenu::viewUrl($step->opens[0] ?? '', $step->opens[1] ?? '')) . '"',
                 $html,
             );
             self::assertMatchesRegularExpression('~>Open ' . preg_quote($label, '~') . '</a>$~', $html);

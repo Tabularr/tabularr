@@ -263,7 +263,7 @@ class TaskPartialsController
         $activeNowOn = $request->getStringInput('active_now') !== 'off';
         $endedJobs = [];
         if ($activeNowOn) {
-            $endedResult = $this->taskJobRepository->listJobsEndedSince(DbClock::fromTimestamp($now - ActiveNowCards::LEAVE_AFTER_SECONDS))
+            $endedResult = $this->taskJobRepository->listJobsEndedSince(ActiveNowCards::endedSince($now))
                 ->log($this->resultHandler, __METHOD__);
             $endedJobs = $endedResult->isSuccess() ? $endedResult->getValue() : [];
         }

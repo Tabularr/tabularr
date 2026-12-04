@@ -48,6 +48,8 @@ use App\Web\Presenters\ViewEscape;
 
 $overview = $matches['overview'] ?? null;
 $suggested = $overview?->suggested();
+// The Suggested line is drawn by the partial each area's heading draws it with.
+$suggestionHtml = $suggested !== null && $matches !== null ? $matches['menu']->suggestionHtml($suggested->suggestion, $suggested->opens) : '';
 ?>
 <div id="matches-overview" class="pm-over">
     <?php if ($overview === null): ?>
@@ -56,7 +58,8 @@ $suggested = $overview?->suggested();
         <?php if ($suggested === null): ?>
             <?= Callout::html('Nothing is waiting. Tabularr checks every step again after each scan and each sync.', CalloutTone::Success, tag: 'p', bodyTag: '') ?>
         <?php else: ?>
-            <?= Callout::html('<span class="pm-suggestion"><span class="pm-suggested-label">' . Icon::MatchesSuggested->html() . ' Suggested</span>' . $matches['menu']->suggestionHtml($suggested->suggestion, $suggested->opens) . '</span>', tag: 'p', bodyTag: '') ?>
+            <?php $suggestionOfArea = false; ?>
+            <?php require __DIR__ . '/review-matches-suggestion.php'; ?>
         <?php endif; ?>
         <section class="pm-steps" aria-label="Steps">
             <?php foreach ($overview->steps as $number => $step): ?>

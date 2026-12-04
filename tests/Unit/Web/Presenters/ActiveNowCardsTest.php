@@ -115,4 +115,10 @@ final class ActiveNowCardsTest extends TestCase
             'finished_at' => $finished === null ? null : DbClock::fromTimestamp($finished),
         ]));
     }
+
+    /** The query of the runs that ended reads from the stored time the leave delay goes back to. */
+    public function testTheRunsThatEndedAreReadFromTheLeaveDelayBack(): void
+    {
+        self::assertSame(DbClock::fromTimestamp(1_800_000_000 - ActiveNowCards::LEAVE_AFTER_SECONDS), ActiveNowCards::endedSince(1_800_000_000));
+    }
 }
