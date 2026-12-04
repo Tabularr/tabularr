@@ -42,13 +42,14 @@ All notable changes to this project are documented here. The format follows
   webhook only when it received that message itself. A mistyped address gets no token, and the step
   says why. Deleting a Bazarr trigger now says that Bazarr's webhook still calls it and where to
   clear it in Bazarr, because Tabularr leaves Bazarr's one webhook as it is.
-- **Setup — The list of what Setup adds under an app shows the new trigger's own URL as soon as its
+- **UI — The list of what Setup adds under an app shows the new trigger's own URL as soon as its
   save ends**, instead of a placeholder for its ID until the page is reloaded. A page drawn while a
   webhook job writes its result no longer shows the run as missing for a moment, and a job that
   starts more than a minute late ends without asking its app, so it never asks the app beside a
   newer save.
-- **Windows — Deleting the data root when Tabularr is uninstalled also deletes the receipts of the
-  address check**, which it used to keep and list as a folder that is not Tabularr's.
+- **Deploy — Deleting the data root on Windows when Tabularr is uninstalled also deletes the
+  receipts of the address check**, which it used to keep and list as a folder that is not
+  Tabularr's.
 - **Security — A trigger's token goes to Sonarr, Radarr, or Lidarr only after this Tabularr received
   the app's test message at that address.** Setup's Automation step, Add to Sonarr in the trigger
   wizard, and Update Webhooks on Settings, Status ask the app to send a test with a check code first,

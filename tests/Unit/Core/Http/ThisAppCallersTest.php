@@ -20,6 +20,7 @@ final class ThisAppCallersTest extends TestCase
     /** @var list<string> */
     private const array ENTITLED = [
         'src/Scheduling/IdleMemoryReleaser.php',
+        'src/Web/Setup/AppReachCheck.php',
     ];
 
     public function testOnlyTheEntitledCallersPassThisApp(): void

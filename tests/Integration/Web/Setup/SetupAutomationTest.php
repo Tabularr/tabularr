@@ -314,7 +314,7 @@ final class SetupAutomationTest extends SettingsControllerFixture
      */
     public function testWhatSetupAddsNamesTheTaskOfTheTriggerThatExists(): void
     {
-        self::assertStringContainsString('<dt>Task</dt>' . "\n" . '                            <dd><span class="option-name">Library Scan</span> on each file it hands over</dd>', $this->automationPage());
+        self::assertStringContainsString('<dt>Task</dt>' . "\n" . '    <dd><span class="option-name">Library Scan</span> on each file it hands over</dd>', $this->automationPage());
 
         $token = $this->service(ApiTokenService::class)->mint('Mine', [ApiTokenService::SCOPE_TRIGGERS_FIRE])->getValue()['model'];
         self::assertSucceeded($this->service(TriggerRepository::class)->create('Sonarr: Library Scan', 'sonarr', $this->service(TaskRegistry::class)->scanKeyFor('scan-and-update'), [], $token->id, true));

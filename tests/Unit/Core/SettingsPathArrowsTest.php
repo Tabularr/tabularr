@@ -66,6 +66,7 @@ final class SettingsPathArrowsTest extends TestCase
         'src/MediaManager/PlexmatchWarnings.php: Metadata',
         'src/Nfo/OtherWriters/NfoOtherWriterText.php: Metadata',
         'src/Web/Services/MediaManagerTriggerWebhook.php: Connect',
+        'src/Web/Services/SubtitleManagerTriggerWebhook.php: Application',
         'src/Web/Views/partials/settings/metadata/plex-provider-dialog.php: Metadata Agents',
         'src/Web/Views/partials/settings/triggers/wizard-modal.php: Application',
         'src/Web/Views/partials/settings/triggers/wizard-modal.php: Connect',
