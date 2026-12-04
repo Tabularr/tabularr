@@ -39,6 +39,7 @@ use App\Tasks\TrackEdit\TrackFlagEdit;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
 use App\Tasks\TrackEdit\TrackSnapshotService;
+use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackSourceMatcher;
 use App\Tasks\User\Convert\EditTracks;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -84,6 +85,7 @@ final class EditTracksTest extends TestCase
             $applier ?? $this->applier(),
             $this->mediainfoService,
             $this->leftStates->guard(new TrackRecipes()),
+            self::createStub(TrackEditStartPlanner::class),
         );
     }
 

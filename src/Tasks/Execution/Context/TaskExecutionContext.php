@@ -154,6 +154,12 @@ class TaskExecutionContext
         return self::isScheduleSource($origin) || !TaskRunEventRecorder::isStartedByPerson($origin);
     }
 
+    /** Whether this run runs again over the same files, as {@see runsAgainOverTheSameFiles()} reads its origin. */
+    public function runsAgainOverTheSameFilesNow(): bool
+    {
+        return self::runsAgainOverTheSameFiles($this->origin);
+    }
+
     /** Whether the origin `$triggerSource` is a schedule's, at its time, as a catch-up, or from Run Now. */
     public static function isScheduleSource(string $triggerSource): bool
     {

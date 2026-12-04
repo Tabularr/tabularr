@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
@@ -35,6 +36,8 @@ use App\Tasks\TrackEdit\TrackEditLaunchCompilation;
 use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
 use App\Tasks\TrackEdit\TrackEditLeftStateRepository;
 use App\Tasks\TrackEdit\TrackEditRepeatGuard;
+use App\Tasks\TrackEdit\TrackEditPlanAtStart;
+use App\Tasks\TrackEdit\TrackEditStartPlanner;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
 use App\Tasks\TrackEdit\TrackRoleDetector;
 use App\Tasks\TrackEdit\TrackSnapshotService;
@@ -530,6 +533,35 @@ final class TrackEditLaunchPlannerTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['refresh 3', 'read 3'], $calls);
+    }
+
+    /**
+     * A delayed launch keeps its presets on the job, and its run plans the files when it starts,
+     * from the file as it is then, with the repeat guard of a run that repeats. A run whose launch
+     * planned its files is told so with a no-op, and a run whose named file is gone stops with the
+     * planner's reason, which its task log and the Tasks page show.
+     */
+    public function testADelayedLaunchPlansItsFilesWhenTheRunStarts(): void
+    {
+        $logger = new SpyLogger();
+        $path = $this->temporaryMediaPath('mkv');
+        $mediaFiles = self::createStub(MediaFileRepository::class);
+        $mediaFiles->method('findFileById')->willReturnCallback(FileLookup::answering(static fn(int $id): MediaFile => new MediaFile($id, 10, 1, $path, 'track.mkv', 'mkv', 1, null, 1, null, null, '2026-01-01 00:00:00', 'en')));
+        $mediainfo = self::createStub(MediaInfoRepository::class);
+        $mediainfo->method('findRecordByMediaFileId')->willReturn(Result::successWithObject(new MediaInfoRecord(audioTracks: [new MediaInfoAudio(streamOrder: 0, streamKindOrder: 0, uniqueId: 'a', format: 'AAC', language: 'en')])));
+        $startPlanner = new TrackEditStartPlanner($this->planner($mediaFiles, $mediainfo, $logger, new ResultHandler($logger)), $logger, new ResultHandler($logger));
+        $option = (new TrackEditPlanAtStart([$this->languageNamePreset()], [3], false))->toOption();
+        $error = null;
+        $options = [TrackEditPlanAtStart::OPTION => Json::decodeValue(Json::encodeValue($option) ?? '', $error)];
+
+        $planned = $startPlanner->plan($options, [], true);
+
+        self::assertTrue($planned->isSuccess(), $planned->getMessage());
+        self::assertSame([3], array_column($planned->getValue()['entries'], 'media_file_id'));
+        self::assertTrue($startPlanner->plan(['file_source' => 'auto'], [$path], true)->isNoOp(), 'A launch that planned its files leaves the run as it is.');
+        $gone = $startPlanner->plan([TrackEditPlanAtStart::OPTION => (new TrackEditPlanAtStart([$this->languageNamePreset()], [], false))->toOption()], [dirname($path) . '/gone.mkv'], true);
+        self::assertTrue($gone->isFailure());
+        self::assertStringContainsString('no file targets', $gone->getMessage());
     }
 
     /**

@@ -283,6 +283,21 @@ final class TrackEditLaunchPlanner
     }
 
     /**
+     * A refusal for presets whose recipes do not parse, which needs no file, so a delayed launch
+     * that plans its files when its run starts is still refused at the call for it. A success
+     * holds nothing.
+     *
+     * @param list<TaskPreset> $presets
+     * @return Result<null>
+     */
+    public function refusedPresets(array $presets): Result
+    {
+        $recipes = $this->parseRecipes($presets);
+
+        return $recipes->isFailure() ? $recipes : Result::success('The presets parse.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The reason a skipped preview gives for the skip, or null for a preview that names none.
      */
     private static function presetSkip(TrackCompilationPreview $preview): ?TrackEditPresetSkip

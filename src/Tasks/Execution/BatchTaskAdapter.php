@@ -14,6 +14,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\TitleTagTaskScope;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
 use App\Tasks\Cli\BatchTaskFinalizer;
@@ -168,6 +169,18 @@ final class BatchTaskAdapter implements ExecutableTask
         // can look its entry up by resolved path, and drive discovery from the plan's
         // resolved paths. The plan is the discovery here.
         $rawPlan = $context->getPlan();
+        // A launch that left its plan to the start of the run, as a delayed Edit Tracks trigger
+        // does, plans now, and a refusal only the plan finds stops the run with its reason.
+        if ($rawPlan === [] && $processorInterface instanceof PlansAtRunStartInterface) {
+            $planned = $processorInterface->planAtRunStart($runOptions, $targetPaths, $context->runsAgainOverTheSameFilesNow())->log($this->resultHandler, __METHOD__);
+            if ($planned->isFailure()) {
+                $reporter->emit('failed', 0, $planned->getMessage(), null, 'error');
+                return $planned;
+            }
+            if ($planned->isSuccess() && !$planned->isNoOp()) {
+                $rawPlan = Cast::toStringKeyedArray($planned->getValue());
+            }
+        }
         $planClass = $definition->getPlanClass();
         $planSeeded = false;
         if ($rawPlan !== [] && $planClass !== null) {

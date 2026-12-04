@@ -19,6 +19,7 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
+use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -43,6 +44,7 @@ use App\Tasks\TrackEdit\TrackEditApplier;
 use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackEditDisposition;
 use App\Tasks\TrackEdit\TrackEditRepeatGuard;
+use App\Tasks\TrackEdit\TrackEditStartPlanner;
 
 /**
  * Reorders, drops, retags and re-flags tracks in mkv and mp4 files.
@@ -99,7 +101,7 @@ use App\Tasks\TrackEdit\TrackEditRepeatGuard;
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
 )]
-class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface
+class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface, PlansAtRunStartInterface
 {
     /**
      * A recipe's conditions, its sort rules, and its track titles read a track's codec, channel
@@ -157,6 +159,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
         private readonly TrackEditApplier $trackEditApplier,
         private readonly MediaInfoService $mediainfoService,
         private readonly TrackEditRepeatGuard $repeatGuard,
+        private readonly TrackEditStartPlanner $startPlanner,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -235,6 +238,16 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             TrackEditDisposition::Completed => Result::successWithObject((new ProcessOutcomeBuilder())->markEvaluated()->report(FileReport::summary('The tracks already match the edit'))->build()),
             TrackEditDisposition::Skipped => ItemResult::skippedReason($this->appliedSkip($taskRunFile, $entry, $record))->withCategory(LogCategory::forClass(self::class)),
         };
+    }
+
+    /**
+     * Plans the files of a delayed launch, such as a Bazarr trigger's, when its run starts, as
+     * {@see TrackEditStartPlanner} does, and answers a no-op for a run whose launch planned them.
+     */
+    #[\Override]
+    public function planAtRunStart(array $options, array $targetPaths, bool $runsAgain): Result
+    {
+        return $this->startPlanner->plan($options, $targetPaths, $runsAgain);
     }
 
     #[\Override]
