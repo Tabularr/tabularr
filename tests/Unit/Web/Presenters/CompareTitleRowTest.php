@@ -25,10 +25,10 @@ final class CompareTitleRowTest extends TestCase
     }
 
     /**
-     * The warning is one paragraph: a sentence that says what happened, with the two things the site
-     * did set apart, and the advice after it following a space, in the same text and color.
+     * The warning leads with a sentence that says what happened, with the two things the site did
+     * set apart, and the view runs the row's advice on after it, which CompareProvidersViewTest holds.
      */
-    public function testAGoneIdIsOneParagraphOfItsGistAndTheAdvice(): void
+    public function testAGoneIdLeadsWithASentenceThatSaysWhatHappened(): void
     {
         $gist = CompareTitleRow::goneHtml('TMDB', false, 'Radarr', '13989', true);
 
@@ -36,8 +36,6 @@ final class CompareTitleRowTest extends TestCase
         self::assertSame('', CompareTitleRow::goneHtml('TMDB', true, 'Radarr', '13989', true), 'A person\'s mark stands before the ID.');
         self::assertSame('', CompareTitleRow::goneHtml('TMDB', false, 'Radarr', '13989', false), 'An ID that is there is no warning.');
 
-        $row = new CompareTitleRow(4, MediaKind::Movie, '24: Redemption', 2008, '6167', '', 'Search TMDB & add', '', '', namedGone: true, goneHtml: $gist);
-        self::assertSame($gist . ' Search TMDB &amp; add', $row->goneMessageHtml());
     }
 
     public function testAGoneIdTheManagerOnlyReadsLeavesNothingToDoThere(): void

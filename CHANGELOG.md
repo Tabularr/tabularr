@@ -56,6 +56,12 @@ All notable changes to this project are documented here. The format follows
   the file's name, and the episode the media server shows, in orange, after the server's logo. The
   file's name gets about four times the width it had at 1280 pixels, and *Open* and *Hide* are icon
   buttons at the end of the row.
+- **UI — The advice of a gone ID's warning on Metadata Matches is in the text color.** On *Missing
+  Titles*, the warning of a title whose ID TMDB or TVDB no longer holds keeps its orange for the
+  sentence that says what happened, and the advice after it, from "Search TMDB for the title it
+  was merged into" on, follows in the same paragraph in the ordinary text color. The *Record Gone*
+  line of a confirmed match, on the *Missing TMDB* and *Missing TVDB* views and on a provider's
+  source in the detail panel, is orange only for "TMDB no longer has this record." in the same way.
 
 ### Fixed
 

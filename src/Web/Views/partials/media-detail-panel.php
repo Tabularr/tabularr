@@ -8,6 +8,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\MediaServer\MediaServerService;
 use App\MediaServer\Support\MediaServerCalendarDay;
+use App\MetadataProvider\MetadataProviderGoneMatches;
 use App\MetadataProvider\Models\MetadataProviderAnchor;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EpisodeFitText;
@@ -473,7 +474,7 @@ foreach (is_array($detail['metadata_providers'] ?? null) ? $detail['metadata_pro
             ...$factRows('facts'),
         ]),
         // A match a person confirmed whose record the provider no longer holds says so, with what to do.
-        'lines' => trim(Cast::toString($providerDetails['gone_note'] ?? '')) === '' ? [] : [['tone' => StatusTone::Warning, 'text' => Cast::toString($providerDetails['gone_note']), 'href' => '']],
+        'lines' => trim(Cast::toString($providerDetails['gone_note'] ?? '')) === '' ? [] : [['tone' => StatusTone::Warning, 'text' => Cast::toString($providerDetails['gone_note']), 'advice' => MetadataProviderGoneMatches::ADVICE, 'href' => '']],
         'identity_rows' => $availableRows([
             ['label' => $providerLabel . ' Title', 'value' => trim(Cast::toString($providerDetails['title'] ?? ''))],
             ['label' => 'Original Title', 'value' => trim(Cast::toString($providerDetails['original_title'] ?? ''))],

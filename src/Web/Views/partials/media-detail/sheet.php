@@ -40,7 +40,7 @@ use App\Web\Presenters\ViewEscape;
  * @var bool $isFileView
  * @var bool $isAlbum
  * @var int $mediaTitleId
- * @var list<array{key: string, label: string, url: string, details: array<string, mixed>, rows: list<array{label: string, value?: string, valueHtml?: string}>, identity_rows: list<array{label: string, value?: string, valueHtml?: string}>, rating_rows: list<array{label: string, value?: string, valueHtml?: string}>, lists: list<array{label: string, values: list<string>}>, links?: list<array{label: string, url: string}>, lines?: list<array{tone: \App\Web\Presenters\StatusTone, text: string, href: string}>, preview?: array{id: int, name: string}}> $sources
+ * @var list<array{key: string, label: string, url: string, details: array<string, mixed>, rows: list<array{label: string, value?: string, valueHtml?: string}>, identity_rows: list<array{label: string, value?: string, valueHtml?: string}>, rating_rows: list<array{label: string, value?: string, valueHtml?: string}>, lists: list<array{label: string, values: list<string>}>, links?: list<array{label: string, url: string}>, lines?: list<array{tone: \App\Web\Presenters\StatusTone, text: string, advice?: string, href: string}>, preview?: array{id: int, name: string}}> $sources
  * @var list<array{key: string, label: string, url: string, details: array<string, mixed>}> $linkedSources
  * @var list<string> $lockSources The media servers among them, which may hold locks the app set.
  * @var list<array{label: string, value: string, logo: string}> $ratings
@@ -527,7 +527,7 @@ $factsHtml = static function (array $rows) use ($rowValueHtml, $eventHtml): stri
                             <?php if (($source['lines'] ?? []) !== []): ?>
                                 <div class="media-detail__source-lines">
                                     <?php foreach ($source['lines'] as $line): ?>
-                                        <div class="media-detail__source-line"><?= InlineStatus::html($line['text'], $line['tone'], small: true) ?><?php if ($line['href'] !== ''): ?><a class="btn btn--link btn--xs" href="<?= ViewEscape::escape($line['href']) ?>">Show Files</a><?php endif; ?></div>
+                                        <div class="media-detail__source-line"><?= InlineStatus::markupHtml(ViewEscape::escape($line['text']), $line['tone'], small: true, advice: $line['advice'] ?? '') ?><?php if ($line['href'] !== ''): ?><a class="btn btn--link btn--xs" href="<?= ViewEscape::escape($line['href']) ?>">Show Files</a><?php endif; ?></div>
                                     <?php endforeach; ?>
                                 </div>
                             <?php endif; ?>

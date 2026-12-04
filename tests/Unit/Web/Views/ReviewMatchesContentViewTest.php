@@ -609,6 +609,20 @@ final class ReviewMatchesContentViewTest extends TestCase
         self::assertMatchesRegularExpression('~<article class="card card--sm pm-row pm-row--matched" data-match-target>\s*<p class="pm-row-bar"><i class="fa-solid fa-check pm-row-bar__icon" aria-hidden="true"></i> Matched</p>~', $matched);
     }
 
+    /**
+     * A confirmed match whose record the provider no longer holds says so under the title in the
+     * warning color, and the advice follows inline in the same paragraph in the text color.
+     */
+    public function testRecordGoneColorsOnlyWhatHappenedAndTheAdviceFollowsInline(): void
+    {
+        $html = $this->render(new ReviewMatchesQuery(ReviewMatchesQuery::MISSING_PREFIX . 'themoviedb', providers: self::PROVIDERS), [self::row('record_gone')], 1, 'Missing TMDB');
+
+        self::assertMatchesRegularExpression(
+            '~<div class="inline-status inline-status--sm inline-status--warning">.*?<span class="inline-status__text">TMDB no longer has this record\. <span class="inline-status__advice">Use Search Match to choose another\.</span></span></div>~s',
+            $html,
+        );
+    }
+
     /** @param list<string> $names */
     private static function row(string $state, array $names = [], string $title = 'Heat', int $year = 1995): ReviewMatchRow
     {
