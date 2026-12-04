@@ -192,7 +192,7 @@ final class SubFixerTaskOptionsMapperTest extends TestCase
     {
         $options = $this->mapper->cleaningOptions(['fix_music_notes' => false, 'remove_stray_cue_numbers' => '0']);
 
-        self::assertSame([CueTextCorrection::BrokenCharacters, CueTextCorrection::EscapeCodes], $options->corrections);
+        self::assertSame([CueTextCorrection::BrokenCharacters, CueTextCorrection::EscapeCodes, CueTextCorrection::MalformedTimingLines], $options->corrections);
     }
 
     /** The clean before a fix is the task's own step, and it is on unless the run turns it off. */

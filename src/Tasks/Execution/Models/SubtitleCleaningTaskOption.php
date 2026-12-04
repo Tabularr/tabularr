@@ -98,6 +98,14 @@ final class SubtitleCleaningTaskOption
         'description' => 'A cue number left on the last row of a cue is removed.',
     ];
 
+    /** @var array{key: string, type: string, label: string, description: string} */
+    private const array MALFORMED_TIMING_LINES_FIELD = [
+        'key'         => CueTextCorrection::MalformedTimingLines->value,
+        'type'        => 'checkbox',
+        'label'       => 'Remove Malformed Timing Lines',
+        'description' => 'The number and the timing of another cue, which a malformed subtitle file left inside the text of a cue, such as 299 00:15: 00:15:14,145, are removed before any line is wrapped or measured. A cue that only mentions a time or a number, such as Meet me at 10:30, is kept as it is.',
+    ];
+
     /**
      * The text correction fields the Clean tasks list in their own `optionsSchema`.
      *
@@ -109,6 +117,7 @@ final class SubtitleCleaningTaskOption
         [...self::BROKEN_CHARACTERS_FIELD, 'heading' => self::CORRECTIONS_HEADING],
         [...self::ESCAPE_CODES_FIELD, 'heading' => self::CORRECTIONS_HEADING],
         [...self::STRAY_CUE_NUMBERS_FIELD, 'heading' => self::CORRECTIONS_HEADING],
+        [...self::MALFORMED_TIMING_LINES_FIELD, 'heading' => self::CORRECTIONS_HEADING],
         [...self::STRINGS_TO_KEEP_FIELD, 'heading' => self::CORRECTIONS_HEADING, 'folded' => true],
         [...self::STRINGS_TO_REMOVE_FIELD, 'heading' => self::CORRECTIONS_HEADING, 'folded' => true],
     ];
@@ -126,6 +135,7 @@ final class SubtitleCleaningTaskOption
         [...self::BROKEN_CHARACTERS_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],
         [...self::ESCAPE_CODES_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],
         [...self::STRAY_CUE_NUMBERS_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],
+        [...self::MALFORMED_TIMING_LINES_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true, 'depends_on' => self::FIX_MASTER],
         [...self::STRINGS_TO_KEEP_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true],
         [...self::STRINGS_TO_REMOVE_FIELD, 'heading' => self::FIX_HEADING, 'folded' => true],
     ];

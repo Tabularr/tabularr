@@ -19,6 +19,12 @@ enum CueTextCorrection: string
     case StrayCueNumbers = 'remove_stray_cue_numbers';
 
     /**
+     * The number and the timing of another cue, left inside a cue's text when the block of that
+     * cue was malformed, such as `299 00:15: 00:15:14,145`.
+     */
+    case MalformedTimingLines = 'remove_malformed_timing_lines';
+
+    /**
      * The sentence a preview shows for the corrections that changed a cue, or '' for none.
      *
      * @param list<self> $corrections
@@ -41,6 +47,7 @@ enum CueTextCorrection: string
             self::BrokenCharacters => 'broken characters',
             self::EscapeCodes => 'escape codes',
             self::StrayCueNumbers => 'a stray cue number',
+            self::MalformedTimingLines => 'a malformed timing line',
         };
     }
 }

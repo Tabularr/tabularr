@@ -57,6 +57,7 @@ final readonly class SubtitleCleaningOptions
         CueTextCorrection::BrokenCharacters->value => self::DEFAULT_CORRECTION,
         CueTextCorrection::EscapeCodes->value      => self::DEFAULT_CORRECTION,
         CueTextCorrection::StrayCueNumbers->value  => self::DEFAULT_CORRECTION,
+        CueTextCorrection::MalformedTimingLines->value => self::DEFAULT_CORRECTION,
     ];
 
     /** The task option that turns every ad check on or off, the master of the patterns and the strings. */

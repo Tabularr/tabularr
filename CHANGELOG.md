@@ -31,6 +31,24 @@ All notable changes to this project are documented here. The format follows
 - **Internal — The media manager's own cover address, `/MediaCover/`, is gone.** No page reached it,
   because a file without a title has no Sonarr or Radarr title either, and every cover is drawn
   through the artwork address of its title.
+- **Performance — The top bar's memory figure on Windows answers in milliseconds.** Tabularr read
+  its processes' memory on Windows by starting PowerShell, which took most of a second and kept a
+  web worker busy while it waited. It now reads them from Windows directly, so the figure took 9 to
+  22 ms on a new Windows 11 machine instead of 0.8 to 1 s, and starts no program.
+- **Performance — The first page after Tabularr starts waits for no media tool.** Every newly
+  started process of Tabularr asked each of the six media tools for its version again before it
+  ran one, so the first page from a web worker after a restart waited for six programs. Each tool
+  that answers is now remembered for every process of Tabularr, by its file's path, size, and
+  modification time, and asked again only when that file changes. The first Media page after a
+  restart took 607 to 634 ms on a Debian machine instead of 906 to 936 ms.
+- **Performance — Title Matching opens faster after Tabularr starts.** A web worker now prepares
+  the conversion of titles written in Chinese, Japanese, Korean, and Cyrillic to Latin letters
+  while it starts, before it takes a request, rather than during the first Title Matching page.
+  That page took 122 to 162 ms after a start instead of 210 to 264 ms.
+- **Desktop — Every build of the desktop window uses one pinned Rust version and refuses a
+  warning.** `desktop/rust-toolchain.toml` names Rust 1.99.1, which rustup installs on Windows and
+  on a Mac and which the Linux build image reads from the file. The Windows, macOS, and Linux
+  builds now stop on a warning in Tabularr's own code, as the Linux build already did.
 - **Diagnostics — A newer release shows as a reminder in the top bar on every page.** While the
   last update check found a newer release, the health badge in the top bar shows a reminder that
   names the new version and the one you run, says what the Updates section of the Status page in
@@ -39,6 +57,13 @@ All notable changes to this project are documented here. The format follows
   Settings sidebar showed no sign of an update before. A dismissed reminder comes back when a newer
   release is found, and installing the update clears it. The dot beside the version in the
   Settings sidebar and the update card stay as they were.
+- **UI — An alert on New Subtitles opens the step of Edit Subtitles that fixes it.** Pressing
+  *Ads found* opens *Clean*, *Long lines* and *Text errors* open *Fix*, a language alert opens
+  *Label*, and a timing alert such as *Ends 44 s late* opens *Basic Sync*, on the subtitle and with
+  any offset or speed the alert names filled in, and each alert's tooltip names the step it opens.
+  *Review* highlights every step that fixes one of the subtitle's alerts in the bar under the list,
+  and *More* with them when *Basic Sync* is one, and each highlighted step's tooltip names the
+  alerts it answers. The alerts in the strip of *Edit Subtitles* open their steps too.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -219,6 +244,14 @@ All notable changes to this project are documented here. The format follows
 - **UI — The log line of a task's popover wraps between words.** In the popover a running task's
   chip opens, a narrow popover broke a word of the log line in the middle, as "r" and "eads". The
   line now wraps between words, and a word wider than the popover ends in an ellipsis.
+- **Processing — The timing line of another cue left inside a cue's text is removed, not
+  wrapped.** A subtitle whose blocks were malformed can hold the number and timing of another cue
+  in a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* wrapped the line as a long one, and New
+  Subtitles showed it as *Long lines*. The new text correction *Remove Malformed Timing Lines*, on
+  by default in the Clean and Fix tasks, removes the number and the timing before any line is
+  wrapped or measured, so New Subtitles counts such a cue as a *Text error* and *Fix* proposes no
+  wrap for it. A cue that only mentions a time or a number, such as "Meet me at 10:30" or "Room
+  299", keeps its text.
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
   scan runs for each title it changed plans from true figures at once. On a large library whose

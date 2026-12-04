@@ -120,6 +120,9 @@ final class SubtitleManagerController
         $shown = $walk !== null && $walk->startSource() !== '' ? $tree->getValue()->withOpenedIds([$walk->startSource()]) : $tree->getValue();
         $newSubtitle = $walk !== null && $walk->start() > 0 ? $walk->start() : ($asked[0] ?? 0);
         $speed = SubtitleSpeed::tryFrom($request->getStringQuery('speed'));
+        // A click on an alert of New Subtitles names the step that fixes what the alert found,
+        // which the dialog opens on once the tree has checked the subtitle.
+        $step = SubtitleAction::tryFrom($request->getStringQuery('step'));
         // A timing comparison names the offset that lines the subtitle up, which Basic Sync opens
         // with. An offset Basic Sync would refuse opens Basic Sync without one.
         $offset = $request->getIntQueryOrNull('offset');
@@ -136,6 +139,7 @@ final class SubtitleManagerController
             'newSubtitleWalk' => $walk?->forDialog(),
             'openSpeed' => $speed === null ? ($offset === null ? '' : SubtitleSpeed::None->value) : $speed->value,
             'openOffset' => $offset,
+            'openStep' => $step === null || !$step->hasStep() ? '' : $step->value,
         ]));
     }
 
