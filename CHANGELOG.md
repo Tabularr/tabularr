@@ -46,6 +46,11 @@ All notable changes to this project are documented here. The format follows
   80 or 443.** The desktop window and the install summary now write their port, as a browser does,
   so on any other port a Host of `localhost` with no port is a relay's mark, which is what a proxy
   on this computer that passes no X-Forwarded-For sends.
+- **UI — Folder View shows its first page before it has counted the files.** On a large library a
+  filter that matches many files, such as Series, held the page for seconds while Tabularr counted
+  every folder. The page now shows its first rows at once, the footer says that Tabularr is
+  counting the files, and the count and the length of the scroll bar fill in when the count is
+  ready. The count is kept, so the next time the same view opens it shows the count at once.
 - **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
   `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
   exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an

@@ -180,6 +180,9 @@ class MediaTableController
                 && !$request->isHtmx()
                 && count($queryParams) === 0;
 
+            // A table that renders shows its first page before Folder view counts a view no
+            // count of is kept, and the grid's next request counts it.
+            $state->countsAfterPage = !$request->wantsJson();
             $rowsFetchStartedAt = $this->monotonicClock->now();
             $rowsResult = $shouldDeferInitialFetch
                 ? $this->mediaTableService->fetchPageShell($state)->log($this->resultHandler, __METHOD__)
@@ -1102,7 +1105,7 @@ class MediaTableController
      * @param array<string, mixed>   $payload What `MediaTableService::fetchRows()` returns.
      * @param array<string, string>  $fileIconMap
      * @param array<array-key, mixed> $libraryPaths
-     * @return array{total_rows: int, total_files: int, total_matches: int|null, page: int, per_page: int|null, column_keys: list<string>, rows: list<array{id: int|string, kind: string, attrs: array<string, mixed>, cells: list<string>}>}
+     * @return array{total_rows: int, total_files: int, total_matches: int|null, counted: bool, page: int, per_page: int|null, column_keys: list<string>, rows: list<array{id: int|string, kind: string, attrs: array<string, mixed>, cells: list<string>}>}
      */
     private function gridBlock(Request $request, array $payload, array $fileIconMap, array $libraryPaths): array
     {
@@ -1117,6 +1120,8 @@ class MediaTableController
             'total_rows' => Cast::toInt($meta['total_rows'] ?? 0),
             'total_files' => Cast::toInt($meta['total_files'] ?? $meta['total_rows'] ?? 0),
             'total_matches' => isset($meta['total_matches']) ? Cast::toInt($meta['total_matches']) : null,
+            // A block that was not counted asks the grid to count the view with its next request.
+            'counted' => ($meta['counted'] ?? true) !== false,
             'page' => Cast::toInt($meta['page'] ?? 1),
             'per_page' => isset($meta['per_page']) ? Cast::toInt($meta['per_page']) : null,
             'column_keys' => $this->gridRows->columns($payload)['keys'],

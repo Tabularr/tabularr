@@ -71,6 +71,18 @@ final class MediaTableVirtualShellTest extends TestCase
     }
 
     /**
+     * A Folder view page shown before its view was counted says that Tabularr is counting the
+     * files, in an element app/table-footer-count replaces with the count when it arrives.
+     */
+    public function testAPageShownBeforeItsCountSaysTabularrIsCountingTheFiles(): void
+    {
+        $html = $this->renderTable('folder', ['total_files' => 3, 'counted' => false]);
+
+        self::assertStringContainsString('<span id="media-table-meta-summary" class="media-table-meta-summary"><span data-footer-count="pending">Tabularr is counting the files.</span></span>', $html);
+        self::assertStringNotContainsString('data-footer-files', $html);
+    }
+
+    /**
      * The shell says whether a filter narrows the rows and in which Additional files they were
      * loaded. app/filters shows the Also Show mode menu from the first, and row-status.css
      * draws the match glyph from the second.

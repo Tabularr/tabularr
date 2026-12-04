@@ -1080,6 +1080,59 @@ describe("MediaGrid surface for the status lane", () => {
     });
 });
 
+describe("MediaGrid count after the page", () => {
+    const pendingFooter = () => document.body.insertAdjacentHTML("beforeend", "<span id=\"media-table-meta-summary\"><span data-footer-count=\"pending\">Tabularr is counting the files.</span></span>");
+
+    it("asks for the first page again with no total, which counts the view, and shows the count", async () => {
+        const {grid} = mount({...block(1, 10, 10), counted: false}, {view: "folder"});
+        pendingFooter();
+        /** @type {string[]} */
+        const urls = [];
+        /** @type {Array<(value: any) => void>} */
+        const answers = [];
+        vi.mocked(requestJson).mockImplementation((url) => {
+            urls.push(String(url));
+            return new Promise((done) => { answers.push(done); });
+        });
+
+        runFrames();
+        expect(urls).toHaveLength(1);
+        expect(urls[0]).toContain("page=1");
+        expect(urls[0]).not.toContain("known_total_rows");
+        expect(grid.rowAt(0)).not.toBeNull();
+
+        answers[0]({ok: true, data: {data: {...block(1, 10, 40), total_files: 30, counted: true}}, message: "", status: 200});
+        await flush();
+        expect(grid.totalRows).toBe(40);
+        expect(document.querySelector("#media-table-meta-summary")?.textContent).toBe("Showing 30 files");
+    });
+
+    it("keeps the first page usable and says so when the count fails", async () => {
+        const {grid} = mount({...block(1, 10, 10), counted: false}, {view: "folder"});
+        pendingFooter();
+        vi.mocked(requestJson).mockImplementation(() => Promise.resolve({ok: false, data: null, message: "The count failed.", status: 500}));
+
+        runFrames();
+        await flush();
+        expect(grid.rowAt(0)).not.toBeNull();
+        expect(grid.totalRows).toBe(10);
+        expect(document.querySelector("[data-footer-count]")?.getAttribute("data-footer-count")).toBe("failed");
+    });
+
+    it("asks for nothing when the page was counted", () => {
+        mount(block(1, 10, 10), {view: "folder"});
+        /** @type {string[]} */
+        const urls = [];
+        vi.mocked(requestJson).mockImplementation((url) => {
+            urls.push(String(url));
+            return new Promise(() => {});
+        });
+
+        runFrames();
+        expect(urls).toHaveLength(0);
+    });
+});
+
 describe("MediaGrid motion", () => {
     /** @param {any} grid */
     const spinningLane = (grid) => {

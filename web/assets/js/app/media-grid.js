@@ -25,7 +25,7 @@ import {navigateToFolderPath} from "app/tree-view";
 import {applyTempFilterFromUrl} from "app/temp-filter";
 import {requestJson} from "app/json-request";
 import {createLogger} from "app/debug";
-import {setFooterFileTotal, setFooterMatchTotal} from "app/table-footer-count";
+import {setFooterCountFailed, setFooterFileTotal, setFooterMatchTotal} from "app/table-footer-count";
 import {focusRowKey, getFocusedKey, onFocusKeyChange} from "app/row-focus";
 import {
     blocksAhead,
@@ -544,7 +544,12 @@ export class MediaGrid {
             maxRows: ROWS_KEPT,
             fetchBlock: (page, signal) => this.fetchBlock(page, signal),
             onArrive: (block, page) => this.onArrive(block, page),
-            onFail: (page, error) => log.warning("Grid rows page " + page + " failed, and is asked for again after a wait.", error),
+            onFail: (page, error) => {
+                log.warning("Grid rows page " + page + " failed, and is asked for again after a wait.", error);
+                if (this.recountPending) {
+                    setFooterCountFailed();
+                }
+            },
             onRetry: () => {
                 if (!this.destroyed) {
                     this.invalidate();
@@ -553,6 +558,13 @@ export class MediaGrid {
         });
         if (first) {
             this.blocks.put(this.listMode ? 1 : Math.max(1, Number(first.page) || 1), first.rows || []);
+        }
+        /** Whether the first block is a Folder view page shown before its view was counted. */
+        const uncounted = first?.counted === false && !this.listMode;
+        if (uncounted) {
+            // Its rows are asked for again with no total, which counts the view. They stay
+            // drawn until they arrive, and the count sizes the scroll and fills in the footer.
+            this.blocks.refresh();
         }
         if (this.listMode) {
             this.totalRows = (first?.rows || []).length;
@@ -671,7 +683,7 @@ export class MediaGrid {
          */
         this.pendingAnchor = null;
         /** Whether the next blocks count the rows again rather than carrying the held total. */
-        this.recountPending = false;
+        this.recountPending = uncounted;
         /**
          * The pages the first frame after a reload asked for. A reload that finds the row
          * count changed keeps a collapsed folder only where one of these pages finds it again.

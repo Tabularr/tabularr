@@ -113,7 +113,7 @@ A folder with such a name opens in *Flat View*, *Folder View*, and *Tree View*, 
 
 ## One list for the whole library
 
-The table shows a library of any size in one scrolling list. Rows load as you scroll, and the footer counts every file in the table.
+The table shows a library of any size in one scrolling list. Rows load as you scroll, and the footer counts every file in the table. On a large library *Folder View* can show its first rows before Tabularr has counted the files of a filter, and the footer says *Tabularr is counting the files.* until the count is ready. Tabularr keeps the count, so the next time the same view opens it shows the count at once.
 
 The footer's left end has a chip for each task that is running or waiting its turn. A chip shows the task's name and progress, and a waiting one has a dashed edge. Click a chip for its current file, its last log line, *Task Monitor*, and *Cancel*. When more chips are open than fit beside the count, the ones that don't fit stand behind a chip that counts them, as in "+3", and lists them with their progress. Choose one to open its card.
 
