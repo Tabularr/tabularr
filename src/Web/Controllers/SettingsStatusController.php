@@ -283,6 +283,10 @@ class SettingsStatusController
      */
     public function updateSetupWebhooks(Request $request): Response
     {
+        // Released before the jobs start, so no request of the same browser waits on this one.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $moved = $this->webhookPortMove->move()->log($this->resultHandler, __METHOD__);
 
         return Response::html($this->refreshedHealthSection(note: $moved));

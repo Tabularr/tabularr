@@ -11,7 +11,7 @@ use App\Tasks\Triggers\TriggerRepository;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Web\Setup\SetupWebhookPortHealthCheck;
 use App\Web\Setup\SetupWebhookPortMove;
-use App\Web\Setup\WebhookPortMoveLock;
+use App\Web\Setup\SetupWebhookJobs;
 use DateTimeImmutable;
 use Tests\Support\AssertsResults;
 use Tests\Support\Tasks\TaskKeys;
@@ -178,7 +178,7 @@ final class SetupWebhookPortHealthCheckTest extends SettingsControllerFixture
             $this->service(TriggerRepository::class),
             $this->service(ConnectionRegistry::class),
             $this->service(ResultHandler::class),
-            WebhookPortMoveLock::in($this->root . '/runtime'),
+            new SetupWebhookJobs($this->root . '/runtime'),
         );
     }
 }

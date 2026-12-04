@@ -45,6 +45,7 @@ use App\Web\Setup\SetupWebhookJobs;
 use App\Web\Setup\WebhookPortMoveLock;
 use Tests\Support\AssertsResults;
 use Tests\Support\Web\InlineSetupWebhookJobLauncher;
+use Tests\Support\Web\SavesSetupTriggersNow;
 use Tests\Support\Web\SettingsControllerFixture;
 
 /**
@@ -54,6 +55,7 @@ use Tests\Support\Web\SettingsControllerFixture;
  */
 final class SetupAutomationTest extends SettingsControllerFixture
 {
+    use SavesSetupTriggersNow;
     use AssertsResults;
 
     /** @var list<array{kind: string, connection: string, webhook: MediaManagerWebhook}> */
@@ -113,37 +115,6 @@ final class SetupAutomationTest extends SettingsControllerFixture
 
     /** Runs each webhook job in the test's own process when a save or a click starts it. */
     private InlineSetupWebhookJobLauncher $launcher;
-
-    /**
-     * A save of the triggers with each app's job run at once, answered as one result: the lines of
-     * the save and of each app, or the first app's failure, as the step shows them when the jobs end.
-     *
-     * @param array<string, string> $addresses
-     * @param list<string> $checked
-     * @param list<string> $set
-     * @param list<string> $replace
-     * @return Result<list<string>>
-     */
-    private function saveNow(string $appAddress, array $addresses, array $checked, array $set = [], array $replace = []): Result
-    {
-        $triggers = $this->service(SetupTriggers::class);
-        $saved = $triggers->save($appAddress, $addresses, $checked, $set, $replace);
-        if ($saved->isFailure()) {
-            return $saved;
-        }
-        ['lines' => $lines, 'jobs' => $jobs] = $saved->getValue();
-        foreach ($jobs as $job) {
-            $one = $triggers->setUpApp($job->connectionId, $job->address, $job->replace);
-            if ($one->isFailure()) {
-                return $one;
-            }
-            if ($one->getValue() !== '') {
-                $lines[] = $one->getValue();
-            }
-        }
-
-        return Result::successWithArray($lines, implode(' ', $lines), LogLevel::Info);
-    }
 
     /**
      * A move of every app to `$toPort`, each app asked at once, answered in the shape the Status page

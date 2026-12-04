@@ -43,6 +43,12 @@ final class RuntimeLogCapperTest extends TestCase
         parent::tearDown();
     }
 
+    /** The capper names the log of the webhook jobs as their launcher writes it, which a task cannot import. */
+    public function testTheWebhookJobLogIsTheOneItsLauncherWrites(): void
+    {
+        self::assertSame(\App\Web\Setup\SetupWebhookJobLauncher::LOG_FILE, RuntimeLogCapper::SETUP_WEBHOOK_JOB_LOG);
+    }
+
     public function testAnOversizedRuntimeLogIsTruncatedInPlace(): void
     {
         $log = $this->writeLog('runtime/worker-bootstrap.log', SettingsRegistry::RUNTIME_LOG_MAX_BYTES + 1024);

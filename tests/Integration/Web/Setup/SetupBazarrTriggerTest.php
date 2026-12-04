@@ -23,6 +23,7 @@ use App\Web\Controllers\SetupController;
 use App\Web\Http\Request;
 use App\Web\Setup\SetupTriggers;
 use Tests\Support\AssertsResults;
+use Tests\Support\Web\SavesSetupTriggersNow;
 use Tests\Support\Web\SettingsControllerFixture;
 
 /**
@@ -33,6 +34,8 @@ use Tests\Support\Web\SettingsControllerFixture;
  */
 final class SetupBazarrTriggerTest extends SettingsControllerFixture
 {
+    use SavesSetupTriggersNow;
+
     use AssertsResults;
 
     private const string ADDRESS = 'http://192.168.1.10:7676';
@@ -65,7 +68,7 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
         self::assertStringContainsString('Sets the webhook of Bazarr, so each subtitle it downloads shows on the New Subtitles page', $page);
         self::assertStringNotContainsString('Check from', $page, 'Bazarr sends no test message to an address it has not saved');
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save(self::ADDRESS, [], ['bazarr']));
+        self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr']));
 
         $trigger = $this->trigger('Bazarr: Library Scan');
         self::assertSame([Trigger::SOURCE_BAZARR, $this->service(TaskRegistry::class)->scanKeyFor('scan'), 'bazarr'], [$trigger->source, $trigger->taskKey, $trigger->connectionKey]);
@@ -76,7 +79,7 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
         self::assertTrue($token->hasScope(ApiTokenService::SCOPE_TRIGGERS_FIRE));
         self::assertNotSame('', $this->installs[0]['token']);
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save(self::ADDRESS, [], ['bazarr'], ['bazarr']));
+        self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr'], ['bazarr']));
         self::assertCount(1, $this->installs, 'a Bazarr that calls its trigger is left alone');
         self::assertStringContainsString('name="trigger_set[]" value="bazarr"', $this->automationPage());
     }
@@ -90,14 +93,14 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
         self::assertStringContainsString('Its webhook calls http://autopulse.invalid:2875/triggers/bazarr now, which is not Tabularr', $page);
         self::assertStringNotContainsString('value="bazarr" checked', $page, 'it waits for a yes, so it is never checked for the person');
 
-        $refused = $this->service(SetupTriggers::class)->save(self::ADDRESS, [], ['bazarr']);
+        $refused = $this->saveNow(self::ADDRESS, [], ['bazarr']);
         self::assertTrue($refused->isFailure());
         self::assertStringContainsString('The webhook of Bazarr calls http://autopulse.invalid:2875/triggers/bazarr, which is not a trigger of Tabularr.', $refused->getMessage());
         self::assertSame([], $this->installs);
         self::assertSame(0, $this->service(TriggerRepository::class)->findIdByName('Bazarr: Library Scan')->getValue());
         self::assertSame([], $this->service(ApiTokenRepository::class)->listAll()->getValue(), 'no token is minted');
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save(self::ADDRESS, [], ['bazarr'], [], ['bazarr']));
+        self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr'], [], ['bazarr']));
         self::assertCount(1, $this->installs);
     }
 
@@ -116,7 +119,7 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
         self::assertStringContainsString('name="trigger_set[]" value="bazarr"', $page);
         self::assertStringNotContainsString('data-setup-replaces', $page);
 
-        self::assertSucceeded($this->service(SetupTriggers::class)->save(self::ADDRESS, [], ['bazarr'], ['bazarr']));
+        self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr'], ['bazarr']));
         self::assertSame([], $this->installs);
         self::assertSame(0, $repository->findIdByName('Bazarr: Library Scan')->getValue(), 'no second trigger is made');
         self::assertSame(['bazarr', $task], [$repository->getById($id)->getValue()->connectionKey, $repository->getById($id)->getValue()->taskKey]);
@@ -125,11 +128,11 @@ final class SetupBazarrTriggerTest extends SettingsControllerFixture
     /** A webhook that is off is turned on by the next save, which writes it again. */
     public function testAWebhookThatIsOffIsTurnedOnAgain(): void
     {
-        self::assertSucceeded($this->service(SetupTriggers::class)->save(self::ADDRESS, [], ['bazarr']));
+        self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr']));
         $this->held = new SubtitleManagerWebhook($this->installs[0]['url'], false);
 
         self::assertStringNotContainsString('name="trigger_set[]" value="bazarr"', $this->automationPage());
-        self::assertSucceeded($this->service(SetupTriggers::class)->save(self::ADDRESS, [], ['bazarr']));
+        self::assertSucceeded($this->saveNow(self::ADDRESS, [], ['bazarr']));
         self::assertCount(2, $this->installs);
         self::assertTrue($this->held->enabled);
     }
