@@ -9,6 +9,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -19,6 +20,7 @@ use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\EmptiedTitleHandover;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\OwedHandoverRepository;
 use App\Library\Identity\TitleFoldRepository;
 use App\Library\Identity\TitleHandoverRepository;
 use App\Library\TitleTags\Remote\TitleTagOwedPushRepository;
@@ -55,6 +57,10 @@ final class EmptiedTitleHandoverTest extends TestCase
     {
         $this->tempDir = $this->createTemporaryDirectory('emptied-title-handover');
         $this->runMigration();
+        self::assertTrue($this->db()->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        foreach (RuntimeSchema::scanOwedHandoverStatements() as $statement) {
+            self::assertTrue($this->db()->exec($statement));
+        }
         foreach ([[1, 'lidarr'], [2, 'sonarr'], [3, 'radarr'], [4, 'plex'], [5, 'tmdb'], [6, 'tvdb']] as [$id, $type]) {
             $this->db()->exec("INSERT INTO connections (id, config_key, name, type) VALUES ($id, '$type-1', '$type', '$type')");
         }
@@ -82,7 +88,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, title, monitored, created_at, updated_at)
             VALUES ($artist, $connectionId, '$service', '77', '2 Chainz', 1, '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSame(2, self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW)));
+        self::assertSame(2, self::assertSucceeded($this->handOverRelinks($moves, self::SINCE)));
 
         foreach ($albums as $album) {
             self::assertSame(["$connectionId:$service:77:2 Chainz:1"], $this->column("SELECT connection_id || ':' || service || ':' || remote_id || ':' || title || ':' || monitored FROM mediamanager_titles WHERE media_title_id = $album"));
@@ -98,7 +104,7 @@ final class EmptiedTitleHandoverTest extends TestCase
             ($artist, 1, 'lidarr', '77', '" . self::BEFORE . "', '" . self::BEFORE . "'),
             ($first, 1, 'lidarr', '901', '" . self::NOW . "', '" . self::NOW . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         self::assertSame(['901'], $this->column("SELECT remote_id FROM mediamanager_titles WHERE media_title_id = $first"));
         self::assertSame(['77'], $this->column("SELECT remote_id FROM mediamanager_titles WHERE media_title_id = $second"));
@@ -111,20 +117,37 @@ final class EmptiedTitleHandoverTest extends TestCase
         yield 'TheTVDB' => [6, 'tvdb'];
     }
 
-    /** `metadataprovider_titles`: every new title takes a copy of the emptied title's record of each provider. */
+    /**
+     * `metadataprovider_titles`: the one title that took every file takes a copy of the emptied
+     * title's record of each provider, because it holds the one work the record describes.
+     */
     #[DataProvider('providers')]
-    public function testEachNewTitleTakesTheProviderRecord(int $connectionId, string $service): void
+    public function testTheOneTitleThatTookEveryFileTakesTheProviderRecord(int $connectionId, string $service): void
+    {
+        [$artist, [$album], $moves] = $this->artistSplitIntoAlbums(albums: 1);
+        $this->providerRecord($artist, $connectionId, $service);
+
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
+
+        self::assertSame(["$connectionId:4242:user:Matched"], $this->column("SELECT connection_id || ':' || provider_id || ':' || match_kind || ':' || title FROM metadataprovider_titles WHERE media_title_id = $album"));
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM metadataprovider_titles WHERE media_title_id = $artist"));
+    }
+
+    /**
+     * A TMDB or TheTVDB record names one work, so when the files went to several titles, as a
+     * movie collection's folder becomes a title per film, no title takes it and the provider
+     * searches each one.
+     */
+    #[DataProvider('providers')]
+    public function testTheProviderRecordStaysWhenTheFilesWentToSeveralTitles(int $connectionId, string $service): void
     {
         [$artist, $albums, $moves] = $this->artistSplitIntoAlbums();
-        $this->db()->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, fetched_at, created_at, updated_at)
-            VALUES ($artist, $connectionId, '$service', '4242', 'user', 'Matched', '" . self::BEFORE . "', '" . self::BEFORE . "', '" . self::BEFORE . "')");
+        $this->providerRecord($artist, $connectionId, $service);
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSame(2, self::assertSucceeded($this->handOverRelinks($moves, self::SINCE)));
 
-        foreach ($albums as $album) {
-            self::assertSame(["$connectionId:4242:user:Matched"], $this->column("SELECT connection_id || ':' || provider_id || ':' || match_kind || ':' || title FROM metadataprovider_titles WHERE media_title_id = $album"));
-        }
-        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM metadataprovider_titles WHERE media_title_id = $artist"));
+        self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM metadataprovider_titles'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM metadataprovider_titles WHERE media_title_id IN (' . implode(', ', $albums) . ')'));
     }
 
     /** `mediaserver_titles`: the row names one server item, so it moves to the one title that took every file. */
@@ -134,7 +157,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, title, created_at, updated_at)
             VALUES ($artist, 4, 'plex', '5150', '2 Chainz', '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         self::assertSame(['5150'], $this->column("SELECT remote_id FROM mediaserver_titles WHERE media_title_id = $album"));
         self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM mediaserver_titles WHERE media_title_id = $artist"));
@@ -147,7 +170,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at)
             VALUES ($artist, 4, 'plex', '5150', '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM mediaserver_titles'));
     }
@@ -159,7 +182,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO metadataprovider_title_choices (media_title_id, service, provider_id, confirmed_at, hidden_at)
             VALUES ($artist, 'tmdb', '4242', '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         foreach ($albums as $album) {
             self::assertSame(['tmdb:4242:' . self::BEFORE . ':' . self::BEFORE], $this->column("SELECT service || ':' || provider_id || ':' || confirmed_at || ':' || hidden_at FROM metadataprovider_title_choices WHERE media_title_id = $album"));
@@ -173,7 +196,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, provider_language, chosen_at)
             VALUES ($artist, 'lidarr', 'ja', '" . self::BEFORE . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         foreach ($albums as $album) {
             self::assertSame(['lidarr:ja'], $this->column("SELECT first_source || ':' || provider_language FROM media_title_metadata_choices WHERE media_title_id = $album"));
@@ -197,7 +220,7 @@ final class EmptiedTitleHandoverTest extends TestCase
             ($artist, 1, 'manual', '', '" . self::BEFORE . "', '" . self::BEFORE . "'),
             ($artist, 2, 'connection', 'lidarr-1', '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         foreach ($albums as $album) {
             self::assertSame(['1:manual'], $this->column("SELECT tag_id || ':' || source_kind FROM media_title_tags WHERE media_title_id = $album"));
@@ -217,7 +240,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO tag_definition_titles (definition_id, media_title_id, kind, dedupe_key, reason, created_at)
             VALUES (3, $artist, 'exclusion', 'excl:3:$artist', 'Not this one', '" . self::BEFORE . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         foreach ($albums as $album) {
             self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM tag_mapping_exclusions WHERE mapping_id = 10 AND media_title_id = $album"));
@@ -233,7 +256,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at)
             VALUES ($artist, 1, 'lidarr', '77', '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSame(0, self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW)));
+        self::assertSame(0, self::assertSucceeded($this->handOverRelinks($moves, self::SINCE)));
 
         self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM mediamanager_titles WHERE media_title_id IN (' . implode(', ', $albums) . ')'));
     }
@@ -245,7 +268,7 @@ final class EmptiedTitleHandoverTest extends TestCase
         $this->db()->exec("INSERT INTO mediamanager_titles (media_title_id, connection_id, service, remote_id, created_at, updated_at)
             VALUES ($artist, 1, 'lidarr', '77', '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSame(0, self::assertSucceeded($this->handover()->handOver($moves, self::NOW . 'Z', self::NOW)));
+        self::assertSame(0, self::assertSucceeded($this->handOverRelinks($moves, self::NOW . 'Z')));
 
         self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM mediamanager_titles WHERE media_title_id IN (' . implode(', ', $albums) . ')'));
     }
@@ -264,9 +287,101 @@ final class EmptiedTitleHandoverTest extends TestCase
             ($artist, 1, 'lidarr', '77', '" . self::BEFORE . "', '" . self::BEFORE . "'),
             ($other, 1, 'lidarr', '88', '" . self::BEFORE . "', '" . self::BEFORE . "')");
 
-        self::assertSucceeded($this->handover()->handOver($moves, self::SINCE, self::NOW));
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
 
         self::assertSame(['77'], $this->column("SELECT remote_id FROM mediamanager_titles WHERE media_title_id = $album"));
+    }
+
+    /**
+     * The relinks of the emptied title are settled and forgotten once it handed its matches on,
+     * and a relink of a title that still holds a file waits, because the scan that wrote it may
+     * have been killed before it relinked the rest.
+     */
+    public function testTheRelinksOfAnEmptiedTitleAreForgottenAndTheRelinksOfATitleThatHoldsAFileWait(): void
+    {
+        [, , $moves] = $this->artistSplitIntoAlbums();
+        $other = $this->title('/media/Music/Other', self::BEFORE);
+        $otherItem = $this->titleItem($other, 1);
+        $this->file($otherItem, '/media/Music/Other/stays.mp3');
+        $moved = $this->file($otherItem, '/media/Music/Other/Album/01.mp3');
+        $album = $this->title('/media/Music/Other/Album', self::NOW);
+        $albumItem = $this->titleItem($album, 1);
+        $this->db()->exec("UPDATE media_files SET media_item_id = $albumItem WHERE id = $moved");
+        $moves[$otherItem] = [$albumItem => 1];
+
+        self::assertSame(2, self::assertSucceeded($this->handOverRelinks($moves, self::SINCE)));
+
+        self::assertSame(["$otherItem>$albumItem@" . self::SINCE . 'x1'], $this->owedRows());
+    }
+
+    /**
+     * A relink that waits on a title that still holds a file is forgotten once a scan walked its
+     * new title's folder to the end, and kept while no walk reached it. A relink of an emptied
+     * title stays, as one whose hand-over failed does, so the next scan hands it over.
+     */
+    public function testAWaitingRelinkIsForgottenOnceAWalkReachedTheEndOfItsFolder(): void
+    {
+        [$artist, , $moves] = $this->artistSplitIntoAlbums();
+        $this->file($this->titleItem($artist, 9), self::ARTIST . '/cover.mp3');
+        $this->noteRelinks($moves, self::SINCE);
+
+        self::assertSame(0, self::assertSucceeded($this->handover()->forgetWaitingUnder(['/media/Videos'])));
+        self::assertCount(2, $this->owedRows(), 'No walk reached the albums\' folders.');
+        self::assertSame(2, self::assertSucceeded($this->handover()->forgetWaitingUnder([self::ARTIST])));
+        self::assertSame([], $this->owedRows());
+
+        $this->db()->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE file_path = '" . self::ARTIST . "/cover.mp3'");
+        $this->noteRelinks($moves, self::SINCE);
+        self::assertSame(0, self::assertSucceeded($this->handover()->forgetWaitingUnder([self::ARTIST])));
+        self::assertCount(2, $this->owedRows(), 'The emptied title\'s relinks wait for their hand-over.');
+    }
+
+    /**
+     * A scan killed after it relinked one album's tracks leaves its relinks, and the next scan
+     * relinks the other album and works them with its own: the emptied title hands its matches to
+     * both albums, each made by the scan that relinked to it, and its TMDB record to neither,
+     * because its files went to two titles across the two scans.
+     */
+    public function testTheRelinksOfAKilledScanAndOfTheNextAreHandedOverAsOne(): void
+    {
+        [$artist, [$first, $second], $moves] = $this->artistSplitIntoAlbums();
+        $this->db()->exec("UPDATE media_titles SET created_at = '" . self::SINCE . "' WHERE id = $first");
+        $this->db()->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, provider_language, chosen_at)
+            VALUES ($artist, 'lidarr', 'ja', '" . self::BEFORE . "')");
+        $this->providerRecord($artist, 5, 'tmdb');
+        [$artistItem] = array_keys($moves);
+        [$firstItem, $secondItem] = array_keys($moves[$artistItem]);
+        $this->noteRelinks([$artistItem => [$firstItem => 2]], self::SINCE);
+
+        self::assertSame(2, self::assertSucceeded($this->handOverRelinks([$artistItem => [$secondItem => 2]], self::NOW)));
+
+        self::assertSame(['lidarr:ja'], $this->column("SELECT first_source || ':' || provider_language FROM media_title_metadata_choices WHERE media_title_id = $first"));
+        self::assertSame(['lidarr:ja'], $this->column("SELECT first_source || ':' || provider_language FROM media_title_metadata_choices WHERE media_title_id = $second"));
+        self::assertSame([(string) $artist], $this->column('SELECT media_title_id FROM metadataprovider_titles'));
+        self::assertSame([], $this->owedRows());
+    }
+
+    /**
+     * A music library's title depth fix relinks every track to an item of its own, so the rows
+     * the hand-over settles are forgotten many to a statement, and the rows it did not settle stay.
+     */
+    public function testRelinksPastOneStatementAreForgottenAndTheRestStay(): void
+    {
+        for ($track = 1; $track <= 650; $track++) {
+            self::assertSucceeded($this->owed()->note($track, 10_000 + $track, self::SINCE));
+        }
+        $all = self::assertSucceeded($this->owed()->all());
+
+        self::assertSame(640, self::assertSucceeded($this->owed()->forget(array_slice($all, 0, 640))));
+
+        self::assertSame(['641>10641@' . self::SINCE . 'x1'], array_slice($this->owedRows(), 0, 1));
+        self::assertCount(10, $this->owedRows());
+    }
+
+    /** A hand-over with no relink written down does nothing. */
+    public function testNoRelinkWrittenDownHandsNothingOver(): void
+    {
+        self::assertSame(0, self::assertSucceeded($this->handover()->handOverOwed(self::NOW)));
     }
 
     /**
@@ -294,6 +409,49 @@ final class EmptiedTitleHandoverTest extends TestCase
         }
 
         return [$artist, $titles, $moves];
+    }
+
+    /**
+     * Writes the relinks down as the scan that started at `$since` writes them, a row per file,
+     * and hands over what they owe.
+     *
+     * @param array<int, array<int, int>> $moves
+     * @return Result<int>
+     */
+    private function handOverRelinks(array $moves, string $since): Result
+    {
+        $this->noteRelinks($moves, $since);
+
+        return $this->handover()->handOverOwed(self::NOW);
+    }
+
+    /** @param array<int, array<int, int>> $moves */
+    private function noteRelinks(array $moves, string $since): void
+    {
+        foreach ($moves as $fromItem => $toItems) {
+            foreach ($toItems as $toItem => $files) {
+                for ($file = 0; $file < $files; $file++) {
+                    self::assertSucceeded($this->owed()->note($fromItem, $toItem, $since));
+                }
+            }
+        }
+    }
+
+    /** @return list<string> The written-down relinks, as from item, to item, scan start, and files. */
+    private function owedRows(): array
+    {
+        return $this->column("SELECT from_item_id || '>' || to_item_id || '@' || scan_started_at || 'x' || files FROM runtime.scan_owed_handovers ORDER BY from_item_id, to_item_id, scan_started_at");
+    }
+
+    private function owed(): OwedHandoverRepository
+    {
+        return new OwedHandoverRepository($this->mainDatabase(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+    }
+
+    private function providerRecord(int $titleId, int $connectionId, string $service): void
+    {
+        $this->db()->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, fetched_at, created_at, updated_at)
+            VALUES ($titleId, $connectionId, '$service', '4242', 'user', 'Matched', '" . self::BEFORE . "', '" . self::BEFORE . "', '" . self::BEFORE . "')");
     }
 
     private function title(string $path, string $at): int
@@ -351,6 +509,7 @@ final class EmptiedTitleHandoverTest extends TestCase
             new TitleFoldRepository($main, $logger, $factory),
             new MediaWriteTransaction($main, $logger, $factory),
             new TitleTagPushEnqueuer($main, $logger, $factory, new TitleTagOwedPushRepository($main, $logger, $factory)),
+            new OwedHandoverRepository($main, $logger, $factory),
             $logger,
         );
     }

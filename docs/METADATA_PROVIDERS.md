@@ -1956,6 +1956,9 @@ producers, the roles Plex writes.
   writes no credit row. The title shows the cast of its main provider, the provider connection in use
   that comes first in the title's order: the source a person chose to go first for the title, then
   Metadata Priority, which puts TheTVDB ahead of TMDB in the shipped order, then the lowest connection.
+  A provider type a saved Metadata Priority lacks, as an order saved before the type was added does,
+  takes the place the merge gives it, right after the last listed source the catalog ranks ahead of
+  it, so the cast and the merge agree on the order without the order being saved again.
   That is the provider whose name and poster the title shows. A title whose main provider has no cast
   shows the cast of the next provider in that order that has one, because TheTVDB knows no cast of
   many films whose cast TMDB knows, and the title would otherwise show nobody while Tabularr holds a

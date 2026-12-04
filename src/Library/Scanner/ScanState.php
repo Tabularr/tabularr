@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Utils\DbClock;
 use App\Library\Extensions\FileTypeService;
 use App\Library\Models\ScanStats;
 use App\Library\ValueObjects\LostRootReason;
@@ -51,12 +52,11 @@ final class ScanState
     private array $relinkedFromItemIds = [];
 
     /**
-     * The files each relink took from one item to another, which tell
-     * {@see \App\Library\Identity\EmptiedTitleHandover} where an emptied title's files went.
-     *
-     * @var array<int, array<int, int>> from item => to item => files
+     * When the scan this state belongs to started, in the database's clock, so a relink writes
+     * down which scan moved the file and the hand-over knows which titles that scan made. A walk
+     * taken in during the scan carries the start of the scan it joins.
      */
-    private array $relinkedItemMoves = [];
+    private readonly string $scanStartedAt;
 
     /** @var array<string, int> title_path => media_title_id, committed titles only */
     private array $titleIdByPath = [];
@@ -143,11 +143,19 @@ final class ScanState
 
     /**
      * @param array<string, int> $initialMissingPathMap
+     * @param ?string $scanStartedAt When the scan started, or now when it starts with this state.
      */
-    public function __construct(array $initialMissingPathMap = [])
+    public function __construct(array $initialMissingPathMap = [], ?string $scanStartedAt = null)
     {
         $this->stats = new ScanStats();
         $this->missingPathMap = $initialMissingPathMap;
+        $this->scanStartedAt = $scanStartedAt ?? DbClock::now();
+    }
+
+    /** When the scan this state belongs to started, in the database's clock. */
+    public function scanStartedAt(): string
+    {
+        return $this->scanStartedAt;
     }
 
     // Stats delegation.
@@ -341,27 +349,6 @@ final class ScanState
     public function getRelinkedFromItemIds(): array
     {
         return array_keys($this->relinkedFromItemIds);
-    }
-
-    /**
-     * Notes that a relink moved a file from item `$fromItemId` to item `$toItemId`, as a new
-     * title depth does, so the title the file left can hand its matches to the title it joined.
-     */
-    public function noteRelinkedItemMove(int $fromItemId, int $toItemId): void
-    {
-        if ($fromItemId > 0 && $toItemId > 0 && $fromItemId !== $toItemId) {
-            $this->relinkedItemMoves[$fromItemId][$toItemId] = ($this->relinkedItemMoves[$fromItemId][$toItemId] ?? 0) + 1;
-        }
-    }
-
-    /**
-     * The files this scan's relinks moved from each item to each other one.
-     *
-     * @return array<int, array<int, int>>
-     */
-    public function getRelinkedItemMoves(): array
-    {
-        return $this->relinkedItemMoves;
     }
 
     public function recordTitlesLeftWithoutFiles(int $titles): void
@@ -935,11 +922,6 @@ final class ScanState
         foreach ($delta->moveDestinations as $source => $destinations) {
             foreach ($destinations as $destination => $count) {
                 $this->moveDestinations[$source][$destination] = ($this->moveDestinations[$source][$destination] ?? 0) + $count;
-            }
-        }
-        foreach ($delta->relinkedItemMoves as $fromItem => $toItems) {
-            foreach ($toItems as $toItem => $count) {
-                $this->relinkedItemMoves[$fromItem][$toItem] = ($this->relinkedItemMoves[$fromItem][$toItem] ?? 0) + $count;
             }
         }
         foreach ($delta->mediaLeft as $source => $isMedia) {

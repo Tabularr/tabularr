@@ -43,6 +43,7 @@ use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MovedTitleClaims;
+use App\Library\Identity\OwedHandoverRepository;
 use App\Library\Identity\TitleMakingFileRule;
 use App\Library\Identity\UntitledFileAdopter;
 use App\Library\Libraries\LibraryFirstScans;
@@ -190,6 +191,7 @@ class ScannedFilePipeline
         private readonly ?LibraryFirstScans $firstScans = null,
         private readonly ?SubtitleChecks $subtitleChecks = null,
         private readonly ?EmbeddedTrackChecks $embeddedTrackChecks = null,
+        private readonly ?OwedHandoverRepository $owedHandovers = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -233,6 +235,8 @@ class ScannedFilePipeline
      *
      * @param ScanStart $start Who started the walk, which decides what its missing files are
      *        judged with. See {@see MissingFilesGuard}.
+     * @param ?string $scanStartedAt When the scan this walk belongs to started, which its relinks
+     *        write down for the hand-over of an emptied title's matches, or the walk's own start.
      * @return array{ScanState, array<int, string>, array<int, string>} [state, cleanupDirs, cleanupFiles]
      */
     public function reconcile(
@@ -241,6 +245,7 @@ class ScannedFilePipeline
         ScanScope            $scope,
         bool                 $reparseAbsoluteNumbers = false,
         ScanStart            $start = ScanStart::Automatic,
+        ?string              $scanStartedAt = null,
     ): array {
         $walkBegan = DbClock::now();
         $this->rowUpdatePublisher = $rowUpdatePublisher;
@@ -328,7 +333,7 @@ class ScannedFilePipeline
         /** @var array<string, true> $derivedCleanupDirectories */
         $derivedCleanupDirectories = [];
 
-        $state = new ScanState();
+        $state = new ScanState([], $scanStartedAt ?? $walkBegan);
         $edgeHashFills = $this->edgeHashFillPassFactory->create();
         // Null while no library path reads its NFO files, and then the walk notes none.
         $nfoWalk = $this->nfoWalkFactory?->create();
@@ -1566,11 +1571,18 @@ class ScannedFilePipeline
         $leftItem = $this->mediaFileRepository->findItemIdOfFile($oldMediaFileId)->log($this->resultHandler, __METHOD__);
 
         // Only media_item_id is updated, because the classifier has already verified that
-        // file_size and file_mtime match the live row.
-        $relinkResult = $this->mediaFileLifecycleRepository->relinkMediaFileItem(
-            $oldMediaFileId,
-            $targetMediaItemId,
-        );
+        // file_size and file_mtime match the live row. A relink that takes the file to another
+        // item writes the pair down in the same transaction, so the hand-over of an emptied
+        // title's matches finds it even when this scan is killed before it. See EmptiedTitleHandover.
+        $fromItem = $leftItem->isSuccess() ? $leftItem->getValue() : null;
+        $relinkResult = $this->mediaWriteTransaction->run(function () use ($oldMediaFileId, $targetMediaItemId, $fromItem, $state): Result {
+            $relinked = $this->mediaFileLifecycleRepository->relinkMediaFileItem($oldMediaFileId, $targetMediaItemId);
+            if ($relinked->isFailure() || $this->owedHandovers === null || $fromItem === null || $fromItem === $targetMediaItemId) {
+                return $relinked;
+            }
+
+            return $this->owedHandovers->note($fromItem, $targetMediaItemId, $state->scanStartedAt());
+        }) ?? Result::databaseFailure('The relink transaction returned nothing.');
 
         if ($relinkResult->isFailure()) {
             $this->logger->error('Relink failed: ' . $relinkResult->getMessage(), LogChannel::LIBRARY_SCAN);
@@ -1581,9 +1593,8 @@ class ScannedFilePipeline
         $state->queueLiveInsert($oldMediaFileId);
         $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
         $state->incrementRelinked();
-        if ($leftItem->isSuccess() && $leftItem->getValue() !== null && $leftItem->getValue() !== $targetMediaItemId) {
-            $state->noteRelinkedFromItem($leftItem->getValue());
-            $state->noteRelinkedItemMove($leftItem->getValue(), $targetMediaItemId);
+        if ($fromItem !== null && $fromItem !== $targetMediaItemId) {
+            $state->noteRelinkedFromItem($fromItem);
         }
 
         $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);

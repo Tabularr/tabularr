@@ -12,6 +12,7 @@ use App\Core\Utils\DurationWords;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Identity\EmptiedTitleHandover;
 use App\Library\ValueObjects\ScanScope;
 use App\Library\ValueObjects\ScanStart;
 use App\Nfo\Scan\NfoReadPass;
@@ -42,6 +43,7 @@ final readonly class ScanChangeAbsorber
         private LoggerInterface             $logger,
         private ResultHandler               $resultHandler,
         private ?NfoReadPass                $nfoReadPass = null,
+        private ?EmptiedTitleHandover       $emptiedTitleHandover = null,
     ) {}
 
     /**
@@ -110,6 +112,7 @@ final readonly class ScanChangeAbsorber
             $scope,
             // Nobody asked for these folders, whoever started the scan.
             start: ScanStart::Automatic,
+            scanStartedAt: $state->scanStartedAt(),
         );
         $this->companionItemReclaimer->reclaim($delta->getChangedTitlePaths())
             ->log($this->resultHandler, __METHOD__);
@@ -132,6 +135,11 @@ final readonly class ScanChangeAbsorber
             $state->stats()->recordMediaInfoGoneRewalked();
         }
         $newPending = $state->takeInChangesFrom($delta);
+        // The scan handed over the matches of the titles its own relinks emptied before this
+        // walk, so the titles this walk's relinks emptied are handed over now, before the
+        // connections read the new titles. See EmptiedTitleHandover.
+        $this->emptiedTitleHandover?->handOverOwed(DbClock::now())
+            ->log($this->resultHandler, __METHOD__);
 
         $walked = self::walkedFolders($folders, $scope, $delta);
         $walkedQueued = array_values(array_filter(

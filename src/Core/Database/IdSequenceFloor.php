@@ -59,6 +59,9 @@ final class IdSequenceFloor
             'mediaserver_owed_reads'           => ['media_file_id'],
             'media_subtitle_requests'          => ['media_file_id'],
         ],
+        'media_items' => [
+            'scan_owed_handovers' => ['from_item_id', 'to_item_id'],
+        ],
         'media_new_subtitles' => [
             'media_subtitle_requests'      => ['new_subtitle_id'],
             'media_subtitle_download_asks' => ['new_subtitle_id'],

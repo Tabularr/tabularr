@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Identity;
 
+use App\Config\AppSettingsRepository;
+use App\Config\Model\MetadataSource;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
+use App\Core\Utils\ResultHandler;
+use App\Library\Merge\MetadataSourcePrecedence;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MediaServerSatelliteDatabase;
 
@@ -245,6 +251,46 @@ final class PeopleRepositoryProviderCreditsTest extends TestCase
         $this->db()->exec('UPDATE connections SET enabled = 0 WHERE id = 9');
         self::assertSame([['Bryan Cranston', 'Walter White']], $this->shown(1), 'TMDB is off, so TheTVDB gives the cast.');
         self::assertSame([['Bryan Cranston', 'Walter White']], $this->shownAcrossTitles(1));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function storedPriorities(): iterable
+    {
+        yield 'TheTVDB not listed, TMDB first' => ['["themoviedb","servarr","nfo","plex"]'];
+        yield 'TheTVDB not listed, nothing ahead of it listed' => ['["mediainfo","themoviedb"]'];
+        yield 'TMDB not listed, after TheTVDB' => ['["servarr","nfo","plex","thetvdb","mediainfo"]'];
+        yield 'TMDB not listed, TheTVDB first' => ['["thetvdb","servarr"]'];
+        yield 'neither listed' => ['["servarr","nfo","plex","jellyfin","emby","mediainfo"]'];
+        yield 'both listed, TMDB first' => ['["servarr","themoviedb","nfo","plex","thetvdb"]'];
+        yield 'both listed, TheTVDB first' => ['["plex","thetvdb","servarr","themoviedb"]'];
+    }
+
+    /**
+     * The main provider of a title's cast is the first provider in Metadata Priority as the merge
+     * completes it, also when the stored order lacks a provider type, as an order saved before a
+     * provider type was added does: the missing type goes right after the last listed source the
+     * catalog ranks ahead of it, or last when none is listed, so the cast comes from the provider
+     * whose name and poster the title shows.
+     */
+    #[DataProvider('storedPriorities')]
+    public function testTheMainProviderIsTheFirstProviderInMetadataPriorityAsTheMergeCompletesIt(string $stored): void
+    {
+        $this->db()->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (9, 'tmdb-9', 'TMDB', 'themoviedb', 1), (10, 'tvdb-10', 'TVDB', 'thetvdb', 1)");
+        self::ok($this->people()->replaceProviderTitlePeople(1, 9, [self::credit('Anna Gunn', 'actor', 'Skyler White')], self::NOW));
+        self::ok($this->people()->replaceProviderTitlePeople(1, 10, [self::credit('Bryan Cranston', 'actor', 'Walter White')], self::NOW));
+        $this->db()->exec("DELETE FROM app_settings WHERE setting_key = 'metadata.source_precedence'");
+        $this->db()->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('metadata.source_precedence', '" . $stored . "')");
+
+        $settings = self::createStub(AppSettingsRepository::class);
+        $settings->method('getByKey')->willReturn(Result::successWithArray(['value' => Json::decodeArrayOrEmpty($stored)]));
+        $first = array_values(array_filter(
+            (new MetadataSourcePrecedence($settings, self::createStub(ResultHandler::class)))->resolve(),
+            static fn(MetadataSource $source): bool => $source->isMetadataProvider(),
+        ))[0]->value;
+        $expected = $first === 'themoviedb' ? [['Anna Gunn', 'Skyler White']] : [['Bryan Cranston', 'Walter White']];
+
+        self::assertSame($expected, $this->shown(1), 'The merge puts ' . $first . ' first.');
+        self::assertSame($expected, $this->shownAcrossTitles(1));
     }
 
     public function testTheTitlesWithAnotherSourcesCreditAreFound(): void
