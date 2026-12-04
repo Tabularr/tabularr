@@ -132,7 +132,7 @@ $releases = $view->releases;
                     <li>Not Found lists the titles no source knows yet</li>
                 </ul>
             </div>
-            <?= $shots->frameHtml('review-matches', 'Metadata Matches with Tom and Jerry under To Decide, its three close candidates, and what the first candidate's score is made of') ?>
+            <?= $shots->frameHtml('review-matches', 'Metadata Matches with Tom and Jerry under To Decide, its three close candidates, and what the score of the first candidate is made of') ?>
         </div>
         <div class="row-pair">
             <div class="feat"><?= $shots->frameHtml('episode-orders', 'The Episode Orders card of Slam Dunk, an anime whose sources number its episodes differently, with how many of its episodes each TMDB order holds') ?><h3>Episode orders side by side</h3><p>Episode Orders lists each series whose sources number its episodes differently, and how many of its episodes have another number.</p></div>
