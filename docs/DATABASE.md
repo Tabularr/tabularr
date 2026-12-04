@@ -307,7 +307,7 @@ one attempt per start makes it. DATABASE_RESTORE.md covers the swap.
 | Work | When | Why then |
 |---|---|---|
 | Row pruning | Daily, [Prune History and Logs](../site/content/manual/system-tasks/prune-history-and-logs.md) | Bounded deletes by age, with the history rules in TASK_ENGINE.md |
-| `ANALYZE`, one table at a time | Daily, after an optimize, and during a scan for a table it outgrew or whose statistics describe a filled column as empty | The planner's statistics never refresh by themselves |
+| `ANALYZE`, one table at a time | Daily, after an optimize, after an upgrade for a table with no statistics or an index without them, and during a scan for a table it outgrew or whose statistics describe a filled column as empty | The planner's statistics never refresh by themselves |
 | `VACUUM` | Every Monday at 00:30, and from Settings → Database | It holds an exclusive lock on the whole file, so it never follows a scan, a purge, or a library change |
 
 A migration that rebuilds a table leaves the old pages on the freelist, and only a `VACUUM`
