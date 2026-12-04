@@ -600,7 +600,7 @@ function addressButton(server, address, chosen) {
     button.className = "connection-sign-in__address";
     button.setAttribute("aria-pressed", chosen ? "true" : "false");
     const where = address.address + ":" + address.port;
-    button.title = where;
+    button.dataset.tooltip = where;
     const place = document.createElement("span");
     place.className = "connection-sign-in__address-where";
     place.textContent = where;

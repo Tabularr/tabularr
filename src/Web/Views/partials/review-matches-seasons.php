@@ -78,7 +78,7 @@ $tvdbUntil = EpisodeOrderLine::offeredUntil(isset($dateFormatter) && $dateFormat
                         <?php if ($menuId !== ''): ?>
                             <button type="button" class="pm-seasons__label pm-seasons__pick pm-seasons__pick--menu" aria-haspopup="menu" aria-expanded="false" aria-controls="<?= ViewEscape::escape($menuId) ?>" data-action="review-matches.order-menu"><span class="pm-seasons__pick-name"><?= ViewEscape::escape($line['label']) ?></span><?= Icon::OpensMenu->html('pm-seasons__caret') ?></button>
                         <?php elseif ($wish !== '' && $seasonTitleId > 0): ?>
-                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>" title="<?= ViewEscape::escape('Opens Set Episode Order in Plex with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::escape($line['label']) ?></button>
+                            <button type="button" class="pm-seasons__label pm-seasons__pick" data-action="set-episode-order.open-dialog" data-set-order-mode="set" data-set-order-titles="<?= (int) $seasonTitleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>" data-tooltip="<?= ViewEscape::escape('Opens Set Episode Order in Plex with ' . $line['label'] . ' chosen') ?>"><?= ViewEscape::escape($line['label']) ?></button>
                         <?php else: ?>
                             <span class="pm-seasons__label"><?= ViewEscape::escape($line['label']) ?></span>
                         <?php endif; ?>

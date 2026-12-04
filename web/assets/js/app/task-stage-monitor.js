@@ -2,6 +2,7 @@ import {parsePayload} from "app/json-payload";
 import {formatCount} from "app/count-formatter";
 import {iconClasses} from "app/icons";
 import {addMercureTopicsFromUrl, isMercureLive, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
+import {setValueTitle} from "app/value-title";
 
 /**
  * The task monitor's stage body. It exports `initTaskStageMonitor`, `applyStageSnapshot` and
@@ -232,7 +233,7 @@ function buildRow(raw) {
     const label = document.createElement("span");
     label.className = "tms-stage-label";
     label.textContent = String(raw.label || key);
-    label.title = label.textContent;
+    setValueTitle(label, label.textContent);
 
     const detail = document.createElement("span");
     detail.className = "tms-stage-detail";
@@ -352,7 +353,7 @@ export function applyStageSnapshot(payload) {
             detail.textContent = text;
             // The column ellipsizes, so the full text stays reachable as a tooltip. It
             // mirrors the server-rendered first paint.
-            detail.setAttribute("title", text);
+            setValueTitle(detail, text);
         }
 
         const elapsed = row.querySelector("[data-stage-elapsed]");
@@ -428,13 +429,13 @@ function freezeStoppedRows() {
         const detail = row.querySelector("[data-stage-detail]");
         if (detail && detail.textContent === "working…") {
             detail.textContent = wordFor("active");
-            detail.setAttribute("title", detail.textContent);
+            setValueTitle(detail, detail.textContent);
         }
     });
     document.querySelectorAll("[data-stage-key].is-pending [data-stage-detail]").forEach((detail) => {
         if (detail.textContent === "waiting") {
             detail.textContent = wordFor("pending");
-            detail.setAttribute("title", detail.textContent);
+            setValueTitle(detail, detail.textContent);
         }
     });
 }

@@ -241,7 +241,7 @@ function sbRenderColorTrigger(ruleId, target, currentColor, filled, hasIcon = tr
     return `<button class="btn btn--icon color-trigger" type="button"
         data-rule-id="${ruleIdSafe}" data-action="toggle-color-popover"
         data-color-target="${escapeHtml(target)}"
-        title="${escapeHtml(title)}"${waits ? ` aria-label="${escapeHtml(title)}" aria-disabled="true"` : ""}>${symbolHtml}</button>`;
+        data-tooltip="${escapeHtml(title)}"${waits ? ` aria-label="${escapeHtml(title)}" aria-disabled="true"` : ""}>${symbolHtml}</button>`;
 }
 
 /**
@@ -290,7 +290,7 @@ function sbRenderPillTrigger(ruleId, decoration) {
     const title = sbPillTitle(decoration);
     return `<button class="btn btn--icon color-trigger style-builder-pill-trigger" type="button"
         data-rule-id="${escapeHtml(ruleId)}" data-action="toggle-color-popover"
-        data-color-target="fillColor" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
+        data-color-target="fillColor" data-tooltip="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
         <span class="style-builder-pill-swatch${borderColor === "" ? "" : " has-border"}"
             style="${escapeHtml(style)}" aria-hidden="true"></span>
     </button>`;
@@ -302,7 +302,7 @@ function sbRenderDisplayTrigger(style) {
     const title = fits ? "Show as" : "Show As works only on columns that hold numbers";
     return `<button class="btn btn--icon style-builder-display-trigger${style.decoration.display ? " is-selected" : ""}" type="button"
         data-rule-id="${escapeHtml(style.id)}" data-action="open-display" aria-haspopup="dialog" aria-expanded="false"
-        title="${title}" aria-label="${title}"${fits ? "" : " disabled"}><span class="style-builder-display-glyph">${iconHtml("style-display")}</span></button>`;
+        data-tooltip="${title}" aria-label="${title}"${fits ? "" : " disabled"}><span class="style-builder-display-glyph">${iconHtml("style-display")}</span></button>`;
 }
 
 /** Names the two independent colors shown by the pill button. */
@@ -331,7 +331,7 @@ function sbRenderIconTrigger(ruleId, currentIcon, currentIconColor) {
         ? STYLE_ICON_EMPTY_PREVIEW
         : sbRenderStyleDecorationIcon(currentIcon);
     return `<button class="btn btn--icon style-builder-icon-trigger${selected}" type="button"
-        data-rule-id="${escapeHtml(ruleId)}" data-action="open-icon" title="Choose icon" aria-label="${currentIcon === "" ? "Choose icon" : "Change icon"}" aria-haspopup="dialog" aria-expanded="false"${colorStyle}>
+        data-rule-id="${escapeHtml(ruleId)}" data-action="open-icon" data-tooltip="Choose icon" aria-label="${currentIcon === "" ? "Choose icon" : "Change icon"}" aria-haspopup="dialog" aria-expanded="false"${colorStyle}>
         <span class="icon-picker-trigger-preview${currentIcon === "" ? " is-empty" : ""}" data-icon-picker-preview><span class="style-builder-icon-glyph">${preview}</span></span>
     </button>`;
 }
@@ -443,10 +443,10 @@ function sbRenderStyleRow(style, idx, list) {
 
     return `<div class="style-builder-row shared-builder-row" data-rule-id="${ruleIdSafe}">
         <div class="shared-builder-row-ctl">
-            <label class="shared-builder-enabled-label" title="Enable/disable style">
+            <label class="shared-builder-enabled-label" data-tooltip="Enable/disable style">
                 <input class="shared-builder-enabled-check" type="checkbox" data-rule-id="${ruleIdSafe}" data-action="toggle-enabled"${style.enabled !== false ? " checked" : ""}>
             </label>
-            <button class="shared-builder-drag-handle" type="button" title="Drag to reorder" aria-label="Drag to reorder" tabindex="-1" draggable="true">⣿</button>
+            <button class="shared-builder-drag-handle" type="button" data-tooltip="Drag to reorder" aria-label="Drag to reorder" tabindex="-1" draggable="true">⣿</button>
             <span class="shared-builder-row-num">${idx + 1}</span>
         </div>
         <div class="style-builder-columns" data-role="columns">${sbColumnsButtonHtml(style)}</div>
@@ -464,16 +464,16 @@ function sbRenderStyleRow(style, idx, list) {
             ${sbRenderDisplayTrigger(style)}
             ${sbRenderColorTrigger(style.id, "textColor", style.decoration.textColor, style.decoration.fillColor !== "")}
             <button class="btn btn--icon style-builder-icon-only-trigger${iconOnly ? " is-selected" : ""}" type="button"
-                data-rule-id="${ruleIdSafe}" data-action="toggle-icon-only" title="Icon only" aria-label="Icon only"
+                data-rule-id="${ruleIdSafe}" data-action="toggle-icon-only" data-tooltip="Icon only" aria-label="Icon only"
                 aria-pressed="${iconOnly}"${style.decoration.icon === "" ? " disabled" : ""}>
                 ${iconHtml("style-icon-only")}
             </button>
         </div>
         <div class="${previewClass(style)}" data-preview-rule="${ruleIdSafe}">${sbRenderStyleDecorationPreview(style)}</div>
         <div class="shared-builder-row-actions">
-            <button class="shared-builder-row-action shared-builder-row-remove" type="button" title="Remove style" data-action="remove-style" data-rule-id="${ruleIdSafe}">−</button>
-            <button class="shared-builder-row-action shared-builder-row-duplicate" type="button" title="Duplicate style" data-action="duplicate-style" data-rule-id="${ruleIdSafe}">◻</button>
-            <button class="shared-builder-row-action shared-builder-row-add" type="button" title="Add style" data-action="add-style-after" data-rule-id="${ruleIdSafe}">+</button>
+            <button class="shared-builder-row-action shared-builder-row-remove" type="button" data-tooltip="Remove style" data-action="remove-style" data-rule-id="${ruleIdSafe}">−</button>
+            <button class="shared-builder-row-action shared-builder-row-duplicate" type="button" data-tooltip="Duplicate style" data-action="duplicate-style" data-rule-id="${ruleIdSafe}">◻</button>
+            <button class="shared-builder-row-action shared-builder-row-add" type="button" data-tooltip="Add style" data-action="add-style-after" data-rule-id="${ruleIdSafe}">+</button>
         </div>
         ${isWhenOpen ? whenPanelHtml(style) : ""}
     </div>`;
@@ -575,7 +575,7 @@ function sbRenderStyleDecorationPreview(style, text = "Value") {
     const fillAttr = fillColor !== "" ? ' data-style-fill="true"' : "";
     const iconHtml = renderedIcon === "" ? "" : `<span class="style-deco-icon-wrap">${renderedIcon}</span>`;
     const textHtml = iconOnly ? "" : iconHtml === "" ? sample : `<span class="style-deco-text">${sample}</span>`;
-    const iconOnlyAttrs = iconOnly ? ` data-style-icon-only="true" title="${value}" aria-label="${value}" role="img"` : "";
+    const iconOnlyAttrs = iconOnly ? ` data-style-icon-only="true" data-tooltip="${value}" aria-label="${value}" role="img"` : "";
     return `<span class="style-deco" style="${escapeHtml(styleParts.join(";"))}"${borderAttr}${fillAttr}${iconOnlyAttrs}>`
         + iconHtml
         + textHtml
@@ -1029,7 +1029,7 @@ function colorPopoverFor(row) {
             <div class="color-options"></div>
             <div class="color-hex-row">
                 <input class="color-hex-input" type="text" placeholder="Color" aria-label="Color name or hex value" autocomplete="off" spellcheck="false">
-                <button class="btn color-reset" type="button" data-action="reset-color" title="Reset to default color">&times;</button>
+                <button class="btn color-reset" type="button" data-action="reset-color" data-tooltip="Reset to default color">&times;</button>
             </div>`;
         bindColorPopover(popover);
     }
@@ -1306,7 +1306,7 @@ function updateColorTrigger(row, ruleId, target, color) {
         }
     }
 
-    trigger.title = sbColorTriggerTitle(target, color, (styleOf(ruleId)?.decoration.fillColor || "") !== "");
+    trigger.dataset.tooltip = sbColorTriggerTitle(target, color, (styleOf(ruleId)?.decoration.fillColor || "") !== "");
     if (target === "iconColor") {
         syncIconColorTrigger(row, styleOf(ruleId));
     }
@@ -1335,7 +1335,7 @@ function updatePillTrigger(row, ruleId) {
     swatch.classList.toggle("has-border", borderColor !== "");
     trigger.closest(".style-builder-deco-group")?.classList.toggle("is-filled", fillColor !== "");
     const title = sbPillTitle(style.decoration);
-    trigger.title = title;
+    trigger.dataset.tooltip = title;
     trigger.setAttribute("aria-label", title);
 }
 

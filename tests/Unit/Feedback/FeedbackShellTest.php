@@ -95,7 +95,7 @@ final class FeedbackShellTest extends FeedbackSiteTestCase
     public function testATreeHoldsTheFormAndNothingThatDrawsOrBuilds(): void
     {
         $files = (new FeedbackTree(self::ROOT))->files();
-        foreach (['public/index.php', 'public/.htaccess', 'public/.user.ini', 'public/assets/site.css', 'public/assets/feedback.js', 'src/FeedbackApp.php', 'src/Limits/Ledger.php', 'src/Store/MariaDbMessageStore.php', 'site/templates/layout.php', 'templates/form.php', 'bin/check-host.php', 'bin/hourly.php', 'bin/nightly.php', 'database/001-messages.sql'] as $path) {
+        foreach (['public/index.php', 'public/.htaccess', 'public/.user.ini', 'public/assets/site.css', 'public/assets/feedback.js', 'src/FeedbackApp.php', 'src/Limits/Ledger.php', 'src/Store/MariaDbMessageStore.php', 'site/templates/layout.php', 'templates/form.php', 'bin/check-host.php', 'bin/hourly.php', 'bin/nightly.php', 'database/001-messages.sql', 'src/Mail/SmtpMailSender.php', 'site/src/Mail/Mailbox.php'] as $path) {
             self::assertArrayHasKey($path, $files);
         }
         foreach ($files as $path => $source) {

@@ -423,7 +423,7 @@ final class UploadWebsiteTest extends TestCase
     #[DataProvider('switchModes')]
     public function testTheFeedbackHostCheckRunsBeforeEverySwitch(string $mode): void
     {
-        $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => ['mbstring' => true, 'pdo_mysql' => true], 'mail' => true]), 'error' => '']];
+        $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => ['mbstring' => true, 'openssl' => true, 'pdo_mysql' => true]]), 'error' => '']];
         [$config, $log] = $this->fakeHost(UploadSite::Feedback, settings: ['switch' => $mode], facts: "folder: there\naccounts: config there\n", check: "FAIL  The tables are version 0 and this upload needs 1.\n");
         $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
 
@@ -446,13 +446,34 @@ final class UploadWebsiteTest extends TestCase
     }
 
     /**
+     * The feedback website sends its notice to the mail server over TLS, so a host whose PHP lacks openssl
+     * is refused before its check runs, and the function mail is no longer asked for.
+     */
+    public function testTheFeedbackWebsiteNeedsOpensslAndNotTheFunctionMail(): void
+    {
+        $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => ['mbstring' => true, 'pdo_mysql' => true]]), 'error' => '']];
+        [$config, $log] = $this->fakeHost(UploadSite::Feedback, facts: "folder: there\naccounts: config there\n");
+        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
+
+        ob_start();
+        $code = $run->switch();
+        ob_end_clean();
+
+        $sent = (string) file_get_contents($log);
+        self::assertSame(1, $code, $sent);
+        self::assertStringNotContainsString('bin/check-host.php', $sent, 'A host whose PHP lacks openssl was checked as if it could send the notice.');
+        self::assertStringNotContainsString('sh -s -- switch', $sent);
+        self::assertStringNotContainsString('function_exists(\'mail\')', (string) file_get_contents(self::REPOSITORY . '/tools/upload-website-remote.sh'));
+    }
+
+    /**
      * The preset website's host check runs before each switch too, by links or by renames, and reads the
      * live website's folder, because an upload that goes live by renames holds no `private/` of its own.
      */
     #[DataProvider('switchModes')]
     public function testThePresetHostCheckRunsBeforeEverySwitch(string $mode): void
     {
-        $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => array_fill_keys(HostCheck::EXTENSIONS, true), 'mail' => true]), 'error' => '']];
+        $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => array_fill_keys(HostCheck::EXTENSIONS, true)]), 'error' => '']];
         [$config, $log] = $this->fakeHost(UploadSite::Presets, settings: ['switch' => $mode], facts: "folder: there\naccounts: config there\n", check: "FAIL  The tables are version 6 and this upload needs 7.\n");
         $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
 
@@ -719,7 +740,7 @@ final class UploadWebsiteTest extends TestCase
         $live   = $this->answers(['tabularr-php-' => static function () use (&$probes): array {
             return ++$probes < 3
                 ? ['status' => 404, 'headers' => [], 'body' => '', 'error' => '']
-                : ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => ['mbstring' => true], 'mail' => true]), 'error' => ''];
+                : ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => ['mbstring' => true]]), 'error' => ''];
         }]);
         $slept = [];
         $run   = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $live, static function (int $seconds) use (&$slept): void {
@@ -837,7 +858,7 @@ final class UploadWebsiteTest extends TestCase
      */
     private function switchToPreview(string $preview, array $options): array
     {
-        $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => array_fill_keys(HostCheck::EXTENSIONS, true), 'mail' => true]), 'error' => '']];
+        $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => array_fill_keys(HostCheck::EXTENSIONS, true)]), 'error' => '']];
         [$config, $log] = $this->fakeHost(UploadSite::Presets, "live: 20261201T000000Z-a\nupload: {$preview} newer preview\n", facts: "folder: there\naccounts: config there\n", verify: "verified: x\npreview: yes\n");
         $run = new UploadRun($config, self::REPOSITORY, $options, 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
         ob_start();

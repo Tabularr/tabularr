@@ -12,6 +12,7 @@ use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileNameText;
 use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\OptionLines;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -85,7 +86,7 @@ $conflicts = ['replace' => 'Replace', 'keep_both' => 'Keep Both', 'skip' => 'Ski
                         <?php if ($row['converted']): ?><div class="sm-upload-evidence"><?= Badge::html('Converted to SRT', BadgeTone::Muted, small: true) ?></div><?php endif; ?>
                     </td>
                     <td class="sm-arrow" aria-hidden="true"><?= Icon::Forward->html() ?></td>
-                    <td><span class="sm-fn" title="<?= ViewEscape::escape($row['targetName']) ?>"><?= FileNameText::html($row['shownName']['stem']) ?><wbr><span class="sm-c"><?= FileNameText::html($row['shownName']['suffix']) ?></span></span>
+                    <td><span class="sm-fn"<?= ValueTitle::attribute($row['targetName']) ?>><?= FileNameText::html($row['shownName']['stem']) ?><wbr><span class="sm-c"><?= FileNameText::html($row['shownName']['suffix']) ?></span></span>
                         <?php if ($row['taken']): ?>
                             <div class="sm-warn-line"><?= Icon::StatusWarning->html() ?> A file with this name exists.
                                 <?php if ($row['conflict'] === ''): ?><?= Badge::html('Decide', BadgeTone::Warning, small: true) ?><?php endif; ?>

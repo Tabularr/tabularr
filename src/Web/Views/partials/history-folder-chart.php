@@ -8,6 +8,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\GrowthChart;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -96,7 +97,7 @@ $crumbCount = count($crumbSegments);
 ?>
     <div class="history-file-head">
         <?php // Tooltip only: the crumbs are the last 4 segments, below any mount root.?>
-        <div class="history-file-crumb" title="<?= ViewEscape::escape($showPath($displayPath)); ?>">
+        <div class="history-file-crumb"<?= ValueTitle::attribute($showPath($displayPath)) ?>>
             <i class="<?= Icon::FolderOpen->classes() ?>" aria-hidden="true"></i>
             <?php if ($crumbCount === 0): ?>
                 <span class="history-crumb-part history-crumb-part--current">Folder history</span>
@@ -163,7 +164,7 @@ $crumbCount = count($crumbSegments);
                         <button class="segmented-control__item<?= $isActive ? ' is-active' : ''; ?>"
                                 type="button"
                                 aria-pressed="<?= $isActive ? 'true' : 'false'; ?>"
-                                title="<?= ViewEscape::escape((string) ($option['title'] ?? '')); ?>"
+                                data-tooltip="<?= ViewEscape::escape((string) ($option['title'] ?? '')) ?>"
                                 hx-get="/partials/history/folder?path=<?= rawurlencode($path); ?>&granularity=<?= rawurlencode($granularity); ?>&basis=<?= rawurlencode($value); ?>"
                                 hx-target="#history-modal-body"
                                 hx-swap="innerHTML"
@@ -202,8 +203,8 @@ $crumbCount = count($crumbSegments);
                     <td><?= ViewEscape::escape((string) ($bucket['label'] ?? '—')); ?></td>
                     <td class="data-table__num"><?= ViewEscape::escape(CountFormatter::format((int) ($bucket['file_count'] ?? 0))); ?></td>
                     <td class="data-table__num"><?= ViewEscape::escape((string) ($bucket['total_size_label'] ?? '0 B')); ?></td>
-                    <td class="data-table__num" title="<?= ViewEscape::escape((string) ($bucket['added_title'] ?? '')); ?>"><?= ViewEscape::escape((string) ($bucket['added_label'] ?? '—')); ?></td>
-                    <td class="data-table__num" title="<?= ViewEscape::escape((string) ($bucket['removed_title'] ?? '')); ?>"><?= ViewEscape::escape((string) ($bucket['removed_label'] ?? '—')); ?></td>
+                    <td class="data-table__num" data-tooltip="<?= ViewEscape::escape((string) ($bucket['added_title'] ?? '')) ?>"><?= ViewEscape::escape((string) ($bucket['added_label'] ?? '—')); ?></td>
+                    <td class="data-table__num" data-tooltip="<?= ViewEscape::escape((string) ($bucket['removed_title'] ?? '')) ?>"><?= ViewEscape::escape((string) ($bucket['removed_label'] ?? '—')); ?></td>
                     <td class="data-table__fit">
                         <?= Badge::html($changeLabel, $changeTone); ?>
                     </td>

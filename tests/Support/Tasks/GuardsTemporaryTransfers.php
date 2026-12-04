@@ -131,6 +131,9 @@ trait GuardsTemporaryTransfers
         $transfer->method('sameFileUnderAnotherCase')->willReturnCallback(
             static fn(string $source, string $destination): bool => $engine->sameFileUnderAnotherCase($source, $destination),
         );
+        $transfer->method('mayRenameFolderInto')->willReturnCallback(
+            static fn(string $folder, string $destinationDirectory): bool => $engine->mayRenameFolderInto($folder, $destinationDirectory),
+        );
         $transfer->method('readOnlyGroupRefusal')->willReturnCallback(
             static function (array $moves, TransferOptions $options) use ($root, $engine): ?Result {
                 /** @var list<array{string, string}> $moves the moves the task under test hands over */
@@ -185,6 +188,13 @@ trait GuardsTemporaryTransfers
         $transfer->method('moveLink')->willReturnCallback(
             /** @return Result<TransferReport> */
             static fn(string $link, string $destination): Result => $guarded->moveLink($link, $destination),
+        );
+        $transfer->method('renameFolder')->willReturnCallback(
+            /** @return Result<TransferReport> */
+            static fn(string $folder, string $destination): Result => $guarded->renameFolder($folder, $destination),
+        );
+        $transfer->method('sameFileUnderAnotherCase')->willReturnCallback(
+            static fn(string $source, string $destination): bool => $guarded->sameFileUnderAnotherCase($source, $destination),
         );
         $transfer->method('putBackSetAsideSource')->willReturnCallback(
             /** @return Result<bool> */

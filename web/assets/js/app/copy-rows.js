@@ -240,8 +240,8 @@ export function cellText(template, html) {
     if (text !== "") {
         return text;
     }
-    const named = content.querySelector("[aria-label], [title], img[alt]");
-    const name = named === null ? "" : clean(named.getAttribute("aria-label") || named.getAttribute("title") || named.getAttribute("alt") || "");
+    const named = content.querySelector("[aria-label], [data-tooltip], [title], img[alt]");
+    const name = named === null ? "" : clean(named.getAttribute("aria-label") || named.getAttribute("data-tooltip") || named.getAttribute("title") || named.getAttribute("alt") || "");
     return name !== "" ? name : clean(glyphs);
 }
 

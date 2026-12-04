@@ -21,6 +21,7 @@ import {addUserApp, isDesktopShell, listUserAppPrograms, onUserAppsChanged, pick
 import {emptyLineHtml} from "app/empty-state";
 import {iconClasses} from "app/icons";
 import {inlineStatusHtml, setInlineStatus} from "app/inline-status";
+import {valueTitleHtml} from "app/value-title";
 
 /** @returns {HTMLElement | null} */
 function card() {
@@ -73,7 +74,7 @@ function render(apps) {
             : "";
         return `<div class="default-apps-app" role="listitem" data-your-app="${name}">`
             + `<div class="default-apps-app-text"><strong>${name}</strong>`
-            + `<span class="settings-row-desc default-apps-app-program" title="${escapeHtml(app.program)}">${escapeHtml(app.program)}</span>${missing}</div>`
+            + `<span class="settings-row-desc default-apps-app-program"${valueTitleHtml(app.program)}>${escapeHtml(app.program)}</span>${missing}</div>`
             + "<div class=\"default-apps-app-actions\">"
             + `<button type="button" class="btn btn--sm" data-action="your-apps.change" aria-label="Change the program ${name} runs">Change Program…</button>`
             + `<button type="button" class="btn btn--sm btn--icon btn--danger" data-action="your-apps.remove" aria-label="Remove ${name}" data-tooltip="Remove ${name} from this computer.">`

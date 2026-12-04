@@ -72,9 +72,9 @@ final class UiControlsTest extends TestCase
     }
 
     /**
-     * A button that shows an icon alone is named by its label or its title and keeps its icon,
-     * from a Font Awesome class or an `Icon` case. A toggle is no button, and a label built in
-     * code names nothing.
+     * A button that shows an icon alone is named by its label, its title, or its tooltip and keeps
+     * its icon, from a Font Awesome class or an `Icon` case. A toggle is no button, and a label
+     * built in code names nothing.
      */
     public function testAnIconButtonIsNamedByItsLabelAndKeepsItsIcon(): void
     {
@@ -83,12 +83,13 @@ final class UiControlsTest extends TestCase
                 <i class="fa-solid fa-rotate-right"></i>
             </button>
             <button class="btn btn--icon" type="button" title="Open the log"><?= Icon::Log->html() ?></button>
+            <button class="btn btn--icon" type="button" aria-label="<?= $label ?>" data-tooltip="Sync now"><i class="fa-solid fa-rotate"></i></button>
             <button class="btn btn--icon" type="button" aria-pressed="true" title="Mark Reviewed"><?= Icon::Reviewed->html() ?></button>
             $html = '<button class="btn btn--icon" aria-label="' . ViewEscape::escape($label) . '"><i class="fa-solid fa-chevron-right"></i></button>';
             PHP;
 
         self::assertSame(
-            ['Retry failed files' => 'fa-rotate-right', 'Open the log' => 'fa-file-lines'],
+            ['Retry failed files' => 'fa-rotate-right', 'Open the log' => 'fa-file-lines', 'Sync now' => 'fa-rotate'],
             UiControls::iconButtons($source, ['Log' => 'fa-file-lines', 'Reviewed' => 'fa-circle-check']),
         );
         self::assertSame([], UiControls::buttonTexts($source), 'An icon alone is no text.');

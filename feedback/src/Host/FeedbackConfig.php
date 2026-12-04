@@ -44,6 +44,8 @@ final readonly class FeedbackConfig
         public string $clientId = '',
         #[SensitiveParameter]
         public string $clientSecret = '',
+        #[SensitiveParameter]
+        public string $mailPassword = '',
     ) {}
 
     /**
@@ -81,10 +83,12 @@ final readonly class FeedbackConfig
         if (is_string($inbox)) {
             return $inbox;
         }
+        $mailPassword = self::mailPasswordOf($data);
 
         return match (true) {
             preg_match('~^https://[a-z0-9.-]+(?::\d+)?$~D', $texts['url']) !== 1 => 'url must be an https address without a path and without a slash at its end.',
             !is_int($port) || $port < 1 || $port > 65_535                        => 'database.port must be a number without quotation marks, or left out for 3306.',
+            $mailPassword === null                                               => 'mail.password must be text in quotation marks.',
             default                                                              => new self(
                 $texts['url'],
                 $texts['database.host'],
@@ -93,6 +97,7 @@ final readonly class FeedbackConfig
                 $texts['database.user'],
                 $texts['database.password'],
                 ...$inbox,
+                mailPassword: $mailPassword,
             ),
         };
     }
@@ -125,6 +130,19 @@ final readonly class FeedbackConfig
         }
 
         return ['operator' => $operator, 'clientId' => $texts[0], 'clientSecret' => $texts[1]];
+    }
+
+    /**
+     * The password of the mailbox noreply@tabularr.com, under `mail.password`, which is empty until the
+     * operator fills it. An empty one keeps the site running and sends no mail, and the host check says so.
+     *
+     * @param array<mixed> $data
+     */
+    private static function mailPasswordOf(#[SensitiveParameter] array $data): ?string
+    {
+        $password = is_array($data['mail'] ?? null) ? $data['mail']['password'] ?? '' : '';
+
+        return is_string($password) ? $password : null;
     }
 
     /** Whether the operator can sign in to the Inbox. */

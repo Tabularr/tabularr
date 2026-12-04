@@ -74,7 +74,7 @@ function renderChip(column) {
     if (label) {
         label.textContent = column;
     }
-    chip.title = column === "" ? "" : `Folders by ${column}`;
+    chip.dataset.tooltip = column === "" ? "" : `Folders by ${column}`;
     chip.querySelector("button")?.setAttribute("aria-label", column === "" ? "Sort folders by name" : `Folders are sorted by ${column}. Sort them by name`);
     const arrow = chip.querySelector(".path-nav-folder-sort__arrow");
     if (arrow) {

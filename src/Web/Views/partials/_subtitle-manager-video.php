@@ -8,6 +8,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\TrackFlag;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SubtitleManager\SubtitleTreeTrack;
 use App\Web\Services\SubtitleManager\SubtitleTreeVideo;
@@ -53,7 +54,7 @@ $refuseAttribute = static function (SubtitleTreeTrack $track) use (&$refusalText
 // Every flag that is on lights in the teal, and Forced carries the modifier that lights it in the gold.
 $flag = static fn(TrackFlag $case, bool $on, string $title, string $iconHtml): string => '<span class="sm-flag'
     . ($case === TrackFlag::Forced ? ' sm-flag--forced' : '')
-    . ($on ? ' is-on" title="' . $title . '"' : '"') . '>' . $iconHtml . '</span>';
+    . ($on ? ' is-on" data-tooltip="' . $title . '"' : '"') . '>' . $iconHtml . '</span>';
 $flagsHtml = static function (SubtitleTreeTrack $track) use ($flag): string {
     $html = '';
     foreach (TrackFlag::cases() as $case) {
@@ -74,13 +75,13 @@ $flagsHtml = static function (SubtitleTreeTrack $track) use ($flag): string {
 $rowsHtml = '';
 foreach ($video->tracks as $track) {
     $nameHtml = $track->external
-        ? '<span class="sm-origin">' . FileIcon::forFile($track->fileName) . '</span><span class="sm-tn sm-tn--file" title="Subtitle file">' . Icon::SubtitleFile->html() . '</span><span class="sm-sfx" title="' . ViewEscape::escape($track->fileName) . '">' . ViewEscape::escape($track->name) . '</span>'
+        ? '<span class="sm-origin">' . FileIcon::forFile($track->fileName) . '</span><span class="sm-tn sm-tn--file" data-tooltip="Subtitle file">' . Icon::SubtitleFile->html() . '</span><span class="sm-sfx"' . ValueTitle::attribute($track->fileName) . '>' . ViewEscape::escape($track->name) . '</span>'
         : Icon::SubtitleEmbedded->html('sm-origin sm-origin--embedded')
-            . '<span class="sm-tn" title="Track number">' . ($track->trackNumber === null ? '?' : $track->trackNumber) . '</span>'
+            . '<span class="sm-tn" data-tooltip="Track number">' . ($track->trackNumber === null ? '?' : $track->trackNumber) . '</span>'
             . ($track->name !== '' ? '<span class="sm-t">' . ViewEscape::escape($track->name) . '</span>' : '<span class="sm-t is-none">No title</span>');
     $statusesHtml = '';
     foreach ($track->statuses as $status) {
-        $statusesHtml .= Badge::html($status['label'], $status['kind'] === 'image' ? BadgeTone::Muted : BadgeTone::Warning, small: true, attributes: ['title' => $status['title']]);
+        $statusesHtml .= Badge::html($status['label'], $status['kind'] === 'image' ? BadgeTone::Muted : BadgeTone::Warning, small: true, attributes: ['data-tooltip' => $status['title']]);
     }
     $rowsHtml .= '<div class="sm-row sm-row-track' . ($track->imageBased ? ' is-image' : '') . '" role="treeitem" aria-level="2" aria-checked="false" tabindex="-1"'
         . ' data-source="' . ViewEscape::escape($track->id) . '" data-key="' . ViewEscape::escape($track->key) . '"'
@@ -89,7 +90,7 @@ foreach ($video->tracks as $track) {
         . ' data-refuse="' . ViewEscape::escape($refuseAttribute($track)) . '" data-action="subtitles.focus-track">'
         . '<label class="checkbox-hit-area"><input type="checkbox" class="sm-check" tabindex="-1" aria-label="Select this subtitle" data-action-change="subtitles.check-track"><span class="checkbox-hit-area__ring"></span></label><span></span>'
         . '<span class="sm-nm">' . $nameHtml . '</span>'
-        . '<span class="sm-lg" data-col="language"' . ($track->languageCode === '' ? '' : ' title="' . ViewEscape::escape($languageLabel($track)) . '"') . '>' . ($track->languageCode === '' ? '<span class="sm-muted">No language</span>' : ViewEscape::escape($languageLabel($track))) . '</span>'
+        . '<span class="sm-lg" data-col="language"' . ValueTitle::attribute($track->languageCode === '' ? '' : $languageLabel($track)) . '>' . ($track->languageCode === '' ? '<span class="sm-muted">No language</span>' : ViewEscape::escape($languageLabel($track))) . '</span>'
         . '<span class="sm-ty" data-col="flags">' . $flagsHtml($track) . '</span>'
         . '<span class="sm-fm" data-col="format">' . ViewEscape::escape($track->formatLabel) . ($track->external ? ' <span class="sm-muted">(External)</span>' : '') . '</span>'
         . '<span class="sm-cu" data-col="cues">' . ($track->cueCount === null ? '' : CountFormatter::format($track->cueCount)) . '</span>'
@@ -99,7 +100,7 @@ $chipsHtml = '';
 foreach (array_slice($video->tracks, 0, $chipLimit) as $track) {
     $chipsHtml .= '<button type="button" tabindex="-1" class="sm-lc ' . ($track->external ? 'sm-lc--external' : 'sm-lc--embedded')
         . ($track->imageBased ? ' is-image' : '') . ($track->readsAsWarning ? ' is-warn' : '') . ($track->languageCode === '' ? ' is-unknown' : '') . '"'
-        . ' title="' . ViewEscape::escape($track->chipTitle()) . '"'
+        . ' data-tooltip="' . ViewEscape::escape($track->chipTitle()) . '"'
         . ' data-source="' . ViewEscape::escape($track->id) . '" data-action="subtitles.check-chip">' . ViewEscape::escape($chipCode($track))
         . ($track->forced ? Icon::ForcedTrack->html() : ($track->hearingImpaired ? $sdhIcon : '')) . '</button>';
 }
@@ -114,9 +115,9 @@ $tracksId = 'sm-tracks-' . $video->videoId;
         <label class="checkbox-hit-area"><input type="checkbox" class="sm-check" tabindex="-1" aria-label="Select every subtitle of this file"
                data-action-change="subtitles.check-video"<?= $video->tracks === [] ? ' disabled' : '' ?>><span class="checkbox-hit-area__ring"></span></label>
         <button type="button" class="sm-chev" tabindex="-1" aria-label="Show its subtitles" data-action="subtitles.toggle-video"><?= Icon::ExpandRow->html() ?></button>
-        <span class="sm-vn" title="<?= ViewEscape::escape($video->fileName) ?>"><?php if ($video->code !== ''): ?><span class="sm-ep"><?= ViewEscape::escape($video->code) ?></span><?php endif; ?><span class="sm-ttl"><?= ViewEscape::escape($video->title) ?></span></span>
+        <span class="sm-vn"<?= ValueTitle::attribute($video->fileName) ?>><?php if ($video->code !== ''): ?><span class="sm-ep"><?= ViewEscape::escape($video->code) ?></span><?php endif; ?><span class="sm-ttl"><?= ViewEscape::escape($video->title) ?></span></span>
         <span class="sm-chips"><?= $chipsHtml ?><?php if ($more !== []): ?><span class="sm-more"><button type="button" class="sm-lc sm-lc--more" tabindex="-1" aria-haspopup="menu" aria-expanded="false"
-                    title="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" data-action="subtitles.open-more">+<?= ViewEscape::escape(CountFormatter::format(count($more))) ?></button><span class="menu menu--sm sm-menu" role="menu" aria-label="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" hidden>
+                    data-tooltip="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" data-action="subtitles.open-more">+<?= ViewEscape::escape(CountFormatter::format(count($more))) ?></button><span class="menu menu--sm sm-menu" role="menu" aria-label="<?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles" hidden>
                 <span class="menu-heading"><?= ViewEscape::escape(CountFormatter::format(count($more))) ?> more subtitles</span>
                 <?php foreach ($more as $track): ?>
                     <button type="button" class="menu-item" role="menuitemcheckbox" aria-checked="false" data-source="<?= ViewEscape::escape($track->id) ?>" data-action="subtitles.check-chip"><i class="<?= Icon::SelectedCheck->classes() ?> menu-item-check" aria-hidden="true"></i><span class="menu-item-label"><?= ViewEscape::escape($languageLabel($track) . ' · ' . $track->label()) ?></span></button>

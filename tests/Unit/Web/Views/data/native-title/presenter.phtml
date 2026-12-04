@@ -1,0 +1,27 @@
+<?php
+// Fixture for NativeTitleGuardTest, a presenter that builds markup out of strings. Each line
+// that ends with `native-title` must be reported at that line, and no other line may be.
+final class FixturePresenter
+{
+    public static function dot(string $label): string
+    {
+        return '<span class="dot" role="img" title="' . ViewEscape::escape($label) . '"></span>'; // native-title
+    }
+
+    public static function heredoc(string $label): string
+    {
+        return <<<HTML
+            <b title="{$label}"></b> <!-- native-title -->
+            HTML;
+    }
+
+    public static function value(string $name): string
+    {
+        return '<span' . ValueTitle::attribute($name) . '>' . ViewEscape::escape($name) . '</span>';
+    }
+
+    public static function help(string $help): string
+    {
+        return '<span data-tooltip="' . ViewEscape::escape($help) . '"></span>';
+    }
+}

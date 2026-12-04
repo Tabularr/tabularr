@@ -44,6 +44,26 @@ final class PresetHostTest extends TestCase
 
         self::assertInstanceOf(HostConfig::class, $config);
         self::assertSame([false, 1001, 'localhost', 'a-long-password-1'], [$config->open, $config->operator, $config->databaseHost, $config->databasePassword]);
+        self::assertSame('', $config->mailPassword);
+        $mail = HostConfig::fromJson((string) json_encode(['mail' => ['password' => 'the-mailbox-password']] + self::CONFIG));
+        self::assertInstanceOf(HostConfig::class, $mail);
+        self::assertSame('the-mailbox-password', $mail->mailPassword);
+    }
+
+    /**
+     * The mail goes through the mailbox noreply@tabularr.com, whose password the operator writes into the
+     * private config, so a check before it is filled names the key and sends nothing.
+     */
+    public function testTheHostCheckNamesTheKeyOfTheMailboxPassword(): void
+    {
+        $config = HostConfig::fromJson((string) json_encode(self::CONFIG));
+        self::assertInstanceOf(HostConfig::class, $config);
+        $check = new HostCheck($this->createTemporaryDirectory('presets-mailbox-check'));
+        ob_start();
+        (fn() => $this->mailbox($config))->call($check);
+
+        self::assertSame("FAIL  mail.password in private/config.json is empty. Fill it with the password of the mailbox noreply@tabularr.com, which hPanel sets under Emails. Until then no mail says that a preset waits.
+", (string) ob_get_clean());
     }
 
     /** @return iterable<string, array{array<string, mixed>, string}> */
@@ -56,6 +76,7 @@ final class PresetHostTest extends TestCase
         yield 'open as text' => [['open' => 'no'], 'open must be true or false, without quotation marks.'];
         yield 'a plain address' => [['url' => 'http://presets.tabularr.com'], 'url must be an https address without a path and without a slash at its end.'];
         yield 'an address with a slash' => [['url' => 'https://presets.tabularr.com/'], 'url must be an https address without a path and without a slash at its end.'];
+        yield 'a mailbox password that is no text' => [['mail' => ['password' => 5]], 'mail.password must be text in quotation marks.'];
         yield 'a short secret' => [['github' => ['webhook_secret' => 'short'] + self::CONFIG['github']], 'github.webhook_secret is too short.'];
     }
 
@@ -213,7 +234,7 @@ final class PresetHostTest extends TestCase
     public function testTheTreeHoldsWhatRunsOnTheHost(): void
     {
         $tree = (new PresetTree(self::ROOT))->files();
-        foreach (['src/AccountPages.php', 'src/Accounts/SignIn.php', 'src/GitHub/GitHub.php', 'src/Host/AccountSite.php', 'src/Database/Database.php', 'database/001-accounts.sql', 'database/002-submissions.sql', 'database/003-reviews.sql', 'database/004-ratings-and-reports.sql', 'database/007-collections.sql', 'src/CollectionPages.php', 'src/Collections/Collections.php', 'src/CommunityPages.php', 'src/Backup/Dump.php', 'src/Ratings/Ratings.php', 'src/Reports/Reports.php', 'src/Accounts/Address.php', 'bin/weekly.php', 'site/src/View/ShareCard.php', 'src/ReviewPages.php', 'src/Reviews/Reviews.php', 'src/Community/PublicPresets.php', 'src/Mail/WaitingMail.php', 'src/Releases/Redrawing.php', 'bin/hourly.php', 'src/SubmitPages.php', 'src/PageHandler.php', 'src/Submissions/Submissions.php', 'src/Drawings/DrawClient.php', 'src/Text/TextRules.php', 'public/draw.php', 'bin/check-host.php', 'bin/nightly.php', 'public/.user.ini', 'public/.htaccess'] as $file) {
+        foreach (['src/AccountPages.php', 'src/Accounts/SignIn.php', 'src/GitHub/GitHub.php', 'src/Host/AccountSite.php', 'src/Database/Database.php', 'database/001-accounts.sql', 'database/002-submissions.sql', 'database/003-reviews.sql', 'database/004-ratings-and-reports.sql', 'database/007-collections.sql', 'src/CollectionPages.php', 'src/Collections/Collections.php', 'src/CommunityPages.php', 'src/Backup/Dump.php', 'src/Ratings/Ratings.php', 'src/Reports/Reports.php', 'src/Accounts/Address.php', 'bin/weekly.php', 'site/src/View/ShareCard.php', 'src/ReviewPages.php', 'src/Reviews/Reviews.php', 'src/Community/PublicPresets.php', 'src/Mail/WaitingMail.php', 'src/Releases/Redrawing.php', 'bin/hourly.php', 'src/SubmitPages.php', 'src/PageHandler.php', 'src/Submissions/Submissions.php', 'src/Drawings/DrawClient.php', 'src/Text/TextRules.php', 'public/draw.php', 'bin/check-host.php', 'bin/nightly.php', 'public/.user.ini', 'public/.htaccess', 'src/Mail/SmtpMailSender.php', 'site/src/Mail/Mailbox.php'] as $file) {
             self::assertArrayHasKey($file, $tree);
         }
         self::assertSame([], array_values(array_filter(array_keys($tree), static fn(string $path): bool => preg_match('~^(?:src/(?:Preview|Release|Drawer|Fetch)/|private/|bin/(?:build|fetch-backup|share-pictures|dev-router|check-tree|record-drawing|check-drawer))~', $path) === 1)));

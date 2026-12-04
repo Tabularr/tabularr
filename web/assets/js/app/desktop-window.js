@@ -252,7 +252,7 @@ function trackMaximized(current, doc) {
             });
             doc.querySelectorAll('[data-window-action="maximize"]').forEach((button) => {
                 const name = isMaximized ? "Restore" : "Maximize";
-                button.setAttribute("title", name);
+                button.setAttribute("data-tooltip", name);
                 button.setAttribute("aria-label", name);
             });
         }));

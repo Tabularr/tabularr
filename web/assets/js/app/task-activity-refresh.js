@@ -1,6 +1,7 @@
 import {countText} from "app/count-formatter";
 import {onMercureOpen} from "app/mercure-stream";
 import {appState} from "app/state";
+import {setValueTitle} from "app/value-title";
 
 /**
  * The task dashboard's progress updates, applied directly, and the throttled HTMX refresher
@@ -182,7 +183,7 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
         }
         if (logLine && typeof payload.message === "string" && payload.message !== "") {
             logLine.textContent = payload.message;
-            logLine.setAttribute("title", payload.message);
+            setValueTitle(logLine, payload.message);
         }
         // The note says how long ago the line changed, so an event that changes nothing on the
         // card leaves it as it is. Whether the run still works comes from the worker's pulse.
@@ -211,7 +212,7 @@ export function updateTaskActivityProgress(payload, reason = "mercure-task-event
         if (progressLabel) {
             const label = ACTIVE_STATUSES.has(status) ? `${percent}% complete` : statusLabel;
             progressLabel.textContent = label;
-            progressLabel.setAttribute("title", label);
+            setValueTitle(progressLabel, label);
         }
     }
 

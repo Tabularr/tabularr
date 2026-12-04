@@ -6,10 +6,10 @@ namespace Tests\Unit\Web\Views;
 
 use App\Core\AppVersion;
 use App\Web\About\ProjectCredits;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Guards Settings → About: every credit is a row with its linked name, its role and its
@@ -123,7 +123,7 @@ final class SettingsAboutViewTest extends TestCase
 
     private function render(): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/settings/about.php', []);
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/settings/about.php', []);
     }
 
     private function xpath(string $html): DOMXPath

@@ -29,7 +29,7 @@
             "text": "Winter Camp (2024).mkv"
         },
         {
-            "html": "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"Winter Camp (2024).mkv\" aria-label=\"Winter Camp (2024).mkv\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span></span> <span class=\"filename-cell-text\"></span>",
+            "html": "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"Winter Camp (2024).mkv\" aria-label=\"Winter Camp (2024).mkv\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span></span> <span class=\"filename-cell-text\"></span>",
             "text": "Winter Camp (2024).mkv"
         },
         {
@@ -73,11 +73,11 @@
             "text": "HEVC"
         },
         {
-            "html": "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" title=\"HEVC\" aria-label=\"HEVC\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
+            "html": "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" data-tooltip=\"HEVC\" aria-label=\"HEVC\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
             "text": "HEVC"
         },
         {
-            "html": "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" title=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
+            "html": "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" data-tooltip=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
             "text": "zh"
         },
         {
@@ -109,7 +109,7 @@
             "text": "8.4"
         },
         {
-            "html": "<span class=\"style-shape\" data-style-shape=\"stars\" data-style-number=\"hidden\" title=\"8.4\" style=\"--style-shape-level:84%;--style-shape-color:var(--accent2-icon)\">8.4</span>",
+            "html": "<span class=\"style-shape\" data-style-shape=\"stars\" data-style-number=\"hidden\" data-tooltip=\"8.4\" style=\"--style-shape-level:84%;--style-shape-color:var(--accent2-icon)\">8.4</span>",
             "text": "8.4"
         },
         {
@@ -129,7 +129,7 @@
             "text": "8.4"
         },
         {
-            "html": "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"8.4\" aria-label=\"8.4\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
+            "html": "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"8.4\" aria-label=\"8.4\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
             "text": "8.4"
         },
         {
@@ -141,7 +141,7 @@
             "text": "Anime, Kids, 4K, HDR, +1"
         },
         {
-            "html": "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" title=\"Two subtitle tracks share a language.\">Found</span>",
+            "html": "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" data-tooltip=\"Two subtitle tracks share a language.\">Found</span>",
             "text": "Found"
         },
         {
@@ -296,11 +296,11 @@
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\"><mark class=\"filename-match\">Winter</mark> Camp (2024).mkv</span>",
                         "1500000001",
                         "<span class=\"style-deco\" style=\"--style-deco-icon-color:#ff0000\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">HEVC</span></span>",
-                        "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" title=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
+                        "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" data-tooltip=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
                         "AAC | <span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span> | DTS",
                         "Tom &amp; Jerry &lt;Uncut&gt; &quot;Pilot&quot;",
                         "<span class=\"title-tag-column-chips\"><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22anime%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-purple);--title-tag-fill:var(--style-purple-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Anime</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22kids%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:#22aa44\"><i class=\"fa-solid fa-child\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Kids</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%224k%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter><span class=\"title-tag-chip-label\">4K</span></a></span>",
-                        "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" title=\"Two tracks share a language.\">Found</span>"
+                        "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" data-tooltip=\"Two tracks share a language.\">Found</span>"
                     ]
                 },
                 {
@@ -308,7 +308,7 @@
                     "cells": [
                         "<i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\"><mark class=\"filename-match\">Winter</mark> Camp (2024).en.srt</span>",
                         "1500000002",
-                        "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" title=\"AV1\" aria-label=\"AV1\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
+                        "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" data-tooltip=\"AV1\" aria-label=\"AV1\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-icon-color:#3366ff\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span><span class=\"style-deco-text\">en</span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-border-color:navy;--style-deco-fill-color:navy;--style-deco-fill-ink:#ffffff\" data-style-border=\"true\" data-style-fill=\"true\">Opus</span>",
                         "-",
@@ -321,8 +321,8 @@
                     "cells": [
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Summer.mkv</span>",
                         "1500000003",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"H264\" aria-label=\"H264\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"utf-icon\">★</span></span></span>",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"fr\" aria-label=\"fr\" role=\"img\"><span class=\"style-deco-icon-wrap\"><img src=\"/ui/icons/selfhst/plex\" alt=\"plex\" class=\"file-icon file-icon-sh\" height=\"14\" width=\"14\" loading=\"lazy\"></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"H264\" aria-label=\"H264\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"utf-icon\">★</span></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"fr\" aria-label=\"fr\" role=\"img\"><span class=\"style-deco-icon-wrap\"><img src=\"/ui/icons/selfhst/plex\" alt=\"plex\" class=\"file-icon file-icon-sh\" height=\"14\" width=\"14\" loading=\"lazy\"></span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span>",
                         "  spaced\tout  ",
                         "<span class=\"title-tag-column-chips\"><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22anime%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-purple);--title-tag-fill:var(--style-purple-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Anime</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22kids%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:#22aa44\"><i class=\"fa-solid fa-child\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Kids</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%224k%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter><span class=\"title-tag-chip-label\">4K</span></a></span>",
@@ -335,7 +335,7 @@
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Caf�.mkv</span>",
                         "1500000004",
                         "<span class=\"style-deco\" style=\"--style-deco-text-color:#112233\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-heart\" style=\"color:#00ff00\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">VP9</span></span>",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"de\" aria-label=\"de\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"de\" aria-label=\"de\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span></span>",
                         "FLAC | <span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span>",
                         "<span class=\"style-deco\" style=\"--style-deco-fill-color:#ffcc00;--style-deco-fill-ink:#000000\" data-style-fill=\"true\">Fill</span>",
                         "-",
@@ -375,11 +375,11 @@
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\"><mark class=\"filename-match\">Winter</mark> Camp (2024).mkv</span>",
                         "1500000001",
                         "<span class=\"style-deco\" style=\"--style-deco-icon-color:#ff0000\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">HEVC</span></span>",
-                        "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" title=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
+                        "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" data-tooltip=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
                         "AAC | <span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span> | DTS",
                         "Tom &amp; Jerry &lt;Uncut&gt; &quot;Pilot&quot;",
                         "<span class=\"title-tag-column-chips\"><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22anime%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-purple);--title-tag-fill:var(--style-purple-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Anime</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22kids%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:#22aa44\"><i class=\"fa-solid fa-child\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Kids</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%224k%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter><span class=\"title-tag-chip-label\">4K</span></a></span>",
-                        "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" title=\"Two tracks share a language.\">Found</span>"
+                        "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" data-tooltip=\"Two tracks share a language.\">Found</span>"
                     ]
                 },
                 {
@@ -387,7 +387,7 @@
                     "cells": [
                         "<i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\"><mark class=\"filename-match\">Winter</mark> Camp (2024).en.srt</span>",
                         "1500000002",
-                        "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" title=\"AV1\" aria-label=\"AV1\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
+                        "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" data-tooltip=\"AV1\" aria-label=\"AV1\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-icon-color:#3366ff\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span><span class=\"style-deco-text\">en</span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-border-color:navy;--style-deco-fill-color:navy;--style-deco-fill-ink:#ffffff\" data-style-border=\"true\" data-style-fill=\"true\">Opus</span>",
                         "-",
@@ -407,8 +407,8 @@
                     "cells": [
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Summer.mkv</span>",
                         "1500000003",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"H264\" aria-label=\"H264\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"utf-icon\">★</span></span></span>",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"fr\" aria-label=\"fr\" role=\"img\"><span class=\"style-deco-icon-wrap\"><img src=\"/ui/icons/selfhst/plex\" alt=\"plex\" class=\"file-icon file-icon-sh\" height=\"14\" width=\"14\" loading=\"lazy\"></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"H264\" aria-label=\"H264\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"utf-icon\">★</span></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"fr\" aria-label=\"fr\" role=\"img\"><span class=\"style-deco-icon-wrap\"><img src=\"/ui/icons/selfhst/plex\" alt=\"plex\" class=\"file-icon file-icon-sh\" height=\"14\" width=\"14\" loading=\"lazy\"></span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span>",
                         "  spaced\tout  ",
                         "<span class=\"title-tag-column-chips\"><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22anime%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-purple);--title-tag-fill:var(--style-purple-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Anime</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22kids%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:#22aa44\"><i class=\"fa-solid fa-child\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Kids</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%224k%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter><span class=\"title-tag-chip-label\">4K</span></a></span>",
@@ -421,7 +421,7 @@
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Caf�.mkv</span>",
                         "1500000004",
                         "<span class=\"style-deco\" style=\"--style-deco-text-color:#112233\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-heart\" style=\"color:#00ff00\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">VP9</span></span>",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"de\" aria-label=\"de\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"de\" aria-label=\"de\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span></span>",
                         "FLAC | <span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span>",
                         "<span class=\"style-deco\" style=\"--style-deco-fill-color:#ffcc00;--style-deco-fill-ink:#000000\" data-style-fill=\"true\">Fill</span>",
                         "-",
@@ -461,11 +461,11 @@
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\"><mark class=\"filename-match\">Winter</mark> Camp (2024).mkv</span>",
                         "1500000001",
                         "<span class=\"style-deco\" style=\"--style-deco-icon-color:#ff0000\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-star\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">HEVC</span></span>",
-                        "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" title=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
+                        "<span class=\"style-deco\" style=\"--style-deco-text-color:#cc0000\"><span class=\"style-deco-icon-wrap\"><img src=\"/assets/flags/1f1e8-1f1f3.svg\" alt=\"🇨🇳\" class=\"utf-flag-img\" data-tooltip=\"Chinese\"></span><span class=\"style-deco-text\">zh</span></span>",
                         "AAC | <span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span> | DTS",
                         "Tom &amp; Jerry &lt;Uncut&gt; &quot;Pilot&quot;",
                         "<span class=\"title-tag-column-chips\"><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22anime%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-purple);--title-tag-fill:var(--style-purple-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Anime</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22kids%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:#22aa44\"><i class=\"fa-solid fa-child\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Kids</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%224k%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter><span class=\"title-tag-chip-label\">4K</span></a></span>",
-                        "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" title=\"Two tracks share a language.\">Found</span>"
+                        "<span class=\"task-result-value task-result-match\" data-result-state=\"match\" data-tooltip=\"Two tracks share a language.\">Found</span>"
                     ]
                 },
                 {
@@ -473,7 +473,7 @@
                     "cells": [
                         "<i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\"><mark class=\"filename-match\">Winter</mark> Camp (2024).en.srt</span>",
                         "1500000002",
-                        "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" title=\"AV1\" aria-label=\"AV1\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
+                        "<span class=\"style-deco\" style=\"--style-deco-icon-color:#00ae9e\" data-style-icon-only=\"true\" data-tooltip=\"AV1\" aria-label=\"AV1\" role=\"img\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-closed-captioning\" aria-hidden=\"true\"></i></span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-icon-color:#3366ff\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span><span class=\"style-deco-text\">en</span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-border-color:navy;--style-deco-fill-color:navy;--style-deco-fill-ink:#ffffff\" data-style-border=\"true\" data-style-fill=\"true\">Opus</span>",
                         "-",
@@ -493,8 +493,8 @@
                     "cells": [
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Summer.mkv</span>",
                         "1500000003",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"H264\" aria-label=\"H264\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"utf-icon\">★</span></span></span>",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"fr\" aria-label=\"fr\" role=\"img\"><span class=\"style-deco-icon-wrap\"><img src=\"/ui/icons/selfhst/plex\" alt=\"plex\" class=\"file-icon file-icon-sh\" height=\"14\" width=\"14\" loading=\"lazy\"></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"H264\" aria-label=\"H264\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"utf-icon\">★</span></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"fr\" aria-label=\"fr\" role=\"img\"><span class=\"style-deco-icon-wrap\"><img src=\"/ui/icons/selfhst/plex\" alt=\"plex\" class=\"file-icon file-icon-sh\" height=\"14\" width=\"14\" loading=\"lazy\"></span></span>",
                         "<span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span>",
                         "  spaced\tout  ",
                         "<span class=\"title-tag-column-chips\"><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22anime%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:var(--style-purple);--title-tag-fill:var(--style-purple-fill)\"><span class=\"title-tag-chip-dot\" aria-hidden=\"true\"></span><span class=\"title-tag-chip-label\">Anime</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%22kids%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter style=\"--title-tag-color:#22aa44\"><i class=\"fa-solid fa-child\" aria-hidden=\"true\"></i><span class=\"title-tag-chip-label\">Kids</span></a><a class=\"title-tag-chip\" href=\"/media?temp_filters=%5B%7B%22source%22%3A%22title%22%2C%22field%22%3A%22title_tags%22%2C%22operator%22%3A%22has_any%22%2C%22values%22%3A%5B%224k%22%5D%2C%22connector%22%3A%22and%22%2C%22enabled%22%3Atrue%7D%5D&amp;filter_preset_id=__none__&amp;library_ids=__all__\" data-temp-filter><span class=\"title-tag-chip-label\">4K</span></a></span>",
@@ -507,7 +507,7 @@
                         "<i class=\"fa-solid fa-file-video\" style=\"color:#00ae9e\" aria-hidden=\"true\"></i> <span class=\"filename-cell-text\">Caf�.mkv</span>",
                         "1500000004",
                         "<span class=\"style-deco\" style=\"--style-deco-text-color:#112233\"><span class=\"style-deco-icon-wrap\"><i class=\"fa-solid fa-heart\" style=\"color:#00ff00\" aria-hidden=\"true\"></i></span><span class=\"style-deco-text\">VP9</span></span>",
-                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" title=\"de\" aria-label=\"de\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span></span>",
+                        "<span class=\"style-deco\" style=\"\" data-style-icon-only=\"true\" data-tooltip=\"de\" aria-label=\"de\" role=\"img\"><span class=\"style-deco-icon-wrap\"><span class=\"style-deco-icon-mask\" style=\"mask-image:url(/ui/icons/iconify/mdi/movie)\" aria-hidden=\"true\"></span></span></span>",
                         "FLAC | <span class=\"style-deco\" style=\"--style-deco-border-color:#ff8800\" data-style-border=\"true\">AC3</span>",
                         "<span class=\"style-deco\" style=\"--style-deco-fill-color:#ffcc00;--style-deco-fill-ink:#000000\" data-style-fill=\"true\">Fill</span>",
                         "-",

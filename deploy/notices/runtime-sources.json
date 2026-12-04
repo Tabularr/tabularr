@@ -1,15 +1,9 @@
 {
     "frankenphp": "1.14.1",
     "php": "8.6.0",
-    "archives": {
-        "macos-upstream": {
-            "name": "frankenphp-1.14.1-windows-mac-sources.tar",
-            "sha256": "e4891d109b4e5ce6acda0d0e122b8b09316a8a300d5d68981c257402e6f784a8"
-        },
-        "macos-built": {
-            "name": "frankenphp-1.14.1-windows-sources.tar",
-            "sha256": "0af9acb005bfd504ba3995daca76f0ab09390e6f9a9234698cf6e8946a5dbfc6"
-        }
+    "archive": {
+        "name": "frankenphp-1.14.1-windows-sources.tar",
+        "sha256": "0af9acb005bfd504ba3995daca76f0ab09390e6f9a9234698cf6e8946a5dbfc6"
     },
     "sources": [
         {
@@ -18,7 +12,6 @@
             "version": "1.14.1",
             "license": "MIT",
             "linked_by": [
-                "macos",
                 "windows"
             ],
             "url": "https://github.com/php/frankenphp/archive/5254154b4d361a40eb8ba938d7989e53b54fd1b7.tar.gz",
@@ -30,136 +23,10 @@
             "version": "8.6.0",
             "license": "PHP-3.01, with libmbfl under LGPL-2.1-only and libbcmath under LGPL-2.1-or-later",
             "linked_by": [
-                "macos",
                 "windows"
             ],
             "url": "https://www.php.net/distributions/php-8.6.0.tar.xz",
             "sha256": "5f84beaa3d763aee1e4feed99bf54ec692c383b322e25626807b589238c3a087"
-        },
-        {
-            "file": "static-php-cli-c8eb4459.tar.gz",
-            "name": "StaticPHP, its v3 branch when the runtime was built",
-            "version": "c8eb4459cbdffdec9889a080000a5a7e97577504",
-            "license": "MIT",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://github.com/crazywhalecc/static-php-cli/archive/c8eb4459cbdffdec9889a080000a5a7e97577504.tar.gz",
-            "sha256": "621bddb59ee771b2b08dcfb4b0287e5d88faa9da97a92f3afb45fbdf6fb85915"
-        },
-        {
-            "file": "jbigkit-2.1.tar.gz",
-            "name": "JBIG-KIT",
-            "version": "2.1",
-            "license": "GPL-2.0-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://www.cl.cam.ac.uk/~mgk25/jbigkit/download/jbigkit-2.1.tar.gz",
-            "sha256": "de7106b6bfaf495d6865c7dd7ac6ca1381bd12e0d81405ea81e7f2167263d932"
-        },
-        {
-            "file": "gmp-6.3.0.tar.xz",
-            "name": "GNU MP (GMP)",
-            "version": "6.3.0",
-            "license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
-            "mirrors": [
-                "https://ftpmirror.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz"
-            ],
-            "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
-        },
-        {
-            "file": "libiconv-1.19.1.tar.gz",
-            "name": "GNU libiconv and libcharset",
-            "version": "1.19.1",
-            "license": "LGPL-2.1-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://ftp.gnu.org/gnu/libiconv/libiconv-1.19.1.tar.gz",
-            "mirrors": [
-                "https://ftpmirror.gnu.org/gnu/libiconv/libiconv-1.19.1.tar.gz"
-            ],
-            "sha256": "9a06844846d664d7122161700c10a64480d7c7bcead3091925a785b38c91edab"
-        },
-        {
-            "file": "gettext-1.0.tar.xz",
-            "name": "GNU gettext libintl",
-            "version": "1.0",
-            "license": "LGPL-2.1-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://ftp.gnu.org/gnu/gettext/gettext-1.0.tar.xz",
-            "mirrors": [
-                "https://ftpmirror.gnu.org/gnu/gettext/gettext-1.0.tar.xz"
-            ],
-            "sha256": "71132a3fb71e68245b8f2ac4e9e97137d3e5c02f415636eb508ae607bc01add7"
-        },
-        {
-            "file": "libidn2-2.3.8.tar.gz",
-            "name": "GNU libidn2",
-            "version": "2.3.8",
-            "license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://ftp.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz",
-            "mirrors": [
-                "https://ftpmirror.gnu.org/gnu/libidn/libidn2-2.3.8.tar.gz"
-            ],
-            "sha256": "f557911bf6171621e1f72ff35f5b1825bb35b52ed45325dcdee931e5d3c0787a"
-        },
-        {
-            "file": "libunistring-1.5.tar.xz",
-            "name": "GNU libunistring",
-            "version": "1.5",
-            "license": "LGPL-3.0-or-later OR GPL-2.0-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://ftp.gnu.org/gnu/libunistring/libunistring-1.5.tar.xz",
-            "mirrors": [
-                "https://ftpmirror.gnu.org/gnu/libunistring/libunistring-1.5.tar.xz"
-            ],
-            "sha256": "fe89007a8a414ae4790b816b86859e877d3ab135db3c37f06541ff7e85ac344b"
-        },
-        {
-            "file": "qdbm-1.8.77-static-php.tar.gz",
-            "name": "QDBM",
-            "version": "1.8.77",
-            "license": "LGPL-2.1-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://github.com/static-php/qdbm/archive/a56775d9730fbc793d012092270367eb2284da07.tar.gz",
-            "sha256": "3dd74cc229dfda42c1ec31bbf07b96b5fc46dd307f677c6b6b260795d462cdf2"
-        },
-        {
-            "file": "libheif-1.23.7.tar.gz",
-            "name": "libheif",
-            "version": "1.23.7",
-            "license": "LGPL-3.0-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://github.com/strukturag/libheif/releases/download/v1.23.7/libheif-1.23.7.tar.gz",
-            "sha256": "f7483e818503ea6224c8863e4a56ac02c7089021a98472c811c12aa19faf2475"
-        },
-        {
-            "file": "libde265-1.1.3.tar.gz",
-            "name": "libde265",
-            "version": "1.1.3",
-            "license": "LGPL-3.0-or-later",
-            "linked_by": [
-                "macos"
-            ],
-            "url": "https://github.com/strukturag/libde265/releases/download/v1.1.3/libde265-1.1.3.tar.gz",
-            "sha256": "554228bd17788c99a7e63b37ab5634722190e6e2bf60c1dcb01cef328e133905"
         },
         {
             "file": "libiconv-1.19-1-winlibs.tar.gz",

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Web\Config\SettingsNavigation;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Settings sidebar's disclosure state is read from `localStorage` by two pieces of
@@ -47,7 +47,7 @@ final class SettingsNavigationStorageKeyTest extends TestCase
         $_SERVER['DOCUMENT_ROOT'] = $projectRoot . '/web';
 
         try {
-            $html = (new ViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
+            $html = (new CheckedViewRenderer($projectRoot . '/src/Web/Views'))->render('layout.php', [
                 'activeNav' => 'general',
                 'contentHtml'   => '',
                 'csrfToken' => 'test-token',

@@ -177,6 +177,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
             new ResultHandler($this->logger),
             $this->logger,
+            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
             static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === 0 ? ProcessPresence::Gone : ProcessPresence::Running,
         );
     }

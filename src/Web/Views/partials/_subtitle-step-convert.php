@@ -13,6 +13,7 @@ use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ToggleSwitch;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -71,12 +72,12 @@ $styleAttr = $style === null ? '' : sprintf(
         <?php else: ?>
             <div class="sm-file-bar" data-step-focus="<?= ViewEscape::escape($panel['focus']) ?>">
                 <span class="sm-origin<?= $panel['external'] ? '' : ' sm-origin--embedded' ?>"><?= $panel['external'] ? FileIcon::forFile($panel['name']) : Icon::SubtitleEmbedded->html() ?></span>
-                <span class="sm-fname" title="<?= ViewEscape::escape($panel['name']) ?>"><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::escape($panel['name']) ?></span>
+                <span class="sm-fname"<?= ValueTitle::attribute($panel['name']) ?>><b><?= ViewEscape::escape($panel['code']) ?></b> <?= ViewEscape::escape($panel['name']) ?></span>
                 <span class="sm-spacer"></span>
                 <?php if ($panel['total'] > 1): ?>
                     <span class="sm-muted sm-file-pos"><?= ViewEscape::escape(CountFormatter::format((int) $panel['position'])) ?> of <?= ViewEscape::escape(CountFormatter::format((int) $panel['total'])) ?></span>
-                    <button type="button" class="btn btn--xs btn--icon btn--ghost" title="Previous file" aria-label="Previous file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['previous']) ?>"<?= $panel['previous'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>
-                    <button type="button" class="btn btn--xs btn--icon btn--ghost" title="Next file" aria-label="Next file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['next']) ?>"<?= $panel['next'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn--xs btn--icon btn--ghost" data-tooltip="Previous file" aria-label="Previous file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['previous']) ?>"<?= $panel['previous'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>
+                    <button type="button" class="btn btn--xs btn--icon btn--ghost" data-tooltip="Next file" aria-label="Next file" data-action="subtitles.step-focus" data-key="<?= ViewEscape::escape($panel['next']) ?>"<?= $panel['next'] === '' ? ' disabled' : '' ?>><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
                 <?php endif; ?>
                 <?= ToggleSwitch::html(true, ['data-diff-view' => 'changesOnly', 'data-diff-scope' => 'subtitle-step', 'data-action-change' => 'diff-view.view'], 'Changes only', small: true) ?>
             </div>

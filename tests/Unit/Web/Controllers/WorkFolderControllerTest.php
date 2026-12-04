@@ -19,6 +19,7 @@ use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Work folders section of Settings, Libraries, its Remove, and the check the task picker
@@ -214,7 +215,7 @@ final class WorkFolderControllerTest extends TestCase
             $service ?? self::createStub(WorkFolderService::class),
             $repository,
             $config,
-            new ViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
+            new CheckedViewRenderer(__DIR__ . '/../../../../src/Web/Views'),
             new ResultHandler($logger),
             $logger,
         );

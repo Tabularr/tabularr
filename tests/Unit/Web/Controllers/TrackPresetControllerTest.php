@@ -57,6 +57,7 @@ use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Tasks\TaskKeys;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The Tracks Preset Builder's endpoints. A preset id that belongs to another task type is a
@@ -168,7 +169,7 @@ final class TrackPresetControllerTest extends TestCase
 
     private function renderingController(): TrackPresetController
     {
-        $this->viewRenderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->viewRenderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
 
         return $this->controller();
     }

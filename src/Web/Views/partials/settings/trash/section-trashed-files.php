@@ -32,10 +32,10 @@ use App\Web\Presenters\ViewEscape;
 // The header's buttons and count, which app/settings-trash keeps.
 $emptyTrashHtml = '<button data-setting-key="trash.find_unrecorded" data-setting-section="trashed-files" type="button" id="trash-find-unrecorded" class="btn btn--sm"'
     . ' data-all-recorded="' . ViewEscape::escape(FindUnrecordedTrashSystemTask::ALL_RECORDED) . '"'
-    . ' title="Lists the files in the trash that no record names">Find Unrecorded Files</button>'
+    . ' data-tooltip="Lists the files in the trash that no record names">Find Unrecorded Files</button>'
     . '<span id="trash-empty-total" class="trash-empty-total" aria-live="polite">Counting…</span>'
     . '<button type="button" id="trash-empty" class="btn btn--sm btn--primary-warning"'
-    . ' data-setting-key="trash.empty" data-setting-section="trashed-files" disabled title="Counting matching files">Empty Trash</button>';
+    . ' data-setting-key="trash.empty" data-setting-section="trashed-files" disabled data-tooltip="Counting matching files">Empty Trash</button>';
 ?>
 <section class="settings-section" id="trashed-files">
     <?= $sectionHead('trashed-files', $emptyTrashHtml) ?>
@@ -45,13 +45,13 @@ $emptyTrashHtml = '<button data-setting-key="trash.find_unrecorded" data-setting
         <input type="hidden" name="sort" value="<?= ViewEscape::escape(Cast::toString(($sortManual ?? false) ? ($sort ?? 'trashed') : '')) ?>">
         <input type="hidden" name="direction" value="<?= ViewEscape::escape(Cast::toString($direction ?? 'desc')) ?>">
         <div class="list-toolbar list-toolbar--inset">
-            <div id="trash-filter-state" title="State"
+            <div id="trash-filter-state" data-tooltip="State"
                  data-combo="<?= ViewEscape::jsonAttribute(['name' => 'state', 'options' => TrashLedgerState::options(), 'value' => $state, 'className' => 'combobox--sm']) ?>"
                  hx-get="/settings/trash/table" hx-target="#trash-table" hx-include="#trash-filters" hx-trigger="change"></div>
-            <div id="trash-filter-source" title="Source"
+            <div id="trash-filter-source" data-tooltip="Source"
                  data-combo="<?= ViewEscape::jsonAttribute(['name' => 'source', 'options' => TrashLedgerSource::options(), 'value' => $source, 'className' => 'combobox--sm']) ?>"
                  hx-get="/settings/trash/table" hx-target="#trash-table" hx-include="#trash-filters" hx-trigger="change"></div>
-            <div id="trash-filter-task" title="Task"
+            <div id="trash-filter-task" data-tooltip="Task"
                  data-combo="<?= ViewEscape::jsonAttribute(['name' => 'task', 'options' => $taskOptions, 'value' => $task, 'className' => 'combobox--sm']) ?>"
                  hx-get="/settings/trash/table" hx-target="#trash-table" hx-include="#trash-filters" hx-trigger="change"></div>
             <?= SearchField::open(small: true) ?>

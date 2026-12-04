@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views\Partials;
 
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Each row of Tool Status on Settings → Media Tools puts its status chip on the tool's name line.
@@ -25,7 +25,7 @@ final class ToolStatusRowHeadingTest extends TestCase
         [$name, $status, $update] = $this->children($heading);
         self::assertSame('FFmpeg', $name->textContent);
         self::assertSame('Ready, installed by Tabularr 7.1', trim($status->textContent));
-        self::assertSame('Runs from C:/Tools/ffmpeg.exe', $status->getAttribute('title'));
+        self::assertSame('Runs from C:/Tools/ffmpeg.exe', $status->getAttribute('data-tooltip'));
         self::assertSame('Update to 7.2', trim($update->textContent));
         self::assertSame('', $update->getAttribute('title'));
     }
@@ -53,7 +53,7 @@ final class ToolStatusRowHeadingTest extends TestCase
     /** @param list<array<string, mixed>> $rows */
     private function render(array $rows): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-managed-tools.php', [
+        return (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/settings-managed-tools.php', [
             'supported' => true,
             'rows' => $rows,
             'anythingMissing' => false,

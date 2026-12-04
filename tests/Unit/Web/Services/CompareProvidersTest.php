@@ -34,7 +34,6 @@ use App\Web\Repositories\MediaManagerLookupRepository;
 use App\Web\Repositories\MediaRowEnrichmentRepository;
 use App\Web\Services\ArtworkProxyUrlBuilder;
 use App\Web\Services\CompareProviders;
-use App\Web\Services\CoverProxyUrlBuilder;
 use App\Web\Services\MediaRowColumnResolver;
 use App\Web\Services\MediaRowEnricher;
 use App\Web\Services\PlexNotSentColumnResolver;
@@ -283,7 +282,6 @@ final class CompareProvidersTest extends LibraryMutationDatabaseTest
             $this->factory,
             self::createStub(LibraryRegistry::class),
             self::createStub(Config::class),
-            new CoverProxyUrlBuilder(),
             new ArtworkProxyUrlBuilder(),
             $managers,
             $servers,

@@ -28,4 +28,4 @@ $memLazy = $memLazy ?? false;
         hx-target="this"
         hx-swap="outerHTML"
     <?php endif; ?>
-      title="<?= ViewEscape::escape($memTitle) ?>"><?= ViewEscape::escape($memSummary) ?></span>
+      data-tooltip="<?= ViewEscape::escape($memTitle) ?>"><?= ViewEscape::escape($memSummary) ?></span>

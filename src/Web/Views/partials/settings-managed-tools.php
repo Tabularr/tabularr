@@ -74,7 +74,7 @@ $instruction = ($instruction ?? null) instanceof InstallInstruction ? $instructi
             // The path is the status chip's tooltip rather than a line of its own, because the
             // External tools fields immediately above this card already print the resolved path
             // of every binary.
-            $runsFrom = $resolvedPath !== '' ? ['title' => 'Runs from ' . $resolvedPath] : [];
+            $runsFrom = $resolvedPath !== '' ? ['data-tooltip' => 'Runs from ' . $resolvedPath] : [];
             $badges = [];
             if (!$runnable) {
                 $badges[] = [BadgeTone::Warning, Icon::StatusWarning, 'Not available' . ($missing !== '' ? ' (' . $missing . ')' : ''), $runsFrom];

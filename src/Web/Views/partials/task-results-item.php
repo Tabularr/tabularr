@@ -36,12 +36,12 @@ if ($found === 0 && ($job['is_finder'] ?? false)) {
    data-action="task-results-open"
    data-job-id="<?= $jobId ?>"
    data-label="<?= ViewEscape::escape($label) ?>"
-   title="View results of <?= ViewEscape::escape($label) ?>, run #<?= $jobId ?>">
+   data-tooltip="View results of <?= ViewEscape::escape($label) ?>, run #<?= $jobId ?>">
     <i class="fa-solid <?= ViewEscape::escape($icon) ?> jump-list-icon" aria-hidden="true"></i>
     <span class="task-results-item-body">
         <span class="task-results-item-title"><?= ViewEscape::escape($label) ?></span>
         <span class="task-results-item-detail">
-            <span class="task-results-item-scope" title="<?= ViewEscape::escape($scopeLabels !== [] ? implode("\n", $scopeLabels) : $scope) ?>"><?= ViewEscape::escape($scope) ?></span>
+            <span class="task-results-item-scope" data-tooltip="<?= ViewEscape::escape($scopeLabels !== [] ? implode("\n", $scopeLabels) : $scope) ?>"><?= ViewEscape::escape($scope) ?></span>
             <?php if ($finding !== ''): ?><span class="task-results-item-finding">· <?= ViewEscape::escape($finding) ?></span><?php endif; ?>
         </span>
     </span>

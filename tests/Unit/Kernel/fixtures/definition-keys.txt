@@ -425,7 +425,6 @@ App\Web\Controllers\ImportController
 App\Web\Controllers\LibraryController
 App\Web\Controllers\LibraryMaintenanceController
 App\Web\Controllers\LibraryStatsController
-App\Web\Controllers\MediaCoverController
 App\Web\Controllers\MediaDetailController
 App\Web\Controllers\MediaLocationController
 App\Web\Controllers\MediaTableController

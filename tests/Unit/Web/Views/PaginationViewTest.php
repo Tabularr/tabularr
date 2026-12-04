@@ -9,6 +9,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** Pins the universal pager's wording, control order, and disabled-state contract. */
 final class PaginationViewTest extends TestCase
@@ -17,7 +18,7 @@ final class PaginationViewTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
     }
 
     public function testPagerRendersTheUniversalCollectionContract(): void

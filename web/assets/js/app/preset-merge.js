@@ -303,8 +303,8 @@ function itemHtml(kind, preset, place, total) {
         + handle
         + `<label class="checkbox-hit-area"><input type="checkbox" id="${inputId}" data-preset-id="${id}"`
         + ` data-action-change="builder.merge-check"${on ? " checked" : ""}><span class="checkbox-hit-area__ring"></span></label>`
-        + `<label class="preset-merge-name" for="${inputId}" title="${name}">${name}</label>`
-        + `<span class="preset-merge-count" title="${countText(count, KINDS[kind].one, KINDS[kind].many)}">${formatCount(count)}</span></div>`;
+        + `<label class="preset-merge-name" for="${inputId}" data-tooltip="${name}">${name}</label>`
+        + `<span class="preset-merge-count" data-tooltip="${countText(count, KINDS[kind].one, KINDS[kind].many)}">${formatCount(count)}</span></div>`;
 }
 
 /** @param {MergeKind} kind @param {Array<*>} presets */

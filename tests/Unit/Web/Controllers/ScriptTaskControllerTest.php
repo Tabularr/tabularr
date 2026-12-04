@@ -26,12 +26,12 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Security\CsrfGuard;
 use App\Web\Security\CsrfService;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\BuildsHostNameGuard;
 use Tests\Support\Files\DeniesReads;
 use Tests\Support\Tasks\UsesScriptTaskDatabase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * Settings → Script Tasks over the real schema and a real tasks folder: the page lists every
@@ -84,7 +84,7 @@ final class ScriptTaskControllerTest extends TestCase
             $this->scriptSwitch(),
             new ScriptTaskKeyCheck(new TaskRegistry(), $this->scripts, $resultHandler),
             $this->launcher,
-            new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
+            new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'),
             $this->csrf,
             $resultHandler,
             $this->scriptLogger,

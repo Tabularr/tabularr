@@ -204,7 +204,7 @@ require __DIR__ . '/_path-display.php';
         </span>
         <span class="suggestion-type-icon"
               aria-label="<?= ViewEscape::escape(GeneralSearchTypeCatalog::label($entityType)); ?>"
-              title="<?= ViewEscape::escape(GeneralSearchTypeCatalog::label($entityType)); ?>">
+              data-tooltip="<?= ViewEscape::escape(GeneralSearchTypeCatalog::label($entityType)) ?>">
             <i class="<?= ViewEscape::escape(GeneralSearchTypeCatalog::icon($entityType)); ?>"></i>
         </span>
     </a>

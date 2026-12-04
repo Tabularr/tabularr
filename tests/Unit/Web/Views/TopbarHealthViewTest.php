@@ -6,10 +6,10 @@ namespace Tests\Unit\Web\Views;
 
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
-use App\Web\Templating\ViewRenderer;
 use DOMDocument;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The topbar badge always occupies #topbar-health so an OOB swap from Status
@@ -41,7 +41,7 @@ final class TopbarHealthViewTest extends TestCase
 
         self::assertSame(1, $this->queryCount($xpath, '//a[@id="topbar-health"][contains(@class, "topbar-health--warning")]'));
         self::assertSame('1', $xpath->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "topbar-health-count")])'));
-        self::assertSame('FFmpeg was not found', $xpath->evaluate('string(//a[@id="topbar-health"]/@title)'));
+        self::assertSame('FFmpeg was not found', $xpath->evaluate('string(//a[@id="topbar-health"]/@data-tooltip)'));
         self::assertSame('/settings/status#health', $xpath->evaluate('string(//a[@id="topbar-health"]/@href)'));
     }
 
@@ -54,7 +54,7 @@ final class TopbarHealthViewTest extends TestCase
 
         self::assertSame(1, $this->queryCount($xpath, '//a[@id="topbar-health"][contains(@class, "topbar-health--error")]'));
         self::assertSame('2', $xpath->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "topbar-health-count")])'));
-        $title = $xpath->evaluate('string(//a[@id="topbar-health"]/@title)');
+        $title = $xpath->evaluate('string(//a[@id="topbar-health"]/@data-tooltip)');
         self::assertIsString($title);
         self::assertStringContainsString('2 problems found', $title);
     }
@@ -72,7 +72,7 @@ final class TopbarHealthViewTest extends TestCase
         self::assertSame(1, $this->queryCount($xpath, '//a[@id="topbar-health"][contains(@class, "topbar-health--reminder")]'));
         self::assertSame(0, $this->queryCount($xpath, '//a[@id="topbar-health"][contains(@class, "topbar-health--warning")]'));
         self::assertSame('1', $xpath->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "topbar-health-count")])'));
-        self::assertSame('Reminder: No password is set', $xpath->evaluate('string(//a[@id="topbar-health"]/@title)'));
+        self::assertSame('Reminder: No password is set', $xpath->evaluate('string(//a[@id="topbar-health"]/@data-tooltip)'));
         $spoken = $xpath->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "sr-only")])');
         self::assertIsString($spoken);
         self::assertStringStartsWith('Reminder. Open Settings', trim($spoken));
@@ -88,7 +88,7 @@ final class TopbarHealthViewTest extends TestCase
 
         self::assertSame(1, $this->queryCount($xpath, '//a[@id="topbar-health"][contains(@class, "topbar-health--warning")]'));
         self::assertSame('2', $xpath->evaluate('string(//a[@id="topbar-health"]//span[contains(@class, "topbar-health-count")])'));
-        $title = $xpath->evaluate('string(//a[@id="topbar-health"]/@title)');
+        $title = $xpath->evaluate('string(//a[@id="topbar-health"]/@data-tooltip)');
         self::assertIsString($title);
         self::assertStringStartsWith('2 problems found and 1 reminder. See Settings', $title);
     }
@@ -105,7 +105,7 @@ final class TopbarHealthViewTest extends TestCase
     /** @param list<HealthIssue> $issues */
     private function render(array $issues, bool $oob = false): string
     {
-        return (new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
+        return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))
             ->render('partials/topbar-health.php', [
                 'healthIssues' => $issues,
                 'oob'          => $oob,

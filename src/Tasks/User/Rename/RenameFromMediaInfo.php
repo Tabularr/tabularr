@@ -407,33 +407,38 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
-        $renamed = $this->fileTransfer->rename($taskRunFile->getRealPath(), $new_file)
-            ->log($this->resultHandler, __METHOD__);
-        if ($renamed->isFailure()) {
-            $this->sidecarFiles->settle($owed->getValue());
+        try {
+            $renamed = $this->fileTransfer->rename($taskRunFile->getRealPath(), $new_file)
+                ->log($this->resultHandler, __METHOD__);
+            if ($renamed->isFailure()) {
+                $this->sidecarFiles->settle($owed->getValue());
 
-            return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
+                return Result::fileSystemFailure('Could not rename the file')->withCause($renamed);
+            }
+
+            $this->logger->verbose('The file is renamed.');
+            $this->logger->info('Old Name: ' . $taskRunFile->getRealPath());
+            $this->logger->info('New Name: ' . $new_file);
+
+            $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $new_file, $override)->log($this->resultHandler, __METHOD__);
+            $this->sidecarFiles->followed($owed->getValue());
+            $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
+
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())
+                    ->markChanged()
+                    ->markNeedsUpdate()
+                    ->withOutputs([
+                        new OutputFile($new_file, OutputKind::Move),
+                        ...OutputFile::movedSidecars($moved),
+                    ])
+                    ->report(RenameReport::withSidecars($report, $moved))
+                    ->build(),
+            );
+        } finally {
+            // A step that threw leaves no row under this worker, which may go on to other jobs.
+            $this->sidecarFiles->release($owed->getValue());
         }
-
-        $this->logger->verbose('The file is renamed.');
-        $this->logger->info('Old Name: ' . $taskRunFile->getRealPath());
-        $this->logger->info('New Name: ' . $new_file);
-
-        $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $new_file, $override)->log($this->resultHandler, __METHOD__);
-        $this->sidecarFiles->followed($owed->getValue());
-        $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
-
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())
-                ->markChanged()
-                ->markNeedsUpdate()
-                ->withOutputs([
-                    new OutputFile($new_file, OutputKind::Move),
-                    ...OutputFile::movedSidecars($moved),
-                ])
-                ->report(RenameReport::withSidecars($report, $moved))
-                ->build(),
-        );
     }
 
     /**

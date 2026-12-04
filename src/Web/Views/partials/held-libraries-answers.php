@@ -30,7 +30,7 @@ $post = ' hx-post="' . ViewEscape::escape(Cast::toString($heldUrl ?? '')) . '"'
     . ' data-confirm-focus="cancel"';
 ?>
 <button type="button" class="btn btn--sm"<?= $post ?>
-        title="<?= ViewEscape::escape('Press ' . HeldAnswer::Keep->when() . '.') ?>"
+        data-tooltip="<?= ViewEscape::escape('Press ' . HeldAnswer::Keep->when() . '.') ?>"
         hx-vals="<?= ViewEscape::jsonAttribute(['answer' => 'keep', 'hold' => $heldRemoval->fingerprint]) ?>"
         hx-confirm="<?= ViewEscape::escape(HeldLibrariesPanel::keepQuestion($heldRemoval)) ?>"
         data-confirm-title="Keep Held Libraries"
@@ -42,7 +42,7 @@ $post = ' hx-post="' . ViewEscape::escape(Cast::toString($heldUrl ?? '')) . '"'
         data-confirm-list="<?= ViewEscape::jsonAttribute(ConfirmLines::of(KeptHeldLibraries::cases())) ?>"
         <?php endif; ?>>Keep Held Libraries</button>
 <button type="button" class="btn btn--sm btn--danger"<?= $post ?>
-        title="<?= ViewEscape::escape('Press ' . HeldAnswer::Remove->when() . '.') ?>"
+        data-tooltip="<?= ViewEscape::escape('Press ' . HeldAnswer::Remove->when() . '.') ?>"
         hx-vals="<?= ViewEscape::jsonAttribute(['answer' => 'remove', 'hold' => $heldRemoval->fingerprint]) ?>"
         hx-confirm="<?= ViewEscape::escape(HeldLibrariesPanel::removeQuestion($heldRemoval)) ?>"
         data-confirm-title="Remove Held Libraries"

@@ -10,6 +10,7 @@ use DOMDocument;
 use DOMElement;
 use DOMXPath;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /**
  * The app's links to its website: the Help page, the system menu and the update card.
@@ -23,7 +24,7 @@ final class WebsiteLinksTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->renderer = new ViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $this->renderer = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
     }
 
     public function testTheHelpPageLinksTheWebsiteTheReleaseNotesAndFeedback(): void

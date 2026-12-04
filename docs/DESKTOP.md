@@ -729,7 +729,7 @@ System keeps the system's title bar instead, and Save applies the choice to ever
   group's gaps, and the actions group's gaps. A press on a control, the search field, or an open
   menu stays with it.
 - Below 1520 px the bar's Staged, Tasks, and Settings buttons show their icons alone, with their
-  names as a `title`, because the window buttons and the history group take that room from the
+  names as a tooltip, because the window buttons and the history group take that room from the
   search field.
 - The window's theme is the app theme's `color-scheme`, and Auto follows the system. The
   system's title bar matches the page in System mode, and the window's frame matches it in both.

@@ -21,6 +21,7 @@ import {detailsHtml, detailsPartHtml, searchWords} from "app/preset-browser-deta
 import {appState} from "app/state";
 import {templateImportIsBusy} from "app/template-import";
 import {failedAgainText} from "app/tried-again";
+import {valueTitleHtml} from "app/value-title";
 
 /**
  * @typedef {"column"|"filter"|"style"|"tag_set"} PresetKind
@@ -639,7 +640,7 @@ export function yoursLead(kind, yours) {
 function setYoursHtml(yours) {
     return '<div class="preset-browser-detail-frame"><table class="preset-browser-marks preset-browser-marks--details"><tbody>' + (yours.rules || []).map((rule) => `<tr><td class="preset-browser-mark-columns"><b>${escapeText(rule.name)}</b></td>`
         + `<td class="preset-browser-mark-sample">${escapeText(`${formatCount(rule.found)} of ${formatCount(yours.total)}`)}</td>`
-        + `<td class="preset-browser-mark-condition" title="${escapeText(rule.titles.join(", "))}">${escapeText(rule.titles.length === 0 ? "" : "Such as " + rule.titles.join(", "))}</td></tr>`).join("") + "</tbody></table></div>";
+        + `<td class="preset-browser-mark-condition"${valueTitleHtml(rule.titles.join(", "))}>${escapeText(rule.titles.length === 0 ? "" : "Such as " + rule.titles.join(", "))}</td></tr>`).join("") + "</tbody></table></div>";
 }
 
 /**

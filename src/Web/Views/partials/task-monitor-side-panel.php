@@ -13,6 +13,7 @@ use App\Web\Presenters\Badge;
 use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\TaskMonitorSidePanel;
 use App\Web\Presenters\TaskPathsDisclosure;
+use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -166,13 +167,13 @@ $markerClass = static fn(RunSettingSource $source): string => match ($source) {
             <section class="card card--sm tm-side-section">
                 <h3 class="tm-side-heading">Scope</h3>
                 <?php foreach ($panel['scope'] as $entry): ?>
-                    <div class="tm-side-path" title="<?= ViewEscape::escape($entry['path']) ?>"><?= ViewEscape::escape($entry['label']) ?></div>
+                    <div class="tm-side-path"<?= ValueTitle::attribute($entry['path']) ?>><?= ViewEscape::escape($entry['label']) ?></div>
                 <?php endforeach; ?>
                 <?php if ($panel['scopeFolded'] !== []): ?>
                     <?php // The folded paths continue the list above them, and the toggle under them reads as the dashboard's does.?>
                     <div class="tm-side-scope-list" id="tm-side-scope-more" hidden>
                         <?php foreach ($panel['scopeFolded'] as $entry): ?>
-                            <div class="tm-side-path" title="<?= ViewEscape::escape($entry['path']) ?>"><?= ViewEscape::escape($entry['label']) ?></div>
+                            <div class="tm-side-path"<?= ValueTitle::attribute($entry['path']) ?>><?= ViewEscape::escape($entry['label']) ?></div>
                         <?php endforeach; ?>
                         <?php if ($panel['scopeUnlisted'] > 0): ?>
                             <div class="tm-side-note"><?= ViewEscape::escape(TaskPathsDisclosure::unlistedNote($panel['scopeUnlisted'])) ?></div>

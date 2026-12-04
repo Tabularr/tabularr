@@ -75,7 +75,7 @@ foreach ($table->rows as $row) {
             <span class="media-detail__note">A marked value is unlike most of these files.</span>
         <?php endif; ?>
         <button type="button" class="btn btn--sm media-detail__filters-end" data-action="media-panel.toggle-columns"
-                aria-haspopup="dialog" aria-expanded="false" aria-controls="<?= ViewEscape::escape($columnsMenu) ?>" title="Columns of this comparison">
+                aria-haspopup="dialog" aria-expanded="false" aria-controls="<?= ViewEscape::escape($columnsMenu) ?>" data-tooltip="Columns of this comparison">
             <?= Icon::ComparisonColumns->html() ?> Columns
         </button>
     </div>
@@ -98,7 +98,7 @@ foreach ($table->rows as $row) {
                 <tr<?= $row['current'] ? ' class="is-selected" aria-current="true"' : '' ?> data-file-id="<?= (int) $row['id'] ?>"<?= $opensFiles ? ' data-action="media-panel.open-file"' : '' ?>>
                     <?php if ($table->hasCodes): ?><td><?= ViewEscape::escape($row['code']) ?></td><?php endif; ?>
                     <?php if ($opensFiles): ?>
-                        <td><button type="button" class="media-detail__file-open" title="Show this file's details"><?= ViewEscape::escape($row['title']) ?></button></td>
+                        <td><button type="button" class="media-detail__file-open" data-tooltip="Show this file's details"><?= ViewEscape::escape($row['title']) ?></button></td>
                     <?php else: ?>
                         <td><?= ViewEscape::escape($row['title']) ?></td>
                     <?php endif; ?>
@@ -112,7 +112,7 @@ foreach ($table->rows as $row) {
                         ]);
                         $usualText = $cell['usual'] !== '' ? 'Most of these: ' . $cell['usual'] : 'Most of these have none';
                         ?>
-                        <td<?= $classes !== [] ? ' class="' . ViewEscape::escape(implode(' ', $classes)) . '"' : '' ?><?= $cell['odd'] ? ' title="' . ViewEscape::escape($usualText) . '"' : '' ?>><?= ViewEscape::escape($cell['value']) ?></td>
+                        <td<?= $classes !== [] ? ' class="' . ViewEscape::escape(implode(' ', $classes)) . '"' : '' ?><?= $cell['odd'] ? ' data-tooltip="' . ViewEscape::escape($usualText) . '"' : '' ?>><?= ViewEscape::escape($cell['value']) ?></td>
                     <?php endforeach; ?>
                 </tr>
             <?php endforeach; ?>

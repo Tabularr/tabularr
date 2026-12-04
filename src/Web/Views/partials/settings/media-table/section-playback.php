@@ -57,7 +57,7 @@ $transcodeDirDefault = Cast::toString($transcodeDirDefault ?? '');
                         </div>
                         <button type="button" class="btn btn--icon control-join__end settings-directory-picker"
                                 data-directory-picker hidden
-                                aria-label="Choose Transcode Folder" title="Choose a folder">
+                                aria-label="Choose Transcode Folder" data-tooltip="Choose a folder">
                             <i class="<?= Icon::BrowseFolder->classes() ?>" aria-hidden="true"></i>
                         </button>
                     </div>

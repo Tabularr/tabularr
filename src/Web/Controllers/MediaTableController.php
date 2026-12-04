@@ -993,7 +993,7 @@ class MediaTableController
             $textHtml = $iconOnly ? '' : '<span class="style-deco-text">Value</span>';
         }
         $iconOnlyAttrs = $iconOnly && $iconHtml !== ''
-            ? ' data-style-icon-only="true" title="Value" aria-label="Value" role="img"'
+            ? ' data-style-icon-only="true" data-tooltip="Value" aria-label="Value" role="img"'
             : '';
 
         $html = '<span class="style-deco" style="' . ViewEscape::escape($styleVars) . '"'
