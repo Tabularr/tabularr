@@ -61,7 +61,9 @@ final class ColumnTemplateSizeWidthTest extends TestCase
     public function testTheVisualSuitesMovieBrowserHoldsTheWidestSize(): void
     {
         $seed = (string) file_get_contents(self::VISUAL_SEED);
-        self::assertSame(1, preg_match("/\\(9008, 'column', 'Movie Browser', 0, 0,\\s*'([^']+)'/", $seed, $match), 'The visual seed holds its copy of Movie Browser.');
+        $found = preg_match("/\\(9008, 'column', 'Movie Browser', 0, 0,\\s*'([^']+)'/", $seed, $match);
+        self::assertSame(1, $found, 'The visual seed holds its copy of Movie Browser.');
+        self::assertArrayHasKey(1, $match);
 
         self::assertWideEnough(self::sizeWidth(self::columns($match[1])), 'The visual seed\'s Movie Browser');
     }
