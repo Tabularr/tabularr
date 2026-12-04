@@ -21,6 +21,18 @@ All notable changes to this project are documented here. The format follows
   every folder. The page now shows its first rows at once, the footer says that Tabularr is
   counting the files, and the count and the length of the scroll bar fill in when the count is
   ready. The count is kept, so the next time the same view opens it shows the count at once.
+  extension that few files have, such as srt, opens in a few milliseconds, because it reads only the
+  files with that extension rather than every file. A filter with a rule such as Library is TV Shows
+  reads only the folders of that library, and on a large library it opens about 15 times faster. A
+  filter that matches most of a library, such as Series, opens more than twice as fast the first
+  time. The two pages a view opens with are often asked for at the same moment, and one of them now
+  waits up to 5 seconds for the other's count rather than counting the same files again.
+- **Deploy — The check of the Mac runtime refuses an extension nobody asked for again.**
+  `deploy/macos/check-runtime.php` looked for extensions only among the symbols the program
+  exports, which in the PHP 8.6 runtime held one extension of thirty, so a build that carried an
+  extension `composer.json` does not name would have passed. It now reads every extension the
+  program links, and leaves out only an entry that belongs to one file alone, such as the
+  command-line server's.
 
 ## [0.1.0-beta] - 2026-12-03
 

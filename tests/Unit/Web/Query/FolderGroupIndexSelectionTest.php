@@ -272,8 +272,8 @@ final class FolderGroupIndexSelectionTest extends TestCase
 
     /**
      * A filter whose Library rule confines the view seeks the library as the library picker
-     * does. Walking every library's folders to test each file's library cost 486 ms on the
-     * 689,000-file copy where the seek took 39 ms.
+     * does. Walking every library's folders to test each file's library cost about 100 ms on a
+     * copy of 138,000 files, where the seek took about 8 ms.
      */
     public function testALibraryRuleCountSeeksTheLibraryScopedIndexAndCountsTheSame(): void
     {
@@ -307,8 +307,8 @@ final class FolderGroupIndexSelectionTest extends TestCase
     /**
      * A rule that names two or more libraries counts their folders from the library index only
      * when the libraries hold few files, because each library's folders then need sorting
-     * together. On the 1,076,000-file copy of 2026-12-04 two libraries of 81,000 files counted in
-     * 200 ms sought and 1,060 ms walked, and two of 506,000 files in 1,430 ms sought and 1,220 ms
+     * together. On a copy of 215,000 files two libraries of 16,000 files counted in about 40 ms
+     * sought and 210 ms walked, and two of 101,000 files in about 290 ms sought and 240 ms
      * walked. With no breadth known the count walks, as it did before rules narrowed it.
      */
     public function testATwoLibraryRuleCountSeeksTheLibrariesOnlyWhenTheyHoldFewFiles(): void
@@ -999,8 +999,8 @@ final class FolderGroupIndexSelectionTest extends TestCase
 
     /**
      * A File Extension rule that keeps few files seeks the extension's index, where walking the
-     * grouping index tests every file of the library: srt, 898 files of 1,076,000, counted in
-     * 610 ms walked and 2 ms sought.
+     * grouping index tests every file of the library: srt, 180 files of 215,000, counted in
+     * about 120 ms walked and 2 ms sought.
      */
     public function testANarrowExtensionRuleCountSeeksTheExtensionIndexAndCountsTheSame(): void
     {

@@ -43,9 +43,9 @@ final class MediaTableIndexHints
      * A filter confines a load when every rule is joined to the next by "and" and at least one
      * rule says Library is one or more libraries, so every file it matches lies in the libraries
      * all such rules name. Such a filter reads like the library picker's scope, and an index that
-     * leads with the library seeks those libraries alone: on the 689,000-file copy of 2026-12-03,
-     * the folder count of Library is Videos and audio not English took 486 ms walking every
-     * library's folders and 39 ms seeking Videos. The compiled WHERE must still compare
+     * leads with the library seeks those libraries alone: on a copy of 138,000 files,
+     * the folder count of Library is Videos and audio not English took about 100 ms walking every
+     * library's folders and about 8 ms seeking Videos. The compiled WHERE must still compare
      * `mf."library_id"`, so a forced index always has a term to seek.
      *
      * @return list<int>
