@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 
 /**
  * A native select draws its chevron in a cell as wide as the combobox's toggle, so a select
@@ -13,6 +14,7 @@ use PHPUnit\Framework\TestCase;
  * a few pixels from the border whatever the padding says, which put the New Order chevron of
  * Set Episode Order in Plex against its right edge.
  */
+#[ReadsFolders('web/assets/js')]
 final class SelectDrawsTheComboboxChevronTest extends TestCase
 {
     private const string FORMS = 'web/assets/css/app/forms.css';

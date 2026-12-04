@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Web\ViewSecretScanner;
 
@@ -21,6 +22,7 @@ use Tests\Support\Web\ViewSecretScanner;
  * a plausible-looking thing is NOT a finding, because a checker that cries about
  * `$token->label` is a checker somebody switches off.
  */
+#[ReadsFolders('src/Web/Views')]
 final class ViewSecretScannerTest extends TestCase
 {
     use CreatesTemporaryDirectories;

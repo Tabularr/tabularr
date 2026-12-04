@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\ViewEchoScanner;
 
 /**
@@ -46,6 +47,7 @@ use Tests\Support\Web\ViewEchoScanner;
  * rather than a number to raise. Fix one by escaping the value, casting it if it is a
  * number, or documenting a pre-built-HTML parameter in the view's own docblock.
  */
+#[ReadsFolders('src/Web/Views')]
 final class ViewEchoesAreEscapedOrDocumentedTest extends TestCase
 {
     private const string VIEWS_DIR = __DIR__ . '/../../../../src/Web/Views';

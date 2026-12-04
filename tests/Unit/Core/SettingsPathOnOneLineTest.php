@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /**
  * Fails on a "Settings →" that a person reads and that is written outside the one shared way
@@ -22,6 +23,7 @@ use SplFileInfo;
  * spacing has one owner. PHP goes through the tokenizer, so a comment or a docblock may name a
  * page as prose does, and the other languages skip a line that opens with a comment.
  */
+#[ReadsFolders('desktop/src', 'site/src', 'site/templates', 'web/assets/js/app')]
 final class SettingsPathOnOneLineTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../..';

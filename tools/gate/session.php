@@ -295,7 +295,6 @@ final class GateSession
         $wide = array_fill_keys(GateCheck::repositoryWide(), true);
         $paths = array_map(strval(...), array_keys($changes));
         $names = self::names($paths);
-        $folders = self::folders($paths);
         $counts = ['changed' => [], 'guard' => [], 'named' => []];
         foreach ($tests->files() as $file) {
             $seconds = $tests->seconds($file);
@@ -303,7 +302,7 @@ final class GateSession
             $kind = match (true) {
                 isset($changes[$file]) => 'changed',
                 isset($wide[$file]), $tests->isGuard($file) && ($seconds === null || $seconds < GateTests::SLOW_SECONDS) => 'guard',
-                self::readsAChangedFolder($folders, $text) && $tests->walksFolders($file, $text) => 'guard',
+                self::readsAChangedFolder(self::declaredFolders($text), $paths) => 'guard',
                 self::listsEveryTable($paths, $text) => 'guard',
                 self::isNamed($names, $file, $text) => 'named',
                 default => null,
@@ -350,39 +349,33 @@ final class GateSession
     }
 
     /**
-     * The folders that hold a changed path, as a test that reads a whole folder names it: a path
-     * in quotes, such as FormsWithSecretsPostTest's `__DIR__ . '/../../../../src/Web/Views'`. They
-     * go down to the second level, because a folder at the top is too wide to choose by.
+     * The folders a test class declares it reads whole, with `#[ReadsFolders('src/Web/Views', ...)]`
+     * of tests/Support/ReadsFolders.php, read from its text so that the check loads no test.
      *
-     * @param list<string> $paths
-     * @return list<string> patterns
+     * @return list<string> each folder from the repository's root, without a slash at either end
      */
-    public static function folders(array $paths): array
+    public static function declaredFolders(string $text): array
     {
-        $folders = [];
-        foreach ($paths as $path) {
-            for ($folder = dirname($path); substr_count($folder, '/') >= 1; $folder = dirname($folder)) {
-                $folders[$folder] = '(?<![\w.-])' . preg_quote($folder, '/') . '\/?[\'"]';
-            }
+        if (preg_match('/#\[\s*(?:\\\\?Tests\\\\Support\\\\)?ReadsFolders\s*\(([^)]*)\)\s*\]/', $text, $attribute) !== 1) {
+            return [];
         }
+        preg_match_all('/\'([^\']+)\'|"([^"]+)"/', $attribute[1], $quoted, PREG_SET_ORDER);
 
-        return array_values($folders);
+        return array_values(array_map(static fn(array $match): string => trim($match[2] ?? $match[1], '/'), $quoted));
     }
 
     /**
-     * Whether a test's text names a folder that holds a changed path. A test that also walks
-     * folders reads that folder, so a check runs it with the guards, whatever the count of tests
-     * that name what changed. FormsWithSecretsPostTest reads every view that way, and a check that
-     * did not choose it for a changed view passed a form the landing then refused.
+     * Whether a changed path is in a folder the test declares it reads, or below one. Such a test
+     * can fail on a file that does not name it, so a check runs it with the guards, whatever the
+     * count of tests that name what changed. FormsWithSecretsPostTest reads every view that way, and
+     * a check that did not choose it for a changed view passed a form the landing then refused.
      *
-     * @param list<string> $folders patterns from {@see self::folders()}
+     * @param list<string> $declared folders from {@see self::declaredFolders()}
+     * @param list<string> $paths the changed paths
      */
-    public static function readsAChangedFolder(array $folders, string $text): bool
+    public static function readsAChangedFolder(array $declared, array $paths): bool
     {
-        return array_any(
-            array_chunk($folders, 60),
-            static fn(array $chunk): bool => preg_match('/' . implode('|', $chunk) . '/', $text) === 1,
-        );
+        return array_any($declared, static fn(string $folder): bool => array_any($paths, static fn(string $path): bool => str_starts_with($path, $folder . '/')));
     }
 
     /**

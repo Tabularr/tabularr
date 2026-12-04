@@ -6,10 +6,12 @@ namespace Tests\Unit\Tools;
 
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Gate\LandsInARepository;
+use Tests\Support\ReadsFolders;
 
 require_once dirname(__DIR__, 3) . '/tools/gate/load.php';
 
 /** A landing that waits while another one changes the gate. */
+#[ReadsFolders('tools/gate')]
 final class GateNewestCodeTest extends TestCase
 {
     use LandsInARepository;

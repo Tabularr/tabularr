@@ -9,6 +9,7 @@ use RecursiveCallbackFilterIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 
 /**
  * Fails on text a person reads that calls Tabularr "the app", "this app", or "the application".
@@ -19,6 +20,26 @@ use SplFileInfo;
  * In the installers' scripts and the desktop shell only quoted strings count.
  * CODING_STANDARDS "Prose — text the user reads" states the rule.
  */
+#[ReadsFolders(
+    'deploy/docker',
+    'deploy/linux',
+    'deploy/windows',
+    'desktop/src',
+    'feedback/bin',
+    'feedback/public',
+    'feedback/src',
+    'feedback/templates',
+    'presets/bin',
+    'presets/public',
+    'presets/src',
+    'presets/templates',
+    'site/content',
+    'site/public',
+    'site/src',
+    'site/templates',
+    'web/assets/js/app',
+    'web/assets/templates',
+)]
 final class UserTextNamesTabularrTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../..';

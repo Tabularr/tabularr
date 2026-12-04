@@ -66,14 +66,6 @@ final class GateSessionTest extends TestCase
     }
 
     /**
-     * A test that reads a whole folder names the folder, not each file in it, so a check runs it
-     * with the guards when a file in that folder changes and the test walks folders, itself or
-     * through a helper of tests/Support. FormsWithSecretsPostTest reads every view of
-     * src/Web/Views through SecretFormScanner, and a check that did not choose it for a changed
-     * view passed a form the landing refused. A test that names the folder and walks nothing, and
-     * one that names a folder at the top of the tree, are not chosen this way.
-     */
-    /**
      * A test that lists every table of a database checks a rule against the whole schema, such as
      * the names of tables or the confirm of a new database, so a change to the schema runs it with
      * the guards even when more tests than the limit name what changed.
@@ -104,41 +96,40 @@ final class GateSessionTest extends TestCase
         self::assertNotContains('OneTable', $ran, $result['out']);
     }
 
-    public function testATestThatReadsTheFolderOfAChangedFileRunsWithTheGuards(): void
+    /**
+     * A test that reads a whole folder declares it with the ReadsFolders attribute, so a check runs
+     * it with the guards when a file in that folder or below it changes. FormsWithSecretsPostTest
+     * reads every view of src/Web/Views, and a check that did not choose it for a changed view passed
+     * a form the landing refused. A test that only names the folder, even beside a helper that walks
+     * folders, declares nothing and is not chosen this way.
+     */
+    public function testATestThatDeclaresTheFolderOfAChangedFileRunsWithTheGuards(): void
     {
         $this->commit([
             'tests/Support/Web/Scanner.php' => '<?php new \\RecursiveDirectoryIterator($dir);',
-            'tests/Support/Web/Reader.php' => '<?php \\Tests\\Support\\Web\\Scanner::scan("views");',
-            'tests/Support/Quiet.php' => '<?php final class Quiet {}',
-            'tests/Unit/FormsTest.php' => "<?php use Tests\\Support\\Web\\Scanner; const VIEWS = __DIR__ . '/../../src/Web/Views';",
-            'tests/Unit/ThroughTwoTest.php' => "<?php use Tests\\Support\\Web\\Reader as Views; Views::read(__DIR__ . '/../../src/Web/Views/partials/');",
-            'tests/Unit/OwnWalkTest.php' => "<?php glob(dirname(__DIR__, 2) . '/src/Web/Views' . '/*.php');",
-            'tests/Unit/RendersTest.php' => "<?php use Tests\\Support\\Quiet; const VIEWS = __DIR__ . '/../../src/Web/Views';",
-            'tests/Unit/OtherFolderTest.php' => "<?php use Tests\\Support\\Web\\Scanner; const VIEWS = __DIR__ . '/../../src/Web/ViewsOld';",
-            'tests/Unit/TopTest.php' => "<?php use Tests\\Support\\Web\\Scanner; const ROOT = __DIR__ . '/../../src';",
+            'tests/Unit/FormsTest.php' => "<?php use Tests\\Support\\ReadsFolders;\n#[ReadsFolders('src/Web/Views')]\nfinal class FormsTest {}",
+            'tests/Unit/WiderTest.php' => "<?php\n#[\\Tests\\Support\\ReadsFolders(\n    'web/assets/js',\n    \"src/Web/\",\n)]\nfinal class WiderTest {}",
+            'tests/Unit/NamesOnlyTest.php' => "<?php use Tests\\Support\\Web\\Scanner; const VIEWS = __DIR__ . '/../../src/Web/Views';",
+            'tests/Unit/OtherFolderTest.php' => "<?php\n#[ReadsFolders('src/Web/ViewsOld')]\nfinal class OtherFolderTest {}",
         ], 'tests');
         $this->git('checkout', '-q', '-b', 'mine');
         $this->commit(['src/Web/Views/partials/dialog.php' => "<?php\n"], 'a view');
-        $tests = new \GateTests($this->root . '/repo', $this->root . '/work', dirname($this->state('history.jsonl')));
-        $folders = \GateSession::folders(['src/Web/Views/partials/dialog.php']);
-        $reads = fn(string $test): bool => \GateSession::readsAChangedFolder($folders, (string) file_get_contents($this->root . '/repo/tests/Unit/' . $test . '.php'))
-            && $tests->walksFolders('tests/Unit/' . $test . '.php', (string) file_get_contents($this->root . '/repo/tests/Unit/' . $test . '.php'));
+        $declared = fn(string $test): array => \GateSession::declaredFolders((string) file_get_contents($this->root . '/repo/tests/Unit/' . $test . '.php'));
 
-        self::assertSame(
-            ['FormsTest' => true, 'ThroughTwoTest' => true, 'OwnWalkTest' => true, 'RendersTest' => false, 'OtherFolderTest' => false, 'TopTest' => false],
-            array_combine(
-                ['FormsTest', 'ThroughTwoTest', 'OwnWalkTest', 'RendersTest', 'OtherFolderTest', 'TopTest'],
-                array_map($reads, ['FormsTest', 'ThroughTwoTest', 'OwnWalkTest', 'RendersTest', 'OtherFolderTest', 'TopTest']),
-            ),
-        );
+        self::assertSame(['src/Web/Views'], $declared('FormsTest'));
+        self::assertSame(['web/assets/js', 'src/Web'], $declared('WiderTest'), 'Its full name, many lines, double quotes, and a slash at the end are read.');
+        self::assertSame([], $declared('NamesOnlyTest'));
+        self::assertTrue(\GateSession::readsAChangedFolder(['src/Web'], ['src/Web/Views/partials/dialog.php']), 'A file below the folder is in it.');
+        self::assertFalse(\GateSession::readsAChangedFolder(['src/Web/ViewsOld'], ['src/Web/Views/partials/dialog.php']));
+        self::assertFalse(\GateSession::readsAChangedFolder(['src/Web/Views'], ['src/Web/ViewsOld/dialog.php']), 'A folder whose name only starts the same is another folder.');
 
         $result = $this->gate('check');
 
         self::assertSame(0, $result['exit'], $result['out']);
         $ran = array_map(static fn(string $path): string => substr(basename($path, 'Test.php'), 5), glob($this->root . '/runs-*') ?: []);
         self::assertContains('Forms', $ran, $result['out']);
-        self::assertContains('ThroughTwo', $ran, $result['out']);
-        self::assertNotContains('Renders', $ran, $result['out']);
+        self::assertContains('Wider', $ran, $result['out']);
+        self::assertNotContains('NamesOnly', $ran, $result['out']);
         self::assertNotContains('OtherFolder', $ran, $result['out']);
     }
 

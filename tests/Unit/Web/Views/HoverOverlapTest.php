@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use SplFileInfo;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Views\HoverOverlapScanner;
 
 /**
@@ -24,6 +25,7 @@ use Tests\Support\Views\HoverOverlapScanner;
  * an element with a tooltip in it or around it moves into that tooltip, and a value a reader
  * sees clipped keeps its `title` on an element that holds no tooltip.
  */
+#[ReadsFolders('src/Web', 'src/Web/Views', 'web/assets/js/app')]
 final class HoverOverlapTest extends TestCase
 {
     private const string ROOT = __DIR__ . '/../../../..';

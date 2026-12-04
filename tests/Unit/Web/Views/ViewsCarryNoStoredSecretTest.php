@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
 use Tests\Support\Web\ViewSecretScanner;
 
 /**
@@ -24,6 +25,7 @@ use Tests\Support\Web\ViewSecretScanner;
  *
  * {@see ViewSecretScannerTest} is the other half, proving the checker still reports.
  */
+#[ReadsFolders('src/Web/Views')]
 final class ViewsCarryNoStoredSecretTest extends TestCase
 {
     private const string VIEWS_DIR = __DIR__ . '/../../../../src/Web/Views';
