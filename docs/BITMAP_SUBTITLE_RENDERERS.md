@@ -75,7 +75,15 @@ page's token in its query as `_csrf`, and `app/preview-modals` adds it to every 
 |---|---|---|
 | `vtt`, the default | WebVTT | Shaka Player's text tracks |
 | `ass` | The ASS script | JASSUB |
-| `sup` | The track's packets copied into ffmpeg's `sup` muxer | The browser renderer |
+| `sup` | A PGS track's packets copied into ffmpeg's `sup` muxer | The browser renderer |
+| `mks` | Any other bitmap track's packets copied into a Matroska file | The browser renderer |
+
+- The player asks for a PGS track as `sup` and for every other bitmap track as `mks`, because
+  ffmpeg's `sup` muxer refuses every codec but PGS and the answer, already sent as a 200, then
+  carries no bytes. It hands the renderer a file name ending in `.sup` or `.mks` with the
+  stream, because libbitsub picks its reader by that name, and reads `.mks` as VobSub.
+- libbitsub 1.13.3 reads a DVB subtitle only as raw segments, as MPEG PES packets, or in its own
+  wrapper, never from Matroska, so a DVB track draws nothing in the browser renderer.
 
 - `ToolStream` sends it, and ends ffmpeg at `EMBEDDED_SUBTITLE_STREAM_MAX_BYTES`, 256 MB, after 20
   minutes without a byte, and when the browser leaves. ffmpeg also ends at that size itself, because on

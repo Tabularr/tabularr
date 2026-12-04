@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
+  a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
+  subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a
+  Matroska file, which the player reads, and sends a PGS track as before.
+
 ## [0.1.0-beta] - 2026-12-03
 
 The first public release, and a beta. 0.0.1 was everything before GitHub.
