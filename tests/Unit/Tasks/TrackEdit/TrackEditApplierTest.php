@@ -587,24 +587,46 @@ final class TrackEditApplierTest extends TestCase
         self::assertSame(TrackSourceMatcher::OTHER_COUNT, $result->getMessage());
     }
 
-    /** mkvpropedit has no UID to name, so the file is remuxed. A compiled plan stores a missing UID as null. */
-    public function testATrackWithNoUidIsRemuxed(): void
+    /**
+     * A track with no UID is named by its position, the stream order counted from 1, so a flag or
+     * name edit stays in place as the Edit Tracks manual says, and no new file is written. A
+     * compiled plan stores a missing UID as null.
+     */
+    public function testATrackWithNoUidIsEditedInPlaceByItsPosition(): void
     {
         $props = self::createMock(MkvPropEditProcessor::class);
-        $props->expects(self::never())->method('applyTrackProperties');
+        $props->expects(self::once())->method('setTrackTitle')->with('#2', 'Surround');
+        $props->expects(self::once())->method('applyTrackProperties')->willReturn(Result::successWithObject(new \stdClass()));
         $merge = self::createMock(MkvMergeProcessor::class);
-        $merge->expects(self::once())->method('remux')->willReturn(Result::success());
-        $applier = new TrackEditApplier($props, $merge, self::createStub(FfmpegProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), self::trackRecorder(), new TrackLanguageNormalizer(new LanguageUtils()), new TrackSourceMatcher(new TrackLanguageNormalizer(new LanguageUtils())));
+        $merge->expects(self::never())->method('remux');
+        $recorder = self::createStub(TrackPropertyRecorder::class);
+        $recorder->method('read')->willReturn(Result::successWithArray(['#2' => ['title' => null]]));
+        $applier = new TrackEditApplier($props, $merge, self::createStub(FfmpegProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ResultHandler::class), $recorder, new TrackLanguageNormalizer(new LanguageUtils()), new TrackSourceMatcher(new TrackLanguageNormalizer(new LanguageUtils())));
         $record = new MediaInfoRecord(
-            videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 0, language: 'en', default: true)],
-            audioTracks: [new MediaInfoAudio(streamOrder: 1, trackId: 1, title: '', language: 'en', default: true, forced: false)],
+            videoTracks: [new MediaInfoVideo(streamOrder: 0, trackId: 1, language: 'en', default: true)],
+            audioTracks: [new MediaInfoAudio(streamOrder: 1, trackId: 2, title: '', language: 'en', default: true, forced: false)],
         );
         $audio = new TrackSpec(1, null, StreamKind::Audio, null, new TrackTitleEdit('set', 'Surround'), []);
         $video = new TrackSpec(0, null, StreamKind::Video, null, new TrackTitleEdit('leave'), []);
-        $item = self::createStub(TaskRunFile::class);
-        $item->method('getExtension')->willReturn('mkv');
 
-        self::assertTrue($applier->apply($item, $this->entry([$video, $audio], $record), $record, false)->isSuccess());
+        $result = $applier->apply(self::mkvItem(), $this->entry([$video, $audio], $record), $record, false);
+
+        self::assertSame(TrackEditDisposition::Changed, $result->getValue(), $result->getMessage());
+    }
+
+    /** A track with a UID is still named by it, as before. */
+    public function testATrackWithAUidIsStillEditedByItsUid(): void
+    {
+        $props = self::createMock(MkvPropEditProcessor::class);
+        $props->expects(self::once())->method('setTrackTitle')->with('1001', 'Surround');
+        $props->method('applyTrackProperties')->willReturn(Result::successWithObject(new \stdClass()));
+        $spec = new TrackSpec(1, '1001', StreamKind::Audio, null, new TrackTitleEdit('set', 'Surround'), []);
+        $video = new TrackSpec(0, '1000', StreamKind::Video, null, new TrackTitleEdit('leave'), []);
+        $text = new TrackSpec(2, '1002', StreamKind::Text, null, new TrackTitleEdit('leave'), []);
+
+        $result = $this->applierWith($props, self::trackRecorder())->apply(self::mkvItem(), $this->entry([$video, $spec, $text]), $this->sourceRecord(), true);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
     public function testSoleMp4DefaultOffIsSkippedWithoutCallingFfmpeg(): void

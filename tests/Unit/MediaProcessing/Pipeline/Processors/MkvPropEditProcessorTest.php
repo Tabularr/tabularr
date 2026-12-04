@@ -137,6 +137,22 @@ final class MkvPropEditProcessorTest extends TestCase
         );
     }
 
+    /** A track with no UID is named by its position, so mkvpropedit still edits it in place. */
+    public function testCommandAddressesATrackWithNoUidByItsPosition(): void
+    {
+        $key = MkvPropEditProcessor::trackKey(null, 3);
+        $this->processor->setTrackDefault($key, false);
+        $this->processor->setTrackTitle(MkvPropEditProcessor::trackKey('42', 1), 'Main');
+
+        self::assertSame('#3', $key);
+        self::assertSame('42', MkvPropEditProcessor::trackKey('42', 1));
+        self::assertSame('#1', MkvPropEditProcessor::trackKey('', 1));
+        self::assertSame(
+            'mkvpropedit ' . CommandLine::quote(self::PATH) . ' --edit track:3 --set flag-default=0 --edit track:=42 --set name=Main',
+            $this->captureApplyCommand(),
+        );
+    }
+
     public function testATrackNameAndBcp47LanguageAreDeletedRatherThanSetBlank(): void
     {
         $this->processor->deleteTrackTitle('42');

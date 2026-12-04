@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
+use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 
 /**
@@ -47,8 +48,8 @@ class TrackPropertyRecorder
     ) {}
 
     /**
-     * The file's track properties, keyed by track UID. A track with no UID is left out, because
-     * mkvpropedit cannot address it.
+     * The file's track properties, keyed as {@see MkvPropEditProcessor::trackKey()} keys a track,
+     * which is its UID, or its position in the file when it has none.
      *
      * @return Result<array<array-key, array<string, bool|string|null>>>
      */
@@ -97,8 +98,10 @@ class TrackPropertyRecorder
     }
 
     /**
-     * The snapshot of an `mkvmerge -J` document, each track by its UID and the segment's title
-     * under {@see TrackPropertyRevert::SEGMENT}. It is pure.
+     * The snapshot of an `mkvmerge -J` document, each track by its UID, or by `#N` for the Nth track
+     * when it has none, and the segment's title under {@see TrackPropertyRevert::SEGMENT}. mkvmerge
+     * numbers a Matroska file's tracks from 0 in the order the file lists them, so the Nth track is
+     * the one mkvmerge numbers N - 1. It is pure.
      *
      * @param array<array-key, mixed> $metadata
      * @return array<array-key, array<string, bool|string|null>>
@@ -112,10 +115,12 @@ class TrackPropertyRecorder
         $tracks = $metadata['tracks'] ?? null;
         foreach (is_array($tracks) ? $tracks : [] as $track) {
             $properties = is_array($track) && is_array($track['properties'] ?? null) ? $track['properties'] : [];
+            $id = is_array($track) && is_int($track['id'] ?? null) ? $track['id'] : null;
             $uid = Cast::toString($properties['uid'] ?? '');
-            if ($uid === '') {
+            if ($uid === '' && $id === null) {
                 continue;
             }
+            $key = MkvPropEditProcessor::trackKey($uid, ($id ?? 0) + 1);
             $fields = [];
             foreach (self::PROPERTIES as $field => $property) {
                 $value = $properties[$property] ?? null;
@@ -123,7 +128,7 @@ class TrackPropertyRecorder
                     ? ($value === null ? null : Cast::toString($value))
                     : ($value === null ? in_array($field, self::ON_WHEN_ABSENT, true) : $value === true);
             }
-            $snapshot[$uid] = $fields;
+            $snapshot[$key] = $fields;
         }
 
         return $snapshot;

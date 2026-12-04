@@ -68,9 +68,26 @@ final class TrackPropertyRecorderTest extends TestCase
         ]], $snapshot);
     }
 
-    public function testATrackWithNoUidAndAFileWithNoTracksLeaveOnlyTheSegmentTitle(): void
+    /**
+     * A track with no UID is kept by its position, counted from 1 as mkvpropedit's `track:N`
+     * counts, so File History can write back an in-place edit of it. A track mkvmerge gives no
+     * number either cannot be named and is left out.
+     */
+    public function testATrackWithNoUidIsKeptByItsPosition(): void
     {
-        self::assertSame(['segment' => ['title' => null]], TrackPropertyRecorder::snapshot(['tracks' => [['properties' => ['language' => 'eng']]]]));
+        $snapshot = TrackPropertyRecorder::snapshot(['tracks' => [
+            ['id' => 0, 'properties' => ['uid' => 7]],
+            ['id' => 1, 'properties' => ['language' => 'eng', 'default_track' => false]],
+            ['properties' => ['language' => 'fre']],
+        ]]);
+
+        self::assertSame(['segment', '7', '#2'], array_map('strval', array_keys($snapshot)));
+        self::assertSame('eng', $snapshot['#2']['language']);
+        self::assertFalse($snapshot['#2']['default']);
+    }
+
+    public function testAFileWithNoTracksLeavesOnlyTheSegmentTitle(): void
+    {
         self::assertSame(['segment' => ['title' => null]], TrackPropertyRecorder::snapshot([]));
     }
 
