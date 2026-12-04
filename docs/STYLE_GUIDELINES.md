@@ -340,7 +340,7 @@ stay brighter than the text role of the same tone, because WCAG asks 3 to 1 of a
 | Tone | Meaning |
 |---|---|
 | `accent` | The brand and every control: focus, selection, links, primary buttons |
-| `accent-highlight` | The reader's own marks, such as a value an edit changed or a filter narrowing a list, and the top bar's current page. Never any other control's own color |
+| `accent-highlight` | The reader's own marks, such as a value an edit changed or a filter narrowing a list, the steps of Edit Subtitles that fix the alerts of the subtitle Review opened, and the top bar's current page. Never any other control's own color |
 | `accent2` | The second color where two are needed, such as a second chart series, the gold mark a selected item adds to its teal state, a rating's star, and a track's Forced flag beside the teal of its Default flag |
 | `success` | Completed, succeeded, healthy |
 | `info` | Help, which is the help button and a help tip. Outside a callout, an informational notice such as an info toast |

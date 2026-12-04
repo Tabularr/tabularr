@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — An alert on New Subtitles opens the step of Edit Subtitles that fixes it.** Pressing
+  *Ads found* opens *Clean*, *Long lines* and *Text errors* open *Fix*, a language alert opens
+  *Label*, and a timing alert such as *Ends 44 s late* opens *Basic Sync*, on the subtitle and with
+  any offset or speed the alert names filled in, and each alert's tooltip names the step it opens.
+  *Review* highlights every step that fixes one of the subtitle's alerts in the bar under the list,
+  and *More* with them when *Basic Sync* is one, and each highlighted step's tooltip names the
+  alerts it answers. The alerts in the strip of *Edit Subtitles* open their steps too.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
@@ -83,6 +90,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — The timing line of another cue left inside a cue's text is removed, not
+  wrapped.** A subtitle whose blocks were malformed can hold the number and timing of another cue
+  in a cue's text, such as `299 00:15: 00:15:14,145`. *Fix* wrapped the line as a long one, and New
+  Subtitles showed it as *Long lines*. The new text correction *Remove Malformed Timing Lines*, on
+  by default in the Clean and Fix tasks, removes the number and the timing before any line is
+  wrapped or measured, so New Subtitles counts such a cue as a *Text error* and *Fix* proposes no
+  wrap for it. A cue that only mentions a time or a number, such as "Meet me at 10:30" or "Room
+  299", keeps its text.
 - **Performance — Metadata Matches opens at once after a restart and while a library scan runs.**
   The counts that the Metadata Matches pages, their Matches list, and the top bar's Matches count
   show were kept in the memory of each of Tabularr's web workers, so after a restart, and after each
