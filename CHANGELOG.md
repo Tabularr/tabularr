@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **UI — The Templates view of the preset builders links to the page where you share a preset.**
+  *Share a Preset on presets.tabularr.com*, beside *Back* at the bottom of *Templates* in the
+  column, filter, and style builders, opens presets.tabularr.com's form for sending a preset in a
+  new tab, where you can paste a preset's text from *Export*. It is there whether Online Presets is
+  on or off, because sharing asks nothing of it.
+
 ### Changed
 
 - **Docs — Every install guide's compose file is the compose file that comes with Tabularr.** The
@@ -23,6 +31,14 @@ All notable changes to this project are documented here. The format follows
 - **Internal — The media manager's own cover address, `/MediaCover/`, is gone.** No page reached it,
   because a file without a title has no Sonarr or Radarr title either, and every cover is drawn
   through the artwork address of its title.
+- **Diagnostics — A newer release shows as a reminder in the top bar on every page.** While the
+  last update check found a newer release, the health badge in the top bar shows a reminder that
+  names the new version and the one you run, says what the Updates section of the Status page in
+  Settings offers for it, and links to the release notes, or to the website's changelog when the
+  feed names none, in a new tab. The Media Table, the Tasks page, and other pages without the
+  Settings sidebar showed no sign of an update before. A dismissed reminder comes back when a newer
+  release is found, and installing the update clears it. The dot beside the version in the
+  Settings sidebar and the update card stay as they were.
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
@@ -31,6 +47,32 @@ All notable changes to this project are documented here. The format follows
   match, of matched titles, and of the titles missing for each reason read the fetched records of
   each provider once, from a new index, so counting them all again takes about 560 milliseconds
   instead of about a second.
+- **Tasks — Active Now on the Task Dashboard waits a moment before it adds or removes a card, and
+  can be turned off.** A run shows its card once it has existed for 5 seconds, so a burst of short
+  runs no longer makes cards appear and vanish several times a second or the history under them jump
+  up and down, and a run whose card showed keeps it for 10 seconds after it ends, with how it ended
+  and how long it took. The *Active Now* switch beside *Run Task* hides the cards, and the browser
+  remembers it. The history, its *Active* filter, the *Task Activity* list, the task chips, and the
+  top bar's count still count every run from the moment it starts.
+- **UI — Every Suggested box on Metadata Matches opens the view it names.** The sentence on the
+  overview, in the head of each area, and on Compare Providers ends with a button such as *Open
+  Ready to Switch* or *Open To Decide*, so "Set the 135 series that fit a TMDB order in Plex" leads
+  to those series rather than leaving you to find them.
+- **Docs — Two pictures on the website's home page show new examples.** The Metadata Matches
+  picture shows Tom and Jerry waiting under *To Decide* with three close candidates and the details
+  of the first one open, so you see what its score is made of, and the Episode Orders picture shows
+  Slam Dunk, an anime whose sources number its episodes differently.
+
+- **UI — The Episode Matching card shows what each order can do, and Set Episode Order in Plex keeps its settings over its list.**
+  The name of each order in a series' season table opens a menu with *Use in Tabularr*, *Set in
+  Plex…*, and *Compare Episodes*, and a note that you can close says so. The table says how many
+  files each order holds at their own number and whether Plex offers it. When several orders fit
+  equally well, Tabularr chooses the one Plex offers and names the others. *Use* keeps the card
+  with a line that says what changed and an *Undo* that puts back the order and the first source.
+  A way out the series doesn't need says *Not needed* and why. For one series, Set Episode Order
+  in Plex puts its libraries, its order now, and *New Order* over the columns they change, only its
+  list scrolls, each file takes one line, *Read Again from Plex* shows that it is reading, and
+  *Look for New Orders* says when Plex didn't take the refresh instead of blaming a permission.
 - **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
   second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
   the new tip and options, and exits, and the command that first submitted the branch lands the new
@@ -169,6 +211,20 @@ All notable changes to this project are documented here. The format follows
 
 - **UI — The feedback website's notice of one message says "Read it in the Inbox:".** It said
   "Read them" for one message too.
+- **Backup — The next start deletes the copy of a backup that a stopped restore left.** A restore
+  that was stopped after it copied the backup beside the database, such as by a power cut or a
+  killed process, left a file named like `tabularr.db.restore-<hex>.tmp`, the size of the whole
+  database, until the next restore or backup an hour later. The next start of Tabularr now deletes
+  it, and never a copy that a running restore still uses.
+- **UI — The log line of a task's popover wraps between words.** In the popover a running task's
+  chip opens, a narrow popover broke a word of the log line in the middle, as "r" and "eads". The
+  line now wraps between words, and a word wider than the popover ends in an ellipsis.
+- **Performance — An update that adds an index no longer slows metadata merges until that night's
+  maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
+  scan runs for each title it changed plans from true figures at once. On a large library whose
+  upgrade added 13 indexes, merging one title took about two minutes until Prune History and
+  Logs ran, and now takes under a second.
+
 - **Backup — A restore from *This Data Comes from a Newer Version* that is stopped partway no longer
   leaves Tabularr without a database.** A power cut or a killed process between moving the newer
   database aside and putting the backup in its place left no database, and the next start showed

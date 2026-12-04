@@ -4,6 +4,7 @@ covers:
   - src/Tasks/System/DatabaseOptimizeSystemTask.php
   - src/Tasks/System/PruneHistoryAndLogsSystemTask.php
   - src/Library/Scanner/ScanPlannerStatistics.php
+  - src/Core/Database/Schema/SchemaDdlOperations.php
 ---
 
 # Query planner statistics
@@ -92,6 +93,26 @@ transaction per schema.
 
 It costs about 12 ms per schema, plus one schema re-parse on each open connection's next
 statement. Prepared statements survive it, because SQLite re-prepares them.
+
+## After a migration
+
+A forward walk ends with `SchemaDdlOperations::analyzeTablesWithoutStatistics()`, which analyzes
+each main table that has no `sqlite_stat1` row, or has an index with none. A step that rebuilds
+or renames a table loses the table's row, and a step that adds an index with a plain
+`CREATE INDEX` leaves the new index without one while its table keeps the rest. The planner then
+weighs an index it knows nothing of against indexes it has counted until Prune History and Logs
+runs that night, and a scan right after the upgrade runs before then.
+
+Measured on a 6.6 GB library migrated from schema 278 to 292, whose steps added 13 such indexes:
+
+| State | One-title metadata merge |
+|---|---|
+| Right after a walk that analyzes only the tables with no row | 116.8 s |
+| After analyzing the 13 tables, 1.8 s in all | 0.3 s |
+
+A partial index that holds no row records a zero count, which is then forgotten, so its table is
+analyzed again at the next walk. A walk is the only time this runs, so that costs nothing on a
+normal start.
 
 ## Cadence
 

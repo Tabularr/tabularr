@@ -64,6 +64,7 @@ A few requests are your own act, so they are sent with {setting:ui.online_preset
 - “Send to My Tabularr” keeps your Tabularr's address in your browser alone. The website's page opens it, and the website never sees it.
 - A newer version of a preset you saved is known from the daily list, so it asks nothing more, and only while {setting:ui.online_presets} is on.
 - *Share* sends nothing from the server. Your browser opens the website's form with the preset in the address after a `#`, which no browser sends, and nothing leaves until you press *Send* there.
+- *Share a Preset on presets.tabularr.com*, at the bottom of *Templates* in each preset builder, is a link that your browser opens in a new tab, and Tabularr sends nothing with it.
 
 A preset from presets.tabularr.com names its author, as their GitHub name, and its license. Tabularr keeps both with the preset and includes them in its *Export*, in a settings file, and in a copy, also after the author deleted their account there. A preset you made names nobody, and neither does its export.
 

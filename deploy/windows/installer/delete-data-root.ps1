@@ -391,7 +391,7 @@ $TabularrDataKinds = @{
     tree = @{ Files = '.+'; Dirs = @(, @('.+', 'tree')) }
     database = @{
         Alone = $true; Needs = 'tabularr.db'
-        Files = '(tabularr|runtime)\.db(-(wal|shm|journal)|\.lock|\.swap\.lock|\.swap-journal(\.tmp)?|\.restored\.lock' +
+        Files = '(tabularr|runtime)\.db(-(wal|shm|journal)|\.lock|\.swap\.lock|\.swap-journal(\.tmp)?|\.restored\.lock|\.staging\.lock' +
             '|\.restored-(config|serving|report)(\.[a-z0-9.]+)?|\.pending-restore(-(config|serving|report))?(\.[a-z0-9.]+)?(-(wal|shm|journal))?' +
             '|\.(swap|restore)-[0-9a-f]{12}(\.tmp)?(-(wal|shm|journal))?|\.set-aside-\d{8}-\d{6}(-\d+)?(-(wal|shm))?)?'
     }

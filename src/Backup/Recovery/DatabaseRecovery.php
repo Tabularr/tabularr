@@ -207,6 +207,8 @@ final readonly class DatabaseRecovery
                     @unlink($stagingPath . $suffix);
                 }
             }
+            // The copy is gone or in place, so this restore stops holding it from the next start.
+            SqliteFileSwap::releaseStaging($stagingPath);
         }
 
         $this->damageMarker->forget($this->databasePath());

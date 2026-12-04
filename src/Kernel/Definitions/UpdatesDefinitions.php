@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Kernel\Definitions;
 
+use App\Updates\UpdateAvailableHealthCheck;
 use App\Updates\UpdateFeed;
 use App\Updates\UpdateFeedHealthCheck;
 use App\Updates\UpdateFeedVerifier;
@@ -47,6 +48,7 @@ final class UpdatesDefinitions
             UpdateFeedHealthCheck::class => autowire(),
             UpdateInstaller::class       => autowire(),
             UpdateService::class         => autowire(),
+            UpdateAvailableHealthCheck::class => autowire(),
         ];
     }
 }

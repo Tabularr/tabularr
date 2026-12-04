@@ -6,6 +6,7 @@ use App\Tasks\Jobs\TaskDashboardKind;
 use App\Web\Config\AppDestination;
 use App\Web\Config\Icon;
 use App\Web\Models\TaskDashboardDateRange;
+use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -21,6 +22,10 @@ use App\Web\Presenters\ViewEscape;
  * `app/task-dashboard-choices` adds to that request. A link that names runs, a
  * range or a kind shows what it names, with every range and kind where it names none, so
  * nothing remembered hides a run it points at.
+ *
+ * The Active Now switch shows or hides the cards of the runs in progress above the history, and
+ * this browser remembers it, as Metadata Matches remembers its Details switch. Off, the history,
+ * its Active filter, and the top bar's count still count every run.
  *
  * @var string $dashboardStatus Optional initial status filter from the page URL.
  * @var int $dashboardJobId The run the page URL opens, or 0.
@@ -47,10 +52,19 @@ $dashboardUrlEsc = ViewEscape::escape($dashboardUrl);
             <h1><?= ViewEscape::escape(AppDestination::Tasks->label()) ?></h1>
             <span class="td-page-head-sub">Monitor running tasks and review history</span>
         </div>
-        <button class="btn btn--primary" type="button" data-action="task-picker.open"
-                title="Run a task">
-            <i class="<?= Icon::RunTask->classes() ?> button-icon" aria-hidden="true"></i>Run Task
-        </button>
+        <div class="td-page-head-actions">
+            <?= ToggleSwitch::html(
+                true,
+                ['id' => 'td-active-now-switch', 'data-action-change' => 'task-dashboard.active-now', 'data-on-mount' => 'task-dashboard.active-now-mount', 'aria-label' => 'Active Now'],
+                'Active Now',
+                small: true,
+                label: ['title' => 'Shows a card for each task that is running, above the history'],
+            ) ?>
+            <button class="btn btn--primary" type="button" data-action="task-picker.open"
+                    title="Run a task">
+                <i class="<?= Icon::RunTask->classes() ?> button-icon" aria-hidden="true"></i>Run Task
+            </button>
+        </div>
     </div>
     <div id="task-activity-content"
          <?= $dashboardNamesRuns ? '' : 'data-task-dashboard-remembered' ?>

@@ -134,7 +134,7 @@ final class DatabaseRecoveryTest extends TestCase
         self::assertSame('Restored backup_good.db. The previous file is kept at ' . $kept[0] . '.', $result->getValue());
         self::assertNull($this->marker->read());
         self::assertFalse($this->consent->granted());
-        self::assertSame([], glob($this->databasePath . '.staging*') ?: []);
+        self::assertSame([], glob(SqliteFileSwap::stagingGlob($this->databasePath)) ?: [], 'No staging copy is left.');
     }
 
     /**

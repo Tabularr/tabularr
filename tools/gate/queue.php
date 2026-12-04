@@ -226,10 +226,10 @@ final class GateQueue
 
     /**
      * What a branch would clash with among the places in the line: a schema version that another
-     * place raises too, and the files a merge with another place would conflict in. Two branches
-     * that each take the next schema number conflict at the second one's turn, after its wait, so
-     * a check and a landing say it when the branch is submitted. It blocks nothing, because a
-     * branch ahead may still be rejected.
+     * place raises too, and the files other than the migrators a merge with another place would
+     * conflict in. Two branches that each take the next schema number clash at the second one's
+     * turn, where its landing renumbers its steps, so a check and a landing say it when the branch
+     * is submitted. It blocks nothing, because a branch ahead may still be rejected.
      *
      * @param list<array<string,mixed>> $places as {@see live()} answers them
      * @return list<string> one line for each clash
@@ -254,13 +254,14 @@ final class GateQueue
             foreach ($raised as $kind => $version) {
                 $taken = $versions[$kind] ?? null;
                 if ($taken !== null && $taken > ($base[$kind] ?? 0)) {
-                    $lines[] = 'gate: ' . $kind . (($base[$kind] ?? 0) + 1) . ' is also taken by ' . $other . ', which is in the line. If it lands first, renumber after it does.';
+                    $lines[] = 'gate: ' . $kind . (($base[$kind] ?? 0) + 1) . ' is also taken by ' . $other . ', which is in the line. If it lands first, this branch\'s landing renumbers its steps after it, and `php tools/gate.php renumber` gives the branch those numbers once it has landed.';
                     $clashed = true;
                 }
             }
             if ($clashed) {
                 $merged = GateGit::run($repository, ['merge-tree', '--write-tree', '--name-only', '--no-messages', $tip, $theirs]);
-                $files = array_slice(array_values(array_filter(array_map(trim(...), explode("\n", $merged['out'])))), 1);
+                // The renumbering writes the migrators of a clash, so only the other files are said.
+                $files = array_values(array_diff(array_slice(array_values(array_filter(array_map(trim(...), explode("\n", $merged['out'])))), 1), array_column(GateRenumber::KINDS, 'migrator')));
                 if ($merged['exit'] === 1 && $files !== []) {
                     $lines[] = 'gate: it would conflict with ' . $other . ' in ' . implode(', ', $files) . '.';
                 }

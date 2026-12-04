@@ -40,6 +40,13 @@
     margin: 0;
 }
 
+/* The Active Now switch and Run Task, at the right of the page head. */
+.td-page-head-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+}
+
 .td-page-head-sub {
     font-size: var(--text-sm);
     color: var(--text);
@@ -84,6 +91,11 @@
 
     display: flex;
     flex-direction: column;
+}
+
+/* A card whose run is younger than Active Now's delay is drawn hidden, so the live updates keep it current. */
+.td-run[hidden] {
+    display: none;
 }
 
 .td-run.is-system {

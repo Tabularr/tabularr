@@ -19,6 +19,93 @@ final class GateSession
     private const int WAIT_SECONDS = 1800;
 
     /**
+     * Merges the trunk into the branch of a worktree and gives the branch's new schema steps the
+     * numbers after the trunk's, as a landing does on its turn, so the branch has its final numbers
+     * before it lands. It writes the renumbering commit and the merge on the branch and moves the
+     * worktree to them, and it changes nothing when the trunk holds none of the branch's numbers.
+     *
+     * @param list<string> $args
+     */
+    public static function renumber(GateRepository $repository, string $tree, array $args): int
+    {
+        foreach ($args as $arg) {
+            if (!str_starts_with($arg, '--into=')) {
+                throw new GateRefusal('renumber does not take ' . $arg . '.', 2);
+            }
+        }
+        $tree = rtrim(str_replace('\\', '/', $tree), '/');
+        $branch = trim(GateGit::run($tree, ['symbolic-ref', '--short', '-q', 'HEAD'])['out']);
+        if ($branch === '' || in_array($branch, GateRepository::TRUNKS, true)) {
+            throw new GateRefusal('renumber works on the branch of a worktree, and ' . $tree . ' is ' . ($branch === '' ? 'on no branch' : 'on ' . $branch) . '.', 2);
+        }
+        if (GateGit::run($tree, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])['exit'] === 0) {
+            throw new GateRefusal('a merge is in progress in ' . $tree . '. End it with `git merge --abort`, and run renumber, which merges ' . $repository->target . ' itself.', 2);
+        }
+        if (trim(GateGit::out($tree, ['status', '--porcelain', '--untracked-files=no'])) !== '') {
+            throw new GateRefusal('the worktree has changes that are not committed. Commit them and run renumber again.', 2);
+        }
+        $tip = GateGit::out($tree, ['rev-parse', 'HEAD']);
+        $head = $repository->head();
+        if (GateGit::isAncestor($tree, $head, $tip)) {
+            echo $branch, ' already holds ', $repository->target, ' ', substr($head, 0, 9), ", so there is nothing to renumber.\n";
+
+            return 0;
+        }
+        $renumbered = GateRenumber::merge($repository->common, $head, $tip, $branch, $repository->target, true);
+        if ($renumbered === null) {
+            echo $repository->target, ' holds none of the numbers of ', $branch, "'s steps, so there is nothing to renumber. `git merge ", $repository->target, "` brings it in.\n";
+
+            return 0;
+        }
+        $lines = GateRenumber::lines($renumbered['renamed']);
+        $message = "Merge branch '" . $repository->target . "' into " . $branch . "\n\n" . implode("\n", $lines) . "\n";
+        $stale = "A development data root that applied a step under its old number no longer matches the branch. Throw it away and start a new one.\n";
+        if ($renumbered['tree'] === null) {
+            self::leaveConflicts($repository, $tree, $branch, $head, $renumbered, $message, $lines);
+            echo $stale;
+
+            // The branch has its numbers, and the session has files to settle before the merge is done.
+            return 1;
+        }
+        $merge = GateGit::out($tree, ['commit-tree', $renumbered['tree'], '-p', $renumbered['commit'], '-p', $head, '-F', '-'], [], $message);
+        self::moveTo($tree, $branch, $merge);
+        echo $branch, ' is now ', substr($merge, 0, 9), ', ', $repository->target, ' ', substr($head, 0, 9), ' merged in, with its steps renumbered by ', substr($renumbered['commit'], 0, 9), ":\n  ", implode("\n  ", $lines), "\n", $stale;
+
+        return 0;
+    }
+
+    /**
+     * Moves the branch to the renumbering and merges the trunk in the worktree, with the migrators
+     * written as the renumbering has them, and leaves the other conflicts for the session to settle.
+     *
+     * @param array{commit: string, tree: string|null, renamed: array<string,string>, conflicts: list<string>, migrators: array<string,string>} $renumbered
+     * @param list<string> $lines
+     */
+    private static function leaveConflicts(GateRepository $repository, string $tree, string $branch, string $head, array $renumbered, string $message, array $lines): void
+    {
+        self::moveTo($tree, $branch, $renumbered['commit']);
+        $merged = GateGit::run($tree, ['merge', '--no-ff', '--no-commit', '-m', rtrim($message), $head]);
+        if (GateGit::run($tree, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])['exit'] !== 0) {
+            throw new GateRefusal($branch . ' has its steps renumbered by ' . substr($renumbered['commit'], 0, 9) . ', but git could not start the merge of ' . $repository->target . ': ' . trim($merged['err'] . ' ' . $merged['out']));
+        }
+        foreach ($renumbered['migrators'] as $path => $text) {
+            GateFile::put($tree . '/' . $path, $text);
+            GateGit::out($tree, ['add', '--', $path]);
+        }
+        echo $branch, ' is now ', substr($renumbered['commit'], 0, 9), ', which renumbers its steps:', "\n  ", implode("\n  ", $lines), "\n";
+        echo 'The merge of ', $repository->target, ' ', substr($head, 0, 9), " is under way in the worktree, with the steps and SCHEMA_VERSION settled. These files conflict for you to settle:\n";
+        echo '  ', implode("\n  ", $renumbered['conflicts']), "\nSettle them, `git add` them, and `git commit` finishes the merge.\n";
+    }
+
+    private static function moveTo(string $tree, string $branch, string $commit): void
+    {
+        $moved = GateGit::run($tree, ['merge', '--ff-only', '-q', $commit]);
+        if ($moved['exit'] !== 0) {
+            throw new GateRefusal('git could not move ' . $branch . ' to ' . substr($commit, 0, 9) . ': ' . trim($moved['err'] . ' ' . $moved['out']));
+        }
+    }
+
+    /**
      * Runs the check when all but one of those asked for before it have ended.
      *
      * @param list<string> $args test files to run in place of those the check chooses
@@ -80,7 +167,9 @@ final class GateSession
         $base = GateGit::out($tree, ['merge-base', 'refs/heads/' . $repository->target, 'HEAD']);
         // A schema number a branch in the line takes too is said before the tests, so it is renumbered before a wait.
         $branch = trim(GateGit::run($tree, ['symbolic-ref', '--short', '-q', 'HEAD'])['out']);
-        $claims = GateQueue::schemaClaims($repository->common, $branch, GateGit::out($tree, ['rev-parse', 'HEAD']), GateGit::out($tree, ['rev-parse', 'refs/heads/' . $repository->target]), GateQueue::live($repository->state('queue')));
+        $tip = GateGit::out($tree, ['rev-parse', 'HEAD']);
+        $trunk = GateGit::out($tree, ['rev-parse', 'refs/heads/' . $repository->target]);
+        $claims = [...GateRenumber::warnings($repository->common, $repository->target, $trunk, $tip), ...GateQueue::schemaClaims($repository->common, $branch, $tip, $trunk, GateQueue::live($repository->state('queue')))];
         foreach ($claims as $line) {
             echo $line, "\n";
         }

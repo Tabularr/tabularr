@@ -122,6 +122,8 @@ const _fallback = {
     _lastSidebarScanRefreshAt: 0,
     _lastTaskActivityRefreshAt: 0,
     _taskActivityRefreshTrailingTimer: null,
+    /** The wait until Active Now's next card shows or leaves, which task-activity-refresh keeps one of. */
+    _activeNowChangeTimer: null,
     _taskDashboardRegionRefreshTimer: null,
     /** True while a read of the task dashboard's regions waits for the dashboard's first answer to settle. */
     _taskDashboardReadAfterLoad: false,
