@@ -3171,7 +3171,7 @@ Every package. These are the PHP libraries composer.lock pins for Tabularr,
 installed under vendor/ without the development packages.
 
 --------------------------------------------------------------------------------
-laravel/serializable-closure 2.0.13
+laravel/serializable-closure 2.2.0
 --------------------------------------------------------------------------------
 Files: vendor/laravel/serializable-closure/
 License: MIT
