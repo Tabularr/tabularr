@@ -2677,6 +2677,13 @@ final class SettingsRegistry
     public const int SLOW_REQUEST_THRESHOLD_MS = 500;
 
     /**
+     * The longest wait for a busy worker that {@see \App\Web\Runtime\RequestTimingPolicy::waitedMs()}
+     * believes. A longer one reads as unknown, because only a clock that jumped or an arrival time
+     * sent by something other than Caddy gives one, and it should make no slow page row.
+     */
+    public const int ARRIVAL_WAIT_LIMIT_MS = 600_000;
+
+    /**
      * The same for the Media Table, whose main query normally takes 1.3 to 1.6 seconds
      * on a large library. Past this it shows on the Health page.
      */
@@ -2796,6 +2803,14 @@ final class SettingsRegistry
 
     /** How long a request to a subtitle manager is kept with its result for New Subtitles, in days. */
     public const int SUBTITLE_MANAGER_REQUEST_KEEP_DAYS = 30;
+
+    /**
+     * How long a row of `runtime.cache_shared_counts` is kept after a count was last stored under
+     * it, see {@see \App\Core\Database\Changes\SharedCounts::prune()}. A key of a connection no
+     * library names any more is never read again, and a key a page still asks for is counted and
+     * stored again after any write, so the rows it deletes cost at most one count each.
+     */
+    public const int SHARED_COUNT_KEEP_DAYS = 30;
 
     /**
      * How long after a subtitle from a subtitle manager is listed on New Subtitles the background

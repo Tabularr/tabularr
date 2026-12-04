@@ -134,6 +134,27 @@ class FolderGroupCountCacheRepository
     }
 
     /**
+     * Whether a count of `$cacheKey` is stored under any stamp, current or not, which says a page
+     * counted that view since its row was last trimmed away.
+     *
+     * @return Result<bool>
+     */
+    public function isKept(string $cacheKey): Result
+    {
+        $result = $this->sqliteStatementRunner->fetchOne(
+            'SELECT 1 FROM cache_folder_counts WHERE cache_key = :cache_key',
+            [':cache_key' => [$cacheKey, SQLITE3_TEXT]],
+            'is kept',
+            LogCategory::forClass(self::class),
+        );
+        if ($result->isFailure()) {
+            return $result;
+        }
+
+        return Result::successWithBool($result->getValue() !== null, 'Kept count looked up.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Stores a count under the stamp {@see stamp()} returned before the count ran, and removes the
      * rows stored before the newest {@see $keptRows}. A row stored again replaces the old one, so
      * it takes a new rowid and counts as stored last, and the rows stored first are those with the

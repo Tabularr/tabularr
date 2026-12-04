@@ -54,20 +54,21 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         self::assertSame(['sonarr', 'radarr'], $types);
         self::assertSame([
             ['running', 5, 'Starting Prune History and Logs.'],
-            ['running', 6, 'Task history (runtime database): history done'],
-            ['running', 12, 'Event history (runtime database): ok.'],
-            ['running', 19, 'Requests Plex made of the metadata provider (runtime database): ok.'],
-            ['running', 25, 'Subtitle timing comparisons (runtime database): ok.'],
-            ['running', 31, 'Task metadata (main database): jobs done'],
-            ['running', 38, 'Log files: logs done'],
-            ['running', 44, 'Login attempts: Pruned 0 login attempt(s).'],
-            ['running', 50, 'MediaInfo History (main database): ok.'],
-            ['running', 57, 'Metadata provider data (main database): ok.'],
-            ['running', 63, 'Metadata provider images and credits: ok.'],
-            ['running', 69, 'People with no credit (main database): ok.'],
-            ['running', 76, 'NFO files not read any more (main database): ok.'],
-            ['running', 82, 'Unused shared strings (main database): ok.'],
-            ['running', 88, 'Filename layouts: Refreshed 2 Automatic layouts.'],
+            ['running', 5, 'Task history (runtime database): history done'],
+            ['running', 11, 'Event history (runtime database): ok.'],
+            ['running', 17, 'Requests Plex made of the metadata provider (runtime database): ok.'],
+            ['running', 23, 'Subtitle timing comparisons (runtime database): ok.'],
+            ['running', 29, 'Stored counts nothing counted again (runtime database): ok.'],
+            ['running', 35, 'Task metadata (main database): jobs done'],
+            ['running', 41, 'Log files: logs done'],
+            ['running', 47, 'Login attempts: Pruned 0 login attempt(s).'],
+            ['running', 53, 'MediaInfo History (main database): ok.'],
+            ['running', 59, 'Metadata provider data (main database): ok.'],
+            ['running', 65, 'Metadata provider images and credits: ok.'],
+            ['running', 71, 'People with no credit (main database): ok.'],
+            ['running', 77, 'NFO files not read any more (main database): ok.'],
+            ['running', 83, 'Unused shared strings (main database): ok.'],
+            ['running', 89, 'Filename layouts: Refreshed 2 Automatic layouts.'],
             ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index row(s) in 12 ms.'],
         ], $events);
         $outcome = $result->getValue();
@@ -82,13 +83,14 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ->execute($this->context(), $rows->reporter());
         self::assertTrue($result->isFailure());
 
-        self::assertCount(15, $rows->rows());
+        self::assertCount(16, $rows->rows());
         self::assertSame(['Task history (runtime database)', 'done', '1 cleaned up'], $rows->rows()[0]);
         self::assertSame(['Subtitle timing comparisons (runtime database)', 'skipped', ''], $rows->rows()[3]);
-        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[4], 0, 2));
-        self::assertStringStartsWith('Failed: ', $rows->rows()[4][2]);
-        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[5], 'A step with nothing to clean up says so.');
-        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[14]);
+        self::assertSame(['Stored counts nothing counted again (runtime database)', 'skipped', ''], $rows->rows()[4]);
+        self::assertSame(['Task metadata (main database)', 'skipped'], array_slice($rows->rows()[5], 0, 2));
+        self::assertStringStartsWith('Failed: ', $rows->rows()[5][2]);
+        self::assertSame(['Log files', 'skipped', ''], $rows->rows()[6], 'A step with nothing to clean up says so.');
+        self::assertSame(['Query planner statistics', 'done', ''], $rows->rows()[15]);
     }
 
     public function testFailureProgressNamesTheStepAndAReasonForTheReader(): void
@@ -102,7 +104,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ->execute($this->context(), $reporter);
 
         self::assertTrue($result->isRuntimeFailure());
-        self::assertSame(['running', 6, 'Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, null, 'error'], $events[1]);
+        self::assertSame(['running', 5, 'Task history (runtime database) failed: ' . ReaderMessage::DATABASE_ERROR, null, 'error'], $events[1]);
         self::assertSame('Prune History and Logs completed with failures: Task history (runtime database).', $result->getMessage());
         self::assertSame(['failed', 100, $result->getMessage(), null, 'error'], end($events));
     }
@@ -176,6 +178,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $plannerStatistics,
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->pruner(SubtitleComparisonRepository::class, 'prune'),
+            $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -257,6 +260,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->plannerStatistics(),
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->pruner(SubtitleComparisonRepository::class, 'prune'),
+            $this->pruner(\App\Core\Database\Changes\SharedCounts::class, 'prune'),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
@@ -311,6 +315,32 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
     }
 
     /** Prune History and Logs deletes the kept timing comparisons of the New Subtitles page older than 30 days, and says so. */
+    /** Stored counts nothing counted again for 30 days are deleted, which the closing sentence names. */
+    public function testOldStoredCountsReachTheClosingSentence(): void
+    {
+        $captured = [];
+        $result = $this->task(
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            Result::successWithInt(0, 'ok.'),
+            sharedCounts: Result::successWithInt(60, 'Deleted 60 stored count(s) not counted for 30 days.'),
+        )->execute($this->context(), $this->reporterCapturing($captured));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('Prune History and Logs finished: cleaned up old stored counts.', $outcome->terminalMessage());
+    }
+
+    /** @param Result<int>|null $pruned */
+    private function sharedCounts(?Result $pruned): \App\Core\Database\Changes\SharedCounts
+    {
+        $counts = self::createStub(\App\Core\Database\Changes\SharedCounts::class);
+        $counts->method('prune')->willReturn($pruned ?? Result::successWithInt(0, 'ok.'));
+
+        return $counts;
+    }
+
     public function testOldSubtitleTimingComparisonsReachTheClosingSentence(): void
     {
         $captured = [];
@@ -350,8 +380,9 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
  * @param Result<int>|null $logins Defaults to a successful no-op prune.
  * @param Result<int>|null $expired The metadata provider sweep, a no-op by default.
  * @param Result<int>|null $comparisons The prune of the kept subtitle timing comparisons, a no-op by default.
+ * @param Result<int>|null $sharedCounts The prune of the stored counts, a no-op by default.
  */
-    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null): PruneHistoryAndLogsSystemTask
+    private function task(Result $history, Result $jobs, Result $logs, ?Result $logins = null, ?FilenameLayoutPuller $puller = null, ?Result $expired = null, ?Result $comparisons = null, ?Result $sharedCounts = null): PruneHistoryAndLogsSystemTask
     {
         $historyPruner = self::createStub(TaskHistoryPruner::class);
         $historyPruner->method('run')->willReturn($history);
@@ -381,6 +412,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             $this->plannerStatistics(),
             $this->pruner(\App\MediaServer\ProviderSetup\ProviderRequestLog::class, 'prune'),
             $this->comparisons($comparisons),
+            $this->sharedCounts($sharedCounts),
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             deadline: new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),

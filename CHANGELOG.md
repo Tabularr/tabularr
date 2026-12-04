@@ -8,12 +8,33 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The preset website draws its previews sooner.** A preview frame on
+  presets.tabularr.com loaded the whole stylesheet of Tabularr, 357 KB, and each card was asked
+  for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
+  the page starts loading before the first frame asks for it, and a browser keeps each card until
+  the website draws that preset anew.
+- **Performance — Two different Folder views opened at once seldom wait for each other.** The page
+  that counts a view holds one of 256 locks rather than one of 16, so a page of another view
+  rarely waits for that count. Prune History and Logs also deletes the counts Tabularr stores for
+  the top bar and the pages that nothing has counted again for 30 days.
 - **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
   Setup's *Automation* step and choosing *Update Webhooks* on the Status page used to wait for
   every Sonarr, Radarr, Lidarr, and Bazarr before the page answered, so three apps that never
   answered held it for about two minutes. Both now end at once and ask every app at the same
   time, and each app's result shows on the page as soon as that app answers or its 40-second wait
   ends. Leaving the page does not stop them, and the page shows the results when you come back.
+- **Performance — The first Folder View page after a scan that added files opens as fast as any
+  other.** A scan that adds files now counts the files and folders of the Folder View that shows
+  every library with no filter as it ends, so the first page after it reads that count rather than
+  counting them, which took about 300 ms on a library of a million files. A task run from the
+  command line counts again the counts the top bar and the pages show as it ends, as a run that
+  Tabularr starts does, so the first page after it does not count them either. The "Slow request
+  detail" line in the log now says how long a request waited for a busy worker before Tabularr
+  started on it, and a page that a person waited for that long counts as slow.
+- **Deploy — The third-party notices no longer name libedit and ncurses as part of the Linux
+  runtime.** Neither library is inside the runtime the Linux packages carry, because only MIT
+  Kerberos used them and it already left that runtime, so the build no longer makes them and the
+  notices, and the License tag of the .rpm, credit only what the runtime holds.
 
 ### Fixed
 

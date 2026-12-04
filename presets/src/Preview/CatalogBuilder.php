@@ -177,7 +177,43 @@ final readonly class CatalogBuilder
             $presets[$id] = $this->preset($id, $template, $preset, $json, $drawn);
         }
 
-        return ['data' => ['version' => $version, 'files' => $this->files, 'assets' => $assets, 'sections' => $sections, 'presets' => array_values($presets)], 'drawings' => $drawings];
+        return self::printed(['data' => ['version' => $version, 'files' => $this->files, 'assets' => $assets, 'sections' => $sections, 'presets' => array_values($presets)], 'drawings' => $drawings]);
+    }
+
+    /**
+     * A catalog drawn with `Catalog::ASSETS_MARK` for the folder of the previews' files, placed in the
+     * folder the build names once it has written those files from what the drawings use.
+     *
+     * @param array{data: CatalogArray, drawings: array<string, string>} $built
+     * @return array{data: CatalogArray, drawings: array<string, string>}
+     */
+    public static function placed(array $built, string $assets): array
+    {
+        $built['data']['assets'] = $assets;
+        $built['drawings']       = array_map(static fn(string $html): string => str_replace(Catalog::ASSETS_MARK, $assets, $html), $built['drawings']);
+
+        return self::printed($built);
+    }
+
+    /**
+     * Each preset with the fingerprint of its drawings, which their addresses carry.
+     *
+     * @param array{data: CatalogArray, drawings: array<string, string>} $built
+     * @return array{data: CatalogArray, drawings: array<string, string>}
+     */
+    private static function printed(array $built): array
+    {
+        foreach ($built['data']['presets'] as $position => $preset) {
+            $bytes = '';
+            foreach (Drawing::cases() as $drawing) {
+                $bytes .= $drawing->value . "
+" . ($built['drawings'][$drawing->fileName($preset['id'])] ?? '') . "
+";
+            }
+            $built['data']['presets'][$position]['print'] = substr(hash('sha256', $bytes), 0, 10);
+        }
+
+        return $built;
     }
 
     /**

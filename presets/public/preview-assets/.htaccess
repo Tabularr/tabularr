@@ -1,0 +1,5 @@
+# The previews' files. Each build names their folder after their bytes, so a browser keeps them for a
+# year and never asks again whether they changed.
+<IfModule mod_headers.c>
+    Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>

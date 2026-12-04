@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Database\Changes;
 
+use App\Core\Database\Changes\ConnectionChangeMarks;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\TableChangeCounts;
@@ -237,6 +238,45 @@ final class ConnectionChangeProbeTest extends TestCase
             self::assertTrue($other->exec('INSERT INTO a (n) VALUES (1)'));
             $both = $probe->changeCounts();
             self::assertSame($start['main.a']['count'] + 1, $both['main.a']['count'], 'A commit to the main database is read.');
+        } finally {
+            $mine->close();
+            $other->close();
+        }
+    }
+
+    /**
+     * The marks {@see ConnectionChangeProbe::read()} gives move on another connection's commit to
+     * runtime.db alone, so a kept value or set that read a runtime.db table no change count covers
+     * is dropped then, as it is after a commit to the main database.
+     */
+    public function testTheMarksMoveOnAnotherConnectionsCommitToEitherDatabase(): void
+    {
+        $directory = $this->createTemporaryDirectory('change-marks');
+        $logger = self::createStub(LoggerInterface::class);
+        $open = static function () use ($directory): SqliteConnection {
+            $db = new SqliteConnection($directory . '/main.db');
+            self::assertTrue($db->exec("PRAGMA journal_mode = WAL; ATTACH DATABASE '" . $directory . "/runtime.db' AS runtime; PRAGMA runtime.journal_mode = WAL"));
+
+            return $db;
+        };
+        $mine = $open();
+        $other = $open();
+        try {
+            self::assertTrue($mine->exec('CREATE TABLE a (n INTEGER); CREATE TABLE runtime.r (n INTEGER)'));
+            $main = self::createStub(MainDatabase::class);
+            $main->method('getDb')->willReturn($mine);
+            $probe = new ConnectionChangeProbe($main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger));
+            $start = $probe->read('tbr_none_');
+            self::assertNotNull($start);
+            self::assertFalse((bool) $probe->read('tbr_none_')?->changedSince($start->dataVersion, $start->totalChanges, $start->tables), 'Nothing changed.');
+
+            self::assertTrue($other->exec('INSERT INTO runtime.r (n) VALUES (1)'));
+            $afterRuntime = $probe->read('tbr_none_');
+            self::assertInstanceOf(ConnectionChangeMarks::class, $afterRuntime);
+            self::assertTrue($afterRuntime->changedSince($start->dataVersion, $start->totalChanges, $start->tables), 'A commit to runtime.db alone moves the marks.');
+
+            self::assertTrue($other->exec('INSERT INTO a (n) VALUES (1)'));
+            self::assertTrue((bool) $probe->read('tbr_none_')?->changedSince($afterRuntime->dataVersion, $afterRuntime->totalChanges, $afterRuntime->tables), 'A commit to the main database moves the marks.');
         } finally {
             $mine->close();
             $other->close();

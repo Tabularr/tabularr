@@ -710,7 +710,7 @@ it before the request's own TEMP writes and records it after them.
 
 | Mark | Moves when |
 |---|---|
-| `PRAGMA data_version` | Another connection commits to the main database |
+| `PRAGMA data_version` of the main database and of runtime.db, summed | Another connection commits to either database |
 | `total_changes()` | This connection writes anything, TEMP inserts included |
 | The count of slot tables | The connection was reopened |
 
@@ -775,8 +775,9 @@ counts of the two health checks that the top bar reads, Series Files at Title De
 Albums, and the count of library files that Setup and the Automatic schedule intervals read. A row holds the value with the change counts of the tables it read, which are read
 before the count, so a write that lands during the count leaves the row stale. A stale row is shown
 while a task run is running, because the task worker that runs it counts every stale row again
-through `SharedCountRefresher` as its task ends, and a page counts a stale row and stores it when no
-run is running, so a run that stopped partway or a restart never leaves a count wrong. The web
+through `SharedCountRefresher` as its task ends, as a task run from the command line does as it
+ends, and a page counts a stale row and stores it when no run is running, so a run that stopped
+partway or a restart never leaves a count wrong. The web
 kernel counts the stale rows again after a request whose own writes moved a change count, through
 `OwnWrites`, so a decision a person makes, such as Keep Both on a moved title, shows on the next
 page and in the top bar. Neither runs in the background runner's tick, which only enqueues, as

@@ -219,7 +219,10 @@ runs too, and fills it. METADATA_PROVIDERS.md "Stored groups" says how it stays 
 
 `cache_shared_counts` in `runtime.db` holds the counts that every page reads, stored once for every
 process with the change counts they were counted at, which FILTERS.md describes beside
-`UntilChangedMemo`. `RuntimeSchema` creates it, and R92 adds it to an existing `runtime.db`.
+`UntilChangedMemo`. `RuntimeSchema` creates it, and R92 adds it to an existing `runtime.db`. Prune
+History and Logs deletes a row that no count was stored under for
+`SettingsRegistry::SHARED_COUNT_KEEP_DAYS`, 30 days, such as one of a connection no library names any
+more, and a key a page still asks for is counted and stored again.
 
 ### Change counts
 

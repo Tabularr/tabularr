@@ -31,6 +31,7 @@ final readonly class WebRequest
     private const array HEADERS = [
         'accept-encoding'     => 'HTTP_ACCEPT_ENCODING',
         'content-type'        => 'CONTENT_TYPE',
+        'if-none-match'       => 'HTTP_IF_NONE_MATCH',
         'origin'              => 'HTTP_ORIGIN',
         'sec-fetch-site'      => 'HTTP_SEC_FETCH_SITE',
         'user-agent'          => 'HTTP_USER_AGENT',

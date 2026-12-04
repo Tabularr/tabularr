@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\System;
 
 use App\Auth\LoginAttemptPruner;
+use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\PlannerStatisticsRefresher;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -49,6 +50,8 @@ use Override;
  * `events.retention_days`.
  * {@see SubtitleComparisonRepository::prune()} deletes the timing comparisons of the New Subtitles
  * page made more than {@see SubtitleComparisonRepository::KEEP_DAYS} days ago in runtime.db.
+ * {@see SharedCounts::prune()} deletes the stored counts in runtime.db that nothing counted again
+ * for `SettingsRegistry::SHARED_COUNT_KEEP_DAYS` days.
  * {@see JobsPruner} prunes terminal job metadata in the main database, under
  * `jobs.prune.*`.
  * {@see LogFilePruner} compresses rotated logs and deletes expired ones, under
@@ -98,6 +101,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         private readonly PlannerStatisticsRefresher $plannerStatisticsRefresher,
         private readonly ProviderRequestLog $plexProviderRequests,
         private readonly SubtitleComparisonRepository $subtitleComparisons,
+        private readonly SharedCounts $sharedCounts,
         private readonly LoggerInterface     $logger,
         private readonly ResultHandler       $resultHandler,
         private readonly TaskDeadline $deadline,
@@ -128,6 +132,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
             ['label' => 'Event history (runtime database)', 'did' => 'old events', 'run' => fn(): Result => $this->eventsPruner->run()],
             ['label' => 'Requests Plex made of the metadata provider (runtime database)', 'did' => 'old Plex provider requests', 'run' => fn(): Result => $this->plexProviderRequests->prune()],
             ['label' => 'Subtitle timing comparisons (runtime database)', 'did' => 'old subtitle timing comparisons', 'run' => fn(): Result => $this->subtitleComparisons->prune(time())],
+            ['label' => 'Stored counts nothing counted again (runtime database)', 'did' => 'old stored counts', 'run' => fn(): Result => $this->sharedCounts->prune(time())],
             ['label' => 'Task metadata (main database)', 'did' => 'old task records', 'run' => fn(): Result => $this->jobsPruner->run()],
             ['label' => 'Log files', 'did' => 'old log files', 'run' => fn(): Result => $this->logFilePruner->run()],
             ['label' => 'Login attempts', 'did' => 'old sign-in attempts', 'run' => fn(): Result => $this->loginAttemptPruner->prune()],

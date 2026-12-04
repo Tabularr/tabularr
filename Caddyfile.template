@@ -71,6 +71,13 @@
 	root * "{{APP_ROOT}}/web"
 	encode zstd br gzip
 
+	# The time each request arrived, in milliseconds since 1970, which the "Slow request detail"
+	# line reads to say how long a request waited for a busy worker. FrankenPHP's worker mode
+	# sets REQUEST_TIME_FLOAT when a worker takes the request, so PHP cannot tell the wait
+	# otherwise. Setting the header replaces any value the sender gave it.
+	# App\Web\Runtime\RequestTimingPolicy::ARRIVED_HEADER holds its name.
+	request_header X-Tabularr-Arrived {time.now.unix_ms}
+
 	mercure {
 		# The app mints every token with this issuer and audience and sets this cookie, from
 		# App\Config\Deployment\MercureHubIdentity. The audience is pinned, because the hub

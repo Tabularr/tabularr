@@ -15,6 +15,15 @@ final class RequestTimingPolicy
     /** The route the Windows tray asks every few seconds whether anybody is using Tabularr. */
     private const string TRAY_ACTIVITY_PATH = '/ui/system/tray-activity';
 
+    /**
+     * The request header in which Caddy writes the time a request arrived, in milliseconds since
+     * 1970, see Caddyfile.template. Caddy sets it on every request and replaces any value the
+     * sender gave it, so it says when the request reached the server, before it waited for a
+     * worker. FrankenPHP's worker mode sets `REQUEST_TIME_FLOAT` when a worker takes the request,
+     * so that value never shows the wait.
+     */
+    public const string ARRIVED_HEADER = 'X-Tabularr-Arrived';
+
     public static function thresholdMs(string $path): int
     {
         if ($path === '/media') {
@@ -28,6 +37,36 @@ final class RequestTimingPolicy
         }
 
         return SettingsRegistry::SLOW_REQUEST_THRESHOLD_MS;
+    }
+
+    /**
+     * Whether a request was slow, counting the time it waited for a busy worker, which a person
+     * waited through as well, with the time PHP took.
+     */
+    public static function isSlow(string $path, float $elapsedMs, ?float $waitedMs): bool
+    {
+        return $elapsedMs + ($waitedMs ?? 0.0) > self::thresholdMs($path);
+    }
+
+    /**
+     * How many milliseconds a request waited between arriving, which the {@see ARRIVED_HEADER}
+     * header Caddy set says, and `$startedAt`, the Unix time in seconds at which a worker took it,
+     * or null when the header is missing, as it is behind PHP's own development server, or holds
+     * no time. A wait below zero, which the clock's precision gives, reads as zero, and a wait
+     * past {@see SettingsRegistry::ARRIVAL_WAIT_LIMIT_MS} reads as unknown.
+     */
+    public static function waitedMs(?string $arrived, float $startedAt): ?float
+    {
+        $arrived = trim((string) $arrived);
+        if (preg_match('/^\d{1,15}$/', $arrived) !== 1) {
+            return null;
+        }
+        $waited = $startedAt * 1000 - (float) $arrived;
+        if ($waited > SettingsRegistry::ARRIVAL_WAIT_LIMIT_MS) {
+            return null;
+        }
+
+        return max(0.0, $waited);
     }
 
     /**
@@ -57,21 +96,22 @@ final class RequestTimingPolicy
     }
 
     /**
-     * The line that names a slow request's route, time, and status, then the worker that served
-     * it, the seconds that worker sat idle before it or "first" for its first request, and the
-     * kept values it counted again with their milliseconds. Together they tell a request a cold
-     * worker served from one that counted again what a write had dropped. The time a request
-     * waited for a busy worker is not named, because FrankenPHP's worker mode sets
-     * `REQUEST_TIME_FLOAT` when a worker takes the request rather than when it arrives.
+     * The line that names a slow request's route, the time PHP took, and its status, then the
+     * milliseconds it waited for a busy worker before that, or "unknown" when no arrival time
+     * reached it, see {@see waitedMs()}, the worker that served it, the seconds that worker sat
+     * idle before it or "first" for its first request, and the kept values it counted again with
+     * their milliseconds. Together they tell a request that waited behind others from one a cold
+     * worker served, and both from one that counted again what a write had dropped.
      */
-    public static function detailMessage(float $elapsedMs, string $method, string $uri, int $status, string $worker, ?float $idleSeconds, int $recounts, float $recountMs): string
+    public static function detailMessage(float $elapsedMs, string $method, string $uri, int $status, ?float $waitedMs, string $worker, ?float $idleSeconds, int $recounts, float $recountMs): string
     {
         return sprintf(
-            'Slow request detail: %.0fms %s %s (status=%d) worker=%s idle=%s recounts=%d (%.0fms)',
+            'Slow request detail: %.0fms %s %s (status=%d) waited=%s worker=%s idle=%s recounts=%d (%.0fms)',
             $elapsedMs,
             $method,
             $uri,
             $status,
+            $waitedMs === null ? 'unknown' : sprintf('%.0fms', $waitedMs),
             $worker,
             $idleSeconds === null ? 'first' : sprintf('%.1fs', $idleSeconds),
             $recounts,
