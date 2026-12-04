@@ -1,8 +1,8 @@
 //! One window process for each account on macOS.
 //!
 //! tauri-plugin-single-instance names its socket `/tmp/<identifier>_si.sock` on macOS. Every
-//! account on a Mac shares `/tmp`, and its sticky bit lets only the owner remove a file there, so
-//! a socket that another account left behind can be neither reached nor replaced. The plugin then
+//! account on a Mac shares `/tmp`, and its sticky bit lets only the account that made a file there
+//! remove it, so a socket that another account left behind can be neither reached nor replaced. The plugin then
 //! lets every launch run as a process of its own, with its own window and its own menu bar icon,
 //! which is how a second launch was measured on the rented Mac. Any other account could also
 //! listen on that name and read this account's launch arguments.
