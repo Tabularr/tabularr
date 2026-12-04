@@ -380,13 +380,24 @@ report while they run, and asks a failure as soon as it sees one.
    on the trunk when it fails there too. A problem of PHPStan, ESLint, or Stylelint is the same each
    time. It decides at once when the entry for the trunk's commit tells, and nothing is ended for it.
    Else it comes to this step at once.
-3. When it fails alone and the trunk passes it, the landing is rejected. The message names the one
-   failure, what had not run to its end, and what else failed and did not run again.
+3. When it fails alone and the trunk passes it, the landing is rejected once its first phase is done,
+   as the next paragraphs describe. The message names the failure, every other failure of the first
+   phase, what had not run to its end, and what else failed and did not run again.
 4. A test that passes alone there also rejects the branch when the branch adds or edits its file and no
    other branch is on record in `flaky.jsonl` with it. It has then failed three times beside the rest, so
    it collides with other work, and it comes with the branch.
 5. Else the processes that were ended start again. A failure that passed alone is recorded as one
    that passed alone, and one the trunk has too as the trunk's.
+
+The first phase is what "What starts first" puts first: the tools, the list of tests, the guards, the
+new and changed classes, and those of the repository-wide list. It takes about a minute. When a
+failure is confirmed as the branch's while a part of the first phase still waits or runs, the
+processes that were ended start again, no other failure is run again, and the landing ends when the
+first phase is done. The rest is ended then, as before. The message names each other failure of the
+first phase with its output, under "These also failed in the first phase", and says whether the trunk
+is on record to fail it, as step 4 of "Failures" records. None of them ran again alone, so whose each one is stays
+unknown, but a branch with two broken guards learns of both in one landing. A session's check does
+not wait for its first phase, because `--keep-going` lists every failure.
 
 A run is ended like this three times at most, and then goes on to its end. A failure that the trunk is
 on record for ends nothing. Neither does one that met a limit, one that no
