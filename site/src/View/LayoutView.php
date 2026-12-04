@@ -53,6 +53,7 @@ final readonly class LayoutView
      * @param list<string> $styles  The page's own stylesheets, after the site's.
      * @param list<string> $scripts The page's own scripts, after the site's.
      * @param ShareCard|null $share What another website shows of a link to the page.
+     * @param list<string> $preloads Stylesheets the page's frames load, which the page starts loading with itself.
      */
     public function __construct(
         public string $title,
@@ -66,6 +67,7 @@ final readonly class LayoutView
         public array $styles = [],
         public array $scripts = [],
         public ?ShareCard $share = null,
+        public array $preloads = [],
     ) {}
 
     /**
