@@ -51,7 +51,7 @@ final class GateSession
 
             return 0;
         }
-        $renumbered = GateRenumber::merge($repository->common, $head, $tip, $branch, $repository->target);
+        $renumbered = GateRenumber::merge($repository->common, $head, $tip, $branch, $repository->target, true);
         if ($renumbered === null) {
             echo $repository->target, ' holds none of the numbers of ', $branch, "'s steps, so there is nothing to renumber. `git merge ", $repository->target, "` brings it in.\n";
 
@@ -59,15 +59,50 @@ final class GateSession
         }
         $lines = GateRenumber::lines($renumbered['renamed']);
         $message = "Merge branch '" . $repository->target . "' into " . $branch . "\n\n" . implode("\n", $lines) . "\n";
-        $merge = GateGit::out($tree, ['commit-tree', $renumbered['tree'], '-p', $renumbered['commit'], '-p', $head, '-F', '-'], [], $message);
-        $moved = GateGit::run($tree, ['merge', '--ff-only', '-q', $merge]);
-        if ($moved['exit'] !== 0) {
-            throw new GateRefusal('git could not move ' . $branch . ' to ' . substr($merge, 0, 9) . ': ' . trim($moved['err'] . ' ' . $moved['out']));
+        $stale = "A development data root that applied a step under its old number no longer matches the branch. Throw it away and start a new one.\n";
+        if ($renumbered['tree'] === null) {
+            self::leaveConflicts($repository, $tree, $branch, $head, $renumbered, $message, $lines);
+            echo $stale;
+
+            // The branch has its numbers, and the session has files to settle before the merge is done.
+            return 1;
         }
-        echo $branch, ' is now ', substr($merge, 0, 9), ', ', $repository->target, ' ', substr($head, 0, 9), ' merged in, with its steps renumbered by ', substr($renumbered['commit'], 0, 9), ":\n  ", implode("\n  ", $lines), "\n";
-        echo "A development data root that applied a step under its old number no longer matches the branch. Throw it away and start a new one.\n";
+        $merge = GateGit::out($tree, ['commit-tree', $renumbered['tree'], '-p', $renumbered['commit'], '-p', $head, '-F', '-'], [], $message);
+        self::moveTo($tree, $branch, $merge);
+        echo $branch, ' is now ', substr($merge, 0, 9), ', ', $repository->target, ' ', substr($head, 0, 9), ' merged in, with its steps renumbered by ', substr($renumbered['commit'], 0, 9), ":\n  ", implode("\n  ", $lines), "\n", $stale;
 
         return 0;
+    }
+
+    /**
+     * Moves the branch to the renumbering and merges the trunk in the worktree, with the migrators
+     * written as the renumbering has them, and leaves the other conflicts for the session to settle.
+     *
+     * @param array{commit: string, tree: string|null, renamed: array<string,string>, conflicts: list<string>, migrators: array<string,string>} $renumbered
+     * @param list<string> $lines
+     */
+    private static function leaveConflicts(GateRepository $repository, string $tree, string $branch, string $head, array $renumbered, string $message, array $lines): void
+    {
+        self::moveTo($tree, $branch, $renumbered['commit']);
+        $merged = GateGit::run($tree, ['merge', '--no-ff', '--no-commit', '-m', rtrim($message), $head]);
+        if (GateGit::run($tree, ['rev-parse', '-q', '--verify', 'MERGE_HEAD'])['exit'] !== 0) {
+            throw new GateRefusal($branch . ' has its steps renumbered by ' . substr($renumbered['commit'], 0, 9) . ', but git could not start the merge of ' . $repository->target . ': ' . trim($merged['err'] . ' ' . $merged['out']));
+        }
+        foreach ($renumbered['migrators'] as $path => $text) {
+            GateFile::put($tree . '/' . $path, $text);
+            GateGit::out($tree, ['add', '--', $path]);
+        }
+        echo $branch, ' is now ', substr($renumbered['commit'], 0, 9), ', which renumbers its steps:', "\n  ", implode("\n  ", $lines), "\n";
+        echo 'The merge of ', $repository->target, ' ', substr($head, 0, 9), " is under way in the worktree, with the steps and SCHEMA_VERSION settled. These files conflict for you to settle:\n  ",
+            implode("\n  ", $renumbered['conflicts']), "\nSettle them, `git add` them, and `git commit` finishes the merge.\n";
+    }
+
+    private static function moveTo(string $tree, string $branch, string $commit): void
+    {
+        $moved = GateGit::run($tree, ['merge', '--ff-only', '-q', $commit]);
+        if ($moved['exit'] !== 0) {
+            throw new GateRefusal('git could not move ' . $branch . ' to ' . substr($commit, 0, 9) . ': ' . trim($moved['err'] . ' ' . $moved['out']));
+        }
     }
 
     /**

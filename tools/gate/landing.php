@@ -156,7 +156,7 @@ final class GateLanding
     {
         $renumbered = GateRenumber::merge($repository->common, $head, $tip, $branch === '' ? substr($tip, 0, 9) : $branch, $repository->target);
         if ($renumbered !== null) {
-            $tree = $renumbered['tree'];
+            $tree = $renumbered['tree'] ?? throw new GateRefusal('the renumbered merge has no tree.');
             $second = $renumbered['commit'];
             $renumbering = GateRenumber::lines($renumbered['renamed']);
             $message = self::withTrailers($message, $renumbering);

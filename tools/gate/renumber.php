@@ -81,12 +81,16 @@ final class GateRenumber
      * Renumbers the branch's steps and merges them with the trunk, or answers null when the trunk
      * holds none of their numbers.
      *
-     * @return array{commit: string, tree: string, renamed: array<string,string>}|null `commit` is the
-     *         renumbering on the tip, `tree` that commit merged with the head, and `renamed` each
-     *         step's old class name with its new one
+     * A merge that conflicts in a file other than the migrators is refused, unless `$leavesConflicts`
+     * asks for the conflicts, as `php tools/gate.php renumber` does: `tree` is then null, `conflicts`
+     * names the files, and `migrators` holds the text of each migrator the merge is to have.
+     *
+     * @return array{commit: string, tree: string|null, renamed: array<string,string>, conflicts: list<string>, migrators: array<string,string>}|null
+     *         `commit` is the renumbering on the tip, `tree` that commit merged with the head, and
+     *         `renamed` each step's old class name with its new one
      * @throws GateRefusal when the branch cannot be renumbered safely, with the reason
      */
-    public static function merge(string $repository, string $head, string $tip, string $branch, string $target): ?array
+    public static function merge(string $repository, string $head, string $tip, string $branch, string $target, bool $leavesConflicts = false): ?array
     {
         $clashes = self::clashes($repository, $head, $tip);
         if ($clashes === []) {
@@ -105,9 +109,16 @@ final class GateRenumber
         }
         self::refuseReleased($repository, $head, $renamed);
         $commit = self::renumbered($repository, $base, $head, $tip, $branch, $target, $renamed, $shifts);
-        $tree = self::mergedTree($repository, $base, $head, $commit, $target, $renamed, $shifts);
+        $merged = self::mergedTree($repository, $base, $head, $commit, $renamed, $shifts);
+        if ($merged['conflicts'] !== [] && !$leavesConflicts) {
+            throw self::refusal(
+                'it conflicts with ' . $target . ' ' . substr($head, 0, 9) . " in\n  " . implode("\n  ", $merged['conflicts'])
+                . "\nwhich renumbering its steps does not settle. `php tools/gate.php renumber` in the branch's worktree renumbers the steps, merges "
+                . $target . ', and leaves only these files to settle. Then submit the branch again.',
+            );
+        }
 
-        return ['commit' => $commit, 'tree' => $tree, 'renamed' => $renamed];
+        return ['commit' => $commit, 'tree' => $merged['conflicts'] === [] ? $merged['tree'] : null, 'renamed' => $renamed, 'conflicts' => $merged['conflicts'], 'migrators' => $merged['migrators']];
     }
 
     /**
@@ -298,8 +309,10 @@ final class GateRenumber
      *
      * @param array<string,string> $renamed
      * @param array<string, array{base: int, trunk: int, tip: int, shift: int, classes: list<string>}> $shifts
+     * @return array{tree: string, conflicts: list<string>, migrators: array<string,string>} `conflicts` names the
+     *         files other than the migrators that conflict, and the tree then holds their conflict markers
      */
-    private static function mergedTree(string $repository, string $base, string $head, string $commit, string $target, array $renamed, array $shifts): string
+    private static function mergedTree(string $repository, string $base, string $head, string $commit, array $renamed, array $shifts): array
     {
         $merged = GateGit::run($repository, ['--attr-source=' . $head, 'merge-tree', '--write-tree', '--name-only', '--no-messages', $head, $commit]);
         $lines = preg_split('/\R/', trim($merged['out'])) ?: [];
@@ -307,21 +320,16 @@ final class GateRenumber
             throw new GateRefusal('git merge-tree failed: ' . trim($merged['err'] . ' ' . $merged['out']));
         }
         $migrators = array_map(static fn(string $kind): string => self::KINDS[$kind]['migrator'], array_keys($shifts));
-        $conflicts = array_values(array_diff(array_unique(array_filter(array_slice($lines, 1))), $migrators));
-        if ($merged['exit'] === 1 && $conflicts !== []) {
-            throw self::refusal(
-                'it conflicts with ' . $target . ' ' . substr($head, 0, 9) . " in\n  " . implode("\n  ", $conflicts)
-                . "\nwhich renumbering its steps does not settle. Merge " . $target . ' into the branch and submit it again.',
-            );
-        }
+        $conflicts = $merged['exit'] === 1 ? array_values(array_diff(array_unique(array_filter(array_slice($lines, 1))), $migrators)) : [];
         $entries = [];
+        $texts = [];
         foreach ($shifts as $kind => $at) {
             $path = self::KINDS[$kind]['migrator'];
-            $text = self::migrator($repository, $base, $head, $commit, $path, array_map(static fn(string $class): string => $renamed[$class], $at['classes']), $at['trunk'] + count($at['classes']));
-            $entries[] = '100644 ' . GateGit::out($repository, ['hash-object', '-w', '--stdin'], [], $text) . "\t" . $path;
+            $texts[$path] = self::migrator($repository, $base, $head, $commit, $path, array_map(static fn(string $class): string => $renamed[$class], $at['classes']), $at['trunk'] + count($at['classes']));
+            $entries[] = '100644 ' . GateGit::out($repository, ['hash-object', '-w', '--stdin'], [], $texts[$path]) . "\t" . $path;
         }
 
-        return self::treeWith($repository, $lines[0], $entries);
+        return ['tree' => self::treeWith($repository, $lines[0], $entries), 'conflicts' => $conflicts, 'migrators' => $texts];
     }
 
     /**
