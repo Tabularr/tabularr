@@ -54,9 +54,9 @@ describe('table-footer-count', () => {
         });
 
         it('shows the count when it arrives', () => {
-            setFooterFileTotal(683291);
+            setFooterFileTotal(12345);
 
-            expect(document.body.textContent).toBe('Showing 683,291 files');
+            expect(document.body.textContent).toBe('Showing 12,345 files');
             expect(document.querySelector('[data-footer-count]')).toBeNull();
         });
 
