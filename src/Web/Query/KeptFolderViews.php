@@ -217,7 +217,7 @@ class KeptFolderViews implements RunEndCount
      * does not cover changed, {@see REBUILD} when the journal no longer holds every change since the
      * view was read or holds more than a build costs, or null when a read or a write failed.
      *
-     * @param array{id: int, journal_seq: int, file_seq: int, fixed: array<string, int>, total_files: int, total_dirs: int, read_at: int} $view
+     * @param array{id: int, journal_token: string, journal_seq: int, file_seq: int, fixed: array<string, int>, total_files: int, total_dirs: int, read_at: int} $view
      * @return array{total_files: int, total_dirs: int}|string|null
      */
     private function apply(array $view, BuiltQuery $changed): array|string|null
@@ -235,7 +235,7 @@ class KeptFolderViews implements RunEndCount
         if ($marks === null) {
             return null;
         }
-        if ($marks['journal'] === $view['journal_seq'] && $marks['files'] === $view['file_seq'] && $marks['pruned'] <= $view['journal_seq']) {
+        if ($marks['token'] === $view['journal_token'] && $marks['journal'] === $view['journal_seq'] && $marks['files'] === $view['file_seq'] && $marks['pruned'] <= $view['journal_seq']) {
             $readAt = time();
             if ($view['read_at'] < $readAt - 86400) {
                 $this->runner->execute(
@@ -258,7 +258,8 @@ class KeptFolderViews implements RunEndCount
             if ($marks === null) {
                 return false;
             }
-            if ($view['journal_seq'] < $marks['pruned'] || $view['journal_seq'] > $marks['journal'] || $view['file_seq'] > $marks['files']) {
+            // A new token means a restore brought back other files, none of which the journal names.
+            if ($marks['token'] !== $view['journal_token'] || $view['journal_seq'] < $marks['pruned'] || $view['journal_seq'] > $marks['journal'] || $view['file_seq'] > $marks['files']) {
                 return self::REBUILD;
             }
             if ($view['journal_seq'] !== $marks['journal'] || $view['file_seq'] !== $marks['files']) {
@@ -321,7 +322,7 @@ class KeptFolderViews implements RunEndCount
      * journal names after the view's mark and the files above the highest id it saw.
      *
      * @param array{id: int, journal_seq: int, file_seq: int} $view
-     * @param array{journal: int, files: int, pruned: int} $marks
+     * @param array{token: string, journal: int, files: int, pruned: int} $marks
      * @return array{removed: array<int, int>, added: array<int, string>}|null
      */
     private function changes(array $view, array $marks, BuiltQuery $changed): ?array
@@ -473,15 +474,16 @@ class KeptFolderViews implements RunEndCount
         $totals = $this->transactions->runImmediateOn('runtime', 'kept_folder_views', function () use ($key, $hash, $fixedJson, $marks, $category): array|false {
             $now = time();
             $rows = $this->ok($this->runner->executeReturning(
-                'INSERT INTO "runtime"."kept_folder_views" (view_key, query_hash, fixed_json, journal_seq, file_seq, total_files, total_dirs, stale, built_at, read_at)
-                 VALUES (:key, :hash, :fixed, :journal, :files, 0, 0, 0, :now, :now)
-                 ON CONFLICT (view_key) DO UPDATE SET query_hash = excluded.query_hash, fixed_json = excluded.fixed_json, journal_seq = excluded.journal_seq,
+                'INSERT INTO "runtime"."kept_folder_views" (view_key, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, total_dirs, stale, built_at, read_at)
+                 VALUES (:key, :hash, :fixed, :token, :journal, :files, 0, 0, 0, :now, :now)
+                 ON CONFLICT (view_key) DO UPDATE SET query_hash = excluded.query_hash, fixed_json = excluded.fixed_json, journal_token = excluded.journal_token, journal_seq = excluded.journal_seq,
                      file_seq = excluded.file_seq, stale = 0, built_at = excluded.built_at, read_at = excluded.read_at
                  RETURNING id',
                 [
                     ':key' => [$key, SQLITE3_TEXT],
                     ':hash' => [$hash, SQLITE3_TEXT],
                     ':fixed' => [$fixedJson, SQLITE3_TEXT],
+                    ':token' => [$marks['token'], SQLITE3_TEXT],
                     ':journal' => [$marks['journal'], SQLITE3_INTEGER],
                     ':files' => [$marks['files'], SQLITE3_INTEGER],
                     ':now' => [$now, SQLITE3_INTEGER],
@@ -625,23 +627,25 @@ class KeptFolderViews implements RunEndCount
     }
 
     /**
-     * The journal's highest number, the highest file id, and the highest number pruned, read in
-     * the caller's transaction.
+     * The journal's token, its highest number, the highest file id, and the highest number
+     * pruned, read in the caller's transaction.
      *
-     * @return array{journal: int, files: int, pruned: int}|null
+     * @return array{token: string, journal: int, files: int, pruned: int}|null
      */
     private function journalMarks(): ?array
     {
         $row = $this->ok($this->runner->fetchOne(
             "SELECT COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_change_journal'), 0) AS journal,
                     COALESCE((SELECT seq FROM sqlite_sequence WHERE name = 'media_files'), 0) AS files,
-                    COALESCE((SELECT through FROM media_change_journal_pruned WHERE id = 1), 0) AS pruned",
+                    COALESCE((SELECT through FROM media_change_journal_pruned WHERE id = 1), 0) AS pruned,
+                    COALESCE((SELECT token FROM media_change_journal_pruned WHERE id = 1), '') AS token",
             [],
             'kept folder view journal marks',
             LogCategory::forClass(self::class),
         ));
 
         return $row === null ? null : [
+            'token' => RowCast::string($row['token'] ?? null),
             'journal' => RowCast::int($row['journal'] ?? null),
             'files' => RowCast::int($row['files'] ?? null),
             'pruned' => RowCast::int($row['pruned'] ?? null),
@@ -651,12 +655,12 @@ class KeptFolderViews implements RunEndCount
     /**
      * The kept view `$key`, or null when none is kept or its row cannot be read.
      *
-     * @return array{id: int, query_hash: string, journal_seq: int, file_seq: int, fixed: array<string, int>, total_files: int, total_dirs: int, stale: bool, read_at: int}|null
+     * @return array{id: int, query_hash: string, journal_token: string, journal_seq: int, file_seq: int, fixed: array<string, int>, total_files: int, total_dirs: int, stale: bool, read_at: int}|null
      */
     private function find(string $key): ?array
     {
         $row = $this->ok($this->runner->fetchOne(
-            'SELECT id, query_hash, fixed_json, journal_seq, file_seq, total_files, total_dirs, stale, read_at FROM "runtime"."kept_folder_views" WHERE view_key = :key',
+            'SELECT id, query_hash, fixed_json, journal_token, journal_seq, file_seq, total_files, total_dirs, stale, read_at FROM "runtime"."kept_folder_views" WHERE view_key = :key',
             [':key' => [$key, SQLITE3_TEXT]],
             'kept folder view',
             LogCategory::forClass(self::class),
@@ -680,6 +684,7 @@ class KeptFolderViews implements RunEndCount
         return [
             'id' => RowCast::int($row['id'] ?? null),
             'query_hash' => RowCast::string($row['query_hash'] ?? null),
+            'journal_token' => RowCast::string($row['journal_token'] ?? null),
             'journal_seq' => RowCast::int($row['journal_seq'] ?? null),
             'file_seq' => RowCast::int($row['file_seq'] ?? null),
             'fixed' => $fixed,

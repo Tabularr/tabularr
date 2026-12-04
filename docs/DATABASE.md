@@ -278,7 +278,10 @@ write to another one.
 
 `KeptFolderViews` reads the journal and prunes it, as CACHING.md "Kept Folder views" says, and
 `media_change_journal_pruned` holds the highest number pruned, so a kept view that is behind it
-knows rows it needed are gone. SQLite refuses to drop a column a trigger names, so a schema step
+knows rows it needed are gone, and a random token. A restore brings back other files with no
+journal row for any of them, so `RestoreSettlement` gives the restored file a new token, a backup
+from before V290 gets its own when the update creates the journal, and a kept view whose token
+differs is built again. SQLite refuses to drop a column a trigger names, so a schema step
 that drops a journaled column drops that table's journal triggers first and creates them again
 without the column. Renaming a column rewrites the triggers by itself.
 

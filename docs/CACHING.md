@@ -171,7 +171,8 @@ the default Folder view, because a build reads every file of the view once, abou
 a library of a million files, and with no run writing, the stored counts answer as fast. A build
 fills TEMP tables in one read, so its files and its journal mark agree, and copies them to
 `runtime.db` in a short write. The view's `FolderCountLock` lets one worker build or update a view
-at a time.
+at a time. A view is also built again after a restore, because the restored change journal has
+a token other than the one the view keeps.
 
 A view is kept only when its filter reads the journaled tables once each, for the file's own row,
 its media item, its title, and its entry link, and reads only the columns the journal watches. The

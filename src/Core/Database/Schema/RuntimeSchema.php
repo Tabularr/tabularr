@@ -1528,7 +1528,7 @@ final class RuntimeSchema
     /**
      * The Folder views whose counts Tabularr keeps across a scan's writes, with the folders and
      * the files of each, see {@see \App\Web\Query\KeptFolderViews}. A view's row names the
-     * journal number and the highest file id it applied, and the change counts of the tables its
+     * journal's token, the journal number and the highest file id it applied, and the change counts of the tables its
      * filter reads that the journal does not cover. Its folders are counted byte for byte, and
      * each file names its folder's row, so a file that leaves the view, or moves to another folder,
      * is taken off the folder it was counted in. The folders are also indexed in the order a Folder
@@ -1544,6 +1544,7 @@ final class RuntimeSchema
                 view_key    TEXT    NOT NULL UNIQUE,
                 query_hash  TEXT    NOT NULL,
                 fixed_json  TEXT    NOT NULL,
+                journal_token TEXT  NOT NULL,
                 journal_seq INTEGER NOT NULL,
                 file_seq    INTEGER NOT NULL,
                 total_files INTEGER NOT NULL,

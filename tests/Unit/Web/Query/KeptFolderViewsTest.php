@@ -8,6 +8,7 @@ use App\Core\Database\BuiltQuery;
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\RunningWriters;
 use App\Core\Database\Schema\CacheSchema;
+use App\Core\Database\Schema\MediaChangeJournal;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -213,6 +214,22 @@ final class KeptFolderViewsTest extends LibraryMutationDatabaseTest
 
         $this->exec('UPDATE runtime.kept_folder_views SET journal_seq = 0, total_files = 99');
         self::assertSame($this->fullCount([]), $this->pageCount($paginator, []), 'A view behind the pruned rows is built again.');
+    }
+
+    /**
+     * A restore brings back other files with no journal row for any of them, and the settlement
+     * gives the journal a new token, so a view kept of the replaced database is built again.
+     */
+    public function testAViewKeptBeforeARestoreIsBuiltAgain(): void
+    {
+        $paginator = $this->paginator();
+        $this->pageCount($paginator, []);
+        $this->exec("UPDATE media_files SET deleted_at = 'now' WHERE id IN (102, 200)");
+        $this->exec('DELETE FROM media_change_journal');
+
+        $this->exec(MediaChangeJournal::RENEW_TOKEN);
+
+        self::assertSame($this->fullCount([]), $this->pageCount($paginator, []));
     }
 
     /** The run end builds the view it counts, so the next run's pages find it kept. */

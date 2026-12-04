@@ -21,7 +21,12 @@ namespace App\Core\Database\Schema;
  * writes a row of that file, while a new link from a media item to an entry writes the item's id.
  *
  * `media_change_journal_pruned` holds the highest number pruned, so a reader that applied fewer
- * rows than that knows rows it needed are gone and counts its view again.
+ * rows than that knows rows it needed are gone and counts its view again. It also holds a random
+ * token, which a reader keeps beside what it applied. A restore brings back other files without a
+ * row for any of them, so `App\Backup\RestoreSettlement` gives the restored file a new token
+ * with {@see RENEW_TOKEN}, and a backup from before the journal gets a token of its own when the
+ * journal is created, so either way a reader finds a token it did not keep and counts its view
+ * again.
  *
  * SQLite refuses to drop a column a trigger names, so a migration step that drops one of the
  * listed columns drops that table's journal triggers first and creates them again afterwards
@@ -29,6 +34,9 @@ namespace App\Core\Database\Schema;
  */
 final class MediaChangeJournal
 {
+    /** Gives the journal a new token, which a restore does so no reader keeps what it applied before. */
+    public const string RENEW_TOKEN = 'UPDATE media_change_journal_pruned SET token = lower(hex(randomblob(16))) WHERE id = 1';
+
     /** A row of `media_files`, named by its id. */
     public const int FILE = 0;
 
@@ -89,9 +97,10 @@ final class MediaChangeJournal
             )',
             'CREATE TABLE IF NOT EXISTS media_change_journal_pruned (
                 id      INTEGER PRIMARY KEY CHECK (id = 1),
-                through INTEGER NOT NULL
+                through INTEGER NOT NULL,
+                token   TEXT    NOT NULL
             )',
-            'INSERT OR IGNORE INTO media_change_journal_pruned (id, through) VALUES (1, 0)',
+            'INSERT OR IGNORE INTO media_change_journal_pruned (id, through, token) VALUES (1, 0, lower(hex(randomblob(16))))',
         ];
         foreach ($tables as $table => $spec) {
             $kind = $spec['kind'];
