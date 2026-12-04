@@ -20,6 +20,7 @@ final class PeopleRepositoryProviderCreditsTest extends TestCase
     use MediaServerSatelliteDatabase;
 
     private const string NOW = '2026-11-13 12:00:00';
+    private const string LATER = '2026-11-14 12:00:00';
     private const string OLD = '2026-04-01 12:00:00';
     private const string CUTOFF = '2026-05-17 12:00:00';
     private const int CONNECTION = 9;
@@ -61,18 +62,23 @@ final class PeopleRepositoryProviderCreditsTest extends TestCase
     }
 
     /**
-     * TMDB's answer replaces TheTVDB's credits of the same title, and the people only TheTVDB's
-     * credits named go with them. A person Plex keys and one the new credits name again stay.
+     * A connection's changed answer replaces its own credits, and the people only the replaced
+     * credits named go with them. A person Plex keys, one the new credits name again, and one another
+     * connection's credits name stay, and so do that connection's credits.
      */
-    public function testAnotherConnectionsCreditsTakeThePeopleOnlyTheReplacedOnesNamed(): void
+    public function testAConnectionsNewAnswerTakesThePeopleOnlyItsReplacedCreditsNamed(): void
     {
-        self::ok($this->people()->replaceProviderTitlePeople(1, self::CONNECTION, [self::credit("Shin'ichirou Miki", 'actor'), self::credit('Kouji Yusa', 'actor'), self::credit('Keyed Actor', 'actor')], self::NOW));
+        self::ok($this->people()->replaceProviderTitlePeople(1, self::CONNECTION, [self::credit("Shin'ichirou Miki", 'actor'), self::credit('Kouji Yusa', 'actor'), self::credit('Keyed Actor', 'actor'), self::credit('Tomokazu Seki', 'actor')], self::NOW));
+        self::ok($this->people()->replaceProviderTitlePeople(1, 10, [self::credit('Tomokazu Seki', 'actor')], self::NOW));
         $this->db()->exec("UPDATE people SET mediaserver_person_key = 'plex-9' WHERE name = 'Keyed Actor'");
 
-        self::assertSame(2, self::ok($this->people()->replaceProviderTitlePeople(1, 10, [self::credit('Shinichiro Miki', 'actor'), self::credit('Kouji Yusa', 'actor')], self::NOW)));
+        self::assertSame(2, self::ok($this->people()->replaceProviderTitlePeople(1, self::CONNECTION, [self::credit('Shinichiro Miki', 'actor'), self::credit('Kouji Yusa', 'actor')], self::NOW)));
 
-        self::assertSame(['Shinichiro Miki', 'Kouji Yusa'], array_column($this->credits(1), 'name'));
-        self::assertSame(['Keyed Actor', 'Kouji Yusa', 'Shinichiro Miki'], $this->names());
+        self::assertSame([['Shinichiro Miki', 9], ['Tomokazu Seki', 10], ['Kouji Yusa', 9]], array_map(
+            static fn(array $row): array => [$row['name'], $row['provider_connection_id']],
+            $this->credits(1),
+        ));
+        self::assertSame(['Keyed Actor', 'Kouji Yusa', 'Shinichiro Miki', 'Tomokazu Seki'], $this->names());
     }
 
     public function testPlexListingPeopleReplacesTheProvidersCreditsAndListingNoneKeepsThem(): void
@@ -181,6 +187,64 @@ final class PeopleRepositoryProviderCreditsTest extends TestCase
         self::assertSame([], $this->credits(1));
         self::assertSame([], $this->names());
         self::assertFalse(self::ok($this->people()->holdsProviderCredits(1, self::CONNECTION)));
+    }
+
+    /**
+     * A title TheTVDB and TMDB both credit keeps each provider's cast, and each pass replaces only its
+     * own, so a second Deep Scan & Update of the unchanged title writes no credit row. Before, each
+     * pass compared its answer with the other provider's rows, found them different, and replaced them,
+     * so both casts were written again on every pass.
+     */
+    public function testEachProviderKeepsItsOwnCastAndAnUnchangedPassWritesNothing(): void
+    {
+        $this->db()->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (8, 'tvdb-8', 'TVDB', 'thetvdb', 1), (9, 'tmdb-9', 'TMDB', 'themoviedb', 1)");
+        $tvdb = [self::credit('Bryan Cranston', 'actor', 'Walter White', '11'), self::credit('Aaron Paul', 'actor', 'Jesse Pinkman', '12')];
+        $tmdb = [self::credit('Aaron Paul', 'actor', 'Jesse Pinkman', '84497'), self::credit('Anna Gunn', 'actor', 'Skyler White', '134531'), self::credit('Vince Gilligan', 'writer', '', '66633')];
+
+        self::assertSame(2, self::ok($this->people()->replaceProviderTitlePeople(1, 8, $tvdb, self::NOW)));
+        self::assertSame(3, self::ok($this->people()->replaceProviderTitlePeople(1, 9, $tmdb, self::NOW)));
+        $stored = $this->rows(1);
+        self::assertSame([8, 8, 9, 9, 9], array_column($stored, 'provider_connection_id'), 'Each provider keeps its own cast, Aaron Paul credited once by each.');
+
+        $changes = $this->db()->querySingle('SELECT total_changes()');
+        self::assertSame(0, self::ok($this->people()->replaceProviderTitlePeople(1, 8, $tvdb, self::LATER)));
+        self::assertSame(0, self::ok($this->people()->replaceProviderTitlePeople(1, 9, $tmdb, self::LATER)));
+        self::assertSame($changes, $this->db()->querySingle('SELECT total_changes()'), 'A second pass over the unchanged title writes no credit row.');
+        self::assertSame($stored, $this->rows(1));
+
+        self::assertSame(1, self::ok($this->people()->replaceProviderTitlePeople(1, 8, [self::credit('Bryan Cranston', 'actor', 'Walter White', '11')], self::LATER)));
+        self::assertSame([8, 9, 9, 9], array_column($this->rows(1), 'provider_connection_id'), "TheTVDB's changed answer replaces its own cast and leaves TMDB's alone.");
+    }
+
+    /**
+     * The title shows the cast of its main provider, the first provider in Metadata Priority that
+     * credits it, which is TheTVDB in the shipped order. A person's own choice of the title's first
+     * source and a reordered Metadata Priority change which one that is, and a provider that credits
+     * nobody gives way to the next, because TheTVDB knows no cast of many films TMDB knows one of.
+     * TheTVDB's connection has the higher id here, so the rank of the provider decides, not the id.
+     */
+    public function testTheTitleShowsTheCastOfItsMainProvider(): void
+    {
+        $this->db()->exec("INSERT INTO connections (id, config_key, name, type, enabled) VALUES (9, 'tmdb-9', 'TMDB', 'themoviedb', 1), (10, 'tvdb-10', 'TVDB', 'thetvdb', 1)");
+        self::ok($this->people()->replaceProviderTitlePeople(1, 9, [self::credit('Anna Gunn', 'actor', 'Skyler White')], self::NOW));
+        self::assertSame([['Anna Gunn', 'Skyler White']], $this->shown(1), 'TheTVDB credits nobody, so TMDB, the next provider, gives the cast.');
+
+        self::ok($this->people()->replaceProviderTitlePeople(1, 10, [self::credit('Bryan Cranston', 'actor', 'Walter White')], self::NOW));
+        self::assertSame([['Bryan Cranston', 'Walter White']], $this->shown(1), 'TheTVDB comes first in the shipped Metadata Priority.');
+        self::assertSame([['Bryan Cranston', 'Walter White']], $this->shownAcrossTitles(1));
+
+        $this->db()->exec("INSERT INTO media_title_metadata_choices (media_title_id, first_source, chosen_at) VALUES (1, 'themoviedb', '" . self::NOW . "')");
+        self::assertSame([['Anna Gunn', 'Skyler White']], $this->shown(1), 'A person chose TMDB as the first source of the title.');
+        self::assertSame([['Anna Gunn', 'Skyler White']], $this->shownAcrossTitles(1));
+        $this->db()->exec('DELETE FROM media_title_metadata_choices');
+
+        $this->db()->exec("UPDATE app_settings SET setting_value = '[\"servarr\",\"nfo\",\"plex\",\"themoviedb\",\"thetvdb\",\"mediainfo\"]' WHERE setting_key = 'metadata.source_precedence'");
+        self::assertSame([['Anna Gunn', 'Skyler White']], $this->shown(1), 'Metadata Priority puts TMDB ahead of TheTVDB.');
+        self::assertSame([['Anna Gunn', 'Skyler White']], $this->shownAcrossTitles(1));
+
+        $this->db()->exec('UPDATE connections SET enabled = 0 WHERE id = 9');
+        self::assertSame([['Bryan Cranston', 'Walter White']], $this->shown(1), 'TMDB is off, so TheTVDB gives the cast.');
+        self::assertSame([['Bryan Cranston', 'Walter White']], $this->shownAcrossTitles(1));
     }
 
     public function testTheTitlesWithAnotherSourcesCreditAreFound(): void
@@ -319,6 +383,43 @@ final class PeopleRepositoryProviderCreditsTest extends TestCase
         $rows = [];
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $rows[] = [Cast::toString($row['name']), Cast::toString($row['character_name'])];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The actors a title shows, through the rule a read over many titles applies.
+     *
+     * @return list<array{string, string}>
+     */
+    private function shownAcrossTitles(int $titleId): array
+    {
+        $result = $this->db()->query(
+            "SELECT p.name, m.character_name FROM media_title_people m JOIN people p ON p.id = m.person_id
+              WHERE m.media_title_id = {$titleId} AND m.role_kind = 'actor' AND " . ConnectionInUseSql::creditCountsAcrossTitles('m') . ' ORDER BY m.sort_order, m.id',
+        );
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = [Cast::toString($row['name']), Cast::toString($row['character_name'])];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Every stored credit of a title with its id and time, so a pass that rewrote one shows.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function rows(int $titleId): array
+    {
+        $result = $this->db()->query("SELECT * FROM media_title_people WHERE media_title_id = {$titleId} ORDER BY provider_connection_id, id");
+        self::assertNotFalse($result);
+        $rows = [];
+        while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[] = $row;
         }
 
         return $rows;

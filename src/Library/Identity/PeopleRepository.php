@@ -45,12 +45,21 @@ class PeopleRepository
 
     /**
      * The key a title's credit is unique on, as the conflict target of an insert names it: a person
-     * in a role, once from the sources that are no metadata provider and once from a provider, so a
-     * provider's cast can be stored beside the cast of a media server that is off. It spells the
-     * expression of `idx_media_title_people_credit` in CurrentSchema, which SQLite requires of a
-     * conflict target, so an insert fails loudly if the two part.
+     * in a role, once from the sources that are no metadata provider and once from each provider
+     * connection, so TheTVDB's cast and TMDB's are stored side by side, and a provider's cast beside
+     * the cast of a media server that is off. It spells the expression of
+     * `idx_media_title_people_source_credit` in CurrentSchema, which SQLite requires of a conflict
+     * target, so an insert fails loudly if the two part.
      */
-    private const string CREDIT_CONFLICT = 'ON CONFLICT(media_title_id, person_id, role_kind, (IFNULL(provider_connection_id, 0) > 0))';
+    private const string CREDIT_CONFLICT = 'ON CONFLICT(media_title_id, person_id, role_kind, IFNULL(provider_connection_id, 0))';
+
+    /**
+     * The credits of a title a provider connection's answer replaces: the connection's own, and an
+     * NFO file's, which every other source replaces. Another provider's cast is never among them, so
+     * TheTVDB's pass and TMDB's pass each keep the other's. The `+` keeps the planner on the seek by
+     * title, for the reason {@see NFO_TITLE_CREDITS_DELETE_SQL} gives.
+     */
+    private const string OWN_PROVIDER_CREDITS = '+provider_connection_id IN (:connection, ' . self::NFO_CREDIT . ')';
 
     /**
      * The person lookup by name. `name = :name COLLATE NOCASE` seeks `idx_people_name_nocase`,
@@ -637,17 +646,19 @@ class PeopleRepository
     }
 
     /**
-     * Replaces the metadata provider credits of a title with one connection's, in billing order,
-     * and resolves each person by name as the Plex sync does for a credit without a key. A title
-     * that holds a credit from another source that counts takes none and loses any provider credit
-     * it had, so a provider never outranks Plex. The cast of a media server connection that is off
-     * does not count, so the provider's cast is written beside it and stays stored with it, and
-     * {@see ConnectionInUseSql::creditCounts()} shows the one that wins. A person both casts name is
-     * then credited once by each. A cast Plex read back from an NFO file Tabularr wrote gives way to
-     * it. An answer without credits takes only its own connection's away, so another provider's cast
-     * and an NFO file's stay where this one gives none. A person only the replaced credits named goes
-     * with them. Every write shares one transaction, and a title whose credits already are the
-     * answer's, person, role, character, order, and photo, writes nothing.
+     * Replaces one metadata provider connection's credits of a title with its answer, in billing
+     * order, and resolves each person by name as the Plex sync does for a credit without a key.
+     * Another provider connection's credits stay, so TheTVDB's cast and TMDB's are stored side by
+     * side, and {@see ConnectionInUseSql::creditCounts()} shows the cast of the title's main
+     * provider. A title that holds a credit from another source that counts takes none and loses the
+     * connection's, so a provider never outranks Plex. The cast of a media server connection that is
+     * off does not count, so the provider's cast is written beside it and stays stored with it. A
+     * person two casts name is then credited once by each. A cast Plex read back from an NFO file
+     * Tabularr wrote gives way to it, and so does an NFO file's. An answer without credits takes
+     * only its own connection's away. A person only the replaced credits named goes with them. Every
+     * write shares one transaction, and a title whose credits already are the answer's, person, role,
+     * character, order, and photo, writes nothing, so a second Deep Scan & Update of an unchanged
+     * title writes no credit row.
      *
      * @param list<array{name: string, role_kind: string, character_name: string, provider_person_id: string, provider_photo_path: string}> $credits
      * @return Result<int> credits written
@@ -683,10 +694,10 @@ class PeopleRepository
                 $cleared = $other->isFailure() ? $other : $this->runner->executeReturning(
                     $ownOnly
                         ? 'DELETE FROM media_title_people WHERE media_title_id = :id AND provider_connection_id = :connection RETURNING person_id'
-                        : 'DELETE FROM media_title_people WHERE media_title_id = :id AND (provider_connection_id IS NOT NULL'
+                        : 'DELETE FROM media_title_people WHERE media_title_id = :id AND (' . self::OWN_PROVIDER_CREDITS
                             . ($credits === [] ? '' : ' OR (' . TitleCastEcho::predicate(':id') . ' AND (server_connection_id IS NULL OR ' . ConnectionInUseSql::predicate('server_connection_id') . '))')
                             . ') RETURNING person_id',
-                    [':id' => [$mediaTitleId, SQLITE3_INTEGER], ...($ownOnly ? [':connection' => [$connectionId, SQLITE3_INTEGER]] : [])],
+                    [':id' => [$mediaTitleId, SQLITE3_INTEGER], ':connection' => [$connectionId, SQLITE3_INTEGER]],
                     'provider title credits delete',
                     LogCategory::forClass(self::class),
                 );
@@ -769,8 +780,9 @@ class PeopleRepository
     /**
      * Whether the credits a replace with `$credits` would delete are exactly the ones it would
      * insert: the same people, found by name as {@see findOrCreateNamedPerson()} finds them, in the
-     * same roles, characters, order, and photos, all from this connection. A name no person holds
-     * yet is a change.
+     * same roles, characters, order, and photos, all from this connection. Another provider
+     * connection's credits are no part of it, because the replace leaves them alone. A name no
+     * person holds yet is a change.
      *
      * @param list<array{name: string, role_kind: string, character_name: string, provider_person_id: string, provider_photo_path: string}> $credits
      * @return Result<never>|bool a failure, or the answer
@@ -805,9 +817,9 @@ class PeopleRepository
         /* sql-identifier: TitleCastEcho and ConnectionInUseSql build static SQL over a placeholder and the service catalog */
         $stored = $this->runner->fetchAll(
             'SELECT person_id, role_kind, character_name, sort_order, provider_connection_id, provider_person_id, provider_photo_path
-               FROM media_title_people WHERE media_title_id = :id AND (provider_connection_id IS NOT NULL OR (' . TitleCastEcho::predicate(':id')
+               FROM media_title_people WHERE media_title_id = :id AND (' . self::OWN_PROVIDER_CREDITS . ' OR (' . TitleCastEcho::predicate(':id')
                 . ' AND (server_connection_id IS NULL OR ' . ConnectionInUseSql::predicate('server_connection_id') . ')))',
-            [':id' => [$mediaTitleId, SQLITE3_INTEGER]],
+            [':id' => [$mediaTitleId, SQLITE3_INTEGER], ':connection' => [$connectionId, SQLITE3_INTEGER]],
             'provider title credits compare',
             LogCategory::forClass(self::class),
         );

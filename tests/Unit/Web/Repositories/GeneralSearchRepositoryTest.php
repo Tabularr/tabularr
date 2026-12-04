@@ -59,7 +59,10 @@ final class GeneralSearchRepositoryTest extends TestCase
             )',
             'CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT, musicbrainz_artist_id TEXT)',
             'CREATE TABLE media_title_people (media_title_id INTEGER, person_id INTEGER, role_kind TEXT, provider_connection_id INTEGER, server_connection_id INTEGER)',
-            'CREATE TABLE connections (id INTEGER PRIMARY KEY, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)',
+            'CREATE TABLE connections (id INTEGER PRIMARY KEY, type TEXT, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)',
+            // The rule that picks a title's main provider reads the source order and a title's chosen first source.
+            'CREATE TABLE app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)',
+            'CREATE TABLE media_title_metadata_choices (media_title_id INTEGER PRIMARY KEY, first_source TEXT)',
             'CREATE TABLE media_entry_people (media_entry_id INTEGER, person_id INTEGER, role_kind TEXT)',
             'CREATE TABLE media_title_names (
                 id INTEGER PRIMARY KEY, media_title_id INTEGER, connection_id INTEGER, kind TEXT,

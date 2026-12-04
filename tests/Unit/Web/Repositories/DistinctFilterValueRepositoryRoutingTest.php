@@ -248,7 +248,10 @@ final class DistinctFilterValueRepositoryRoutingTest extends TestCase
             'people'                => 'id INTEGER PRIMARY KEY, name TEXT',
             'media_title_people'    => 'media_title_id INTEGER, person_id INTEGER, role_kind TEXT, provider_connection_id INTEGER, server_connection_id INTEGER',
             // Every source row here belongs to connection 1, which is on, because a connection that is off offers nothing.
-            'connections'           => 'id INTEGER PRIMARY KEY, enabled INTEGER, deleted_at TEXT',
+            'connections'           => 'id INTEGER PRIMARY KEY, type TEXT, enabled INTEGER, deleted_at TEXT',
+            // The rule that picks a title's main provider reads the source order and a title's chosen first source.
+            'app_settings'          => 'setting_key TEXT PRIMARY KEY, setting_value TEXT',
+            'media_title_metadata_choices' => 'media_title_id INTEGER PRIMARY KEY, first_source TEXT',
             'media_entry_people'    => 'media_entry_id INTEGER, person_id INTEGER, role_kind TEXT',
             'media_volumes'         => 'id INTEGER PRIMARY KEY, number INTEGER',
             'media_entries'         => 'id INTEGER PRIMARY KEY, media_volume_id INTEGER, number INTEGER',

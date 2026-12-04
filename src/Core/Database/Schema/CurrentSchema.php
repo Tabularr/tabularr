@@ -1358,7 +1358,6 @@ final class CurrentSchema
             }
         }
         $this->db->exec(self::PROVIDER_CREDITS_INDEX);
-        $this->db->exec(self::TITLE_CREDIT_UNIQUE_INDEX);
         $this->db->exec(self::TITLE_SERVER_CREDIT_INDEX);
         foreach (self::METADATA_PROVIDER_IMAGE_COLUMNS as $table => $columns) {
             foreach ($columns as $column => $definition) {
@@ -1491,6 +1490,8 @@ final class CurrentSchema
         // Whether a moved title pair waits for a decision, and the index the count reads. See V287MovedTitlePairsOpen.
         $this->ddl->addColumnIfMissing('media_title_move_pairs', 'open', self::MOVE_PAIR_OPEN);
         $this->db->exec(self::MOVE_PAIR_OPEN_INDEX);
+        // The key a title's credit is unique on, once per provider connection. See V289ProviderCastPerConnection.
+        $this->db->exec(self::TITLE_CREDIT_UNIQUE_INDEX);
     }
 
     /**
@@ -3424,15 +3425,16 @@ END',
 
     /**
      * The key a title's credit is unique on: a person in a role, once from the sources that are no
-     * metadata provider, which are a media server, an NFO file, and a music tag, and once from a
-     * metadata provider. A provider's cast is then stored beside the cast of a media server that is
-     * off, a person both name included, and every read shows the one that wins, see
+     * metadata provider, which are a media server, an NFO file, and a music tag, and once from each
+     * metadata provider connection. TheTVDB's cast and TMDB's cast of a title are then stored side by
+     * side, and so is a provider's cast beside the cast of a media server that is off, a person both
+     * name included, and every read shows the one that wins, see
      * {@see \App\Connections\Registry\ConnectionInUseSql::creditCounts()}. The index leads with the
      * title, so it serves every read of one title's credits too. An insert names the same expression
      * as its conflict target.
      */
-    public const string TITLE_CREDIT_UNIQUE_INDEX = 'CREATE UNIQUE INDEX IF NOT EXISTS idx_media_title_people_credit
-        ON media_title_people(media_title_id, person_id, role_kind, (IFNULL(provider_connection_id, 0) > 0))';
+    public const string TITLE_CREDIT_UNIQUE_INDEX = 'CREATE UNIQUE INDEX IF NOT EXISTS idx_media_title_people_source_credit
+        ON media_title_people(media_title_id, person_id, role_kind, IFNULL(provider_connection_id, 0))';
 
     /**
      * Finds whether a title holds a credit that no metadata provider wrote, by the media server that
