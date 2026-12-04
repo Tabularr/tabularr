@@ -23,6 +23,20 @@ All notable changes to this project are documented here. The format follows
   answered held it for about two minutes. Both now end at once and ask every app at the same
   time, and each app's result shows on the page as soon as that app answers or its 40-second wait
   ends. Leaving the page does not stop them, and the page shows the results when you come back.
+- **Backup — An older version offers the backup from before the update.** When Tabularr starts on
+  a database or a settings file that a newer version changed, it no longer only refuses. It shows
+  *This Data Comes from a Newer Version*, which names the backup Tabularr made before that update,
+  says when it was made, and that everything recorded since then is lost and your media files are
+  not touched. It restores the backup only when you confirm, moves the newer files aside rather than
+  deleting them, and asks a browser on another computer for the recovery code from the data folder.
+  The newest backup made before an update is now kept outside *Retention Count* until the next
+  update makes another, and Settings → Backups marks it *Kept*. Windows Setup no longer refuses to
+  install an older version over newer data. It says whether such a backup is there and what is lost,
+  and asks. This works when you go back to 0.2.0 or any later version.
+- **Deploy — A release of bug fixes is a patch release.** A version whose last number moves, such as
+  0.2.1, now holds bug fixes of any size, and still never changes the database or the settings file,
+  so you can go back from it by installing the version before it. A new feature or a change to the
+  database or the settings file moves the middle number.
 - **Performance — The first Folder View page after a scan that added files opens as fast as any
   other.** A scan that adds files now counts the files and folders of the Folder View that shows
   every library with no filter as it ends, so the first page after it reads that count rather than
@@ -45,6 +59,44 @@ All notable changes to this project are documented here. The format follows
   notices, and the License tag of the .rpm, credit only what the runtime holds.
 
 ### Fixed
+
+- **Library — A movie collection's folder split into a title per film no longer gives every film
+  the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
+  makes a title of each folder one level deeper, the new titles take the old title's matches. A
+  TMDB or TVDB match names one show or film, so a new title now takes it only when all of the old
+  title's files went to that one title, and TMDB and TVDB search for each film otherwise.
+- **Library — A Library Scan that stops before the new titles take an old title's matches leaves
+  them to the next scan.** The new titles used to stay without the old title's tags, choices, and
+  matches when the scan was stopped, or the computer shut down, between placing the files in their
+  new titles and passing the matches on, and no later scan passed them on. Each scan now writes
+  down which files it moved, so the next scan passes the matches on before it reads the
+  connections. Files a scan found changed while it ran pass the matches on too.
+- **Library — The cast a title shows comes from its first provider in Metadata Priority also when
+  the saved order lacks TMDB or TVDB.** A saved Metadata Priority that did not list both providers
+  ranked them in their built-in order for the cast, while the title's name and poster came from the
+  provider the merge put first, so a title could show TVDB's cast beside TMDB's name. The cast now
+  follows the order the merge uses.
+- **Connections — A path with a NUL byte that a connection sends is logged wherever Tabularr leaves
+  it out.** Plex, Jellyfin, Emby, Bazarr, Tdarr, Lidarr, and the other connections already mapped such
+  a path to no file, because no file name can hold the byte, but most of them left it out without a
+  word. Each now writes one Warning on the Events page for each such path, with the byte shown as
+  `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
+  file is not on disk before asking the disk, and logs the same Warning.
+- **Desktop — The folder picker of the desktop app is titled "Choose a folder".** The picker that
+  the folder button beside a path field opens, as in Add Library Path, was titled "Choose
+  directory", with no article and with a word the operating system's own picker does not use.
+- **UI — The video preview draws DVB subtitles, and the Bitmap Subtitles badge says why when
+  this browser cannot draw a track.** A DVB subtitle track drew nothing in the browser renderer,
+  because the renderer cannot read DVB from the Matroska stream Tabularr sent it. Tabularr now
+  sends a DVB track in the layout the renderer reads. When the renderer cannot read a track, or
+  the track holds no picture, the badge beside Bitmap Subtitles now gives the reason and suggests
+  *Burn in at 480p* or *Burn in at Full Quality*, where it said "Drawn by this browser". After a
+  seek back to a moment between two VobSub subtitles, the later subtitle no longer stays on screen.
+- **Library — The scan bar keeps to the time on a slow network share.** On a share slow enough
+  that the file walk took 4.5 times its estimate, the bar read 89% when the walk ended at a fifth
+  of the scan's time and then crept through the MediaInfo step. A walk that runs one and a half
+  times or more slower than its estimate now makes the MediaInfo step's estimate slower by the same
+  factor, up to four times, so the same scan read 64% when its walk ended.
 
 - **Library — After a metadata provider is turned on, later Library Scans reach every title it
   still owes.** A plain Library Scan asks the provider about at most 1,000 of the titles it still
@@ -80,6 +132,11 @@ All notable changes to this project are documented here. The format follows
   until then. While Tabularr runs, it now writes the file again within a minute of a change. A
   Windows certificate store that cannot be read is named in a warning in the log, where it was left
   out without a word.
+- **Deploy — A root certificate added to or removed from Windows reaches the real-time updates
+  within two minutes.** The connection that sends live page updates to a Mercure hub at an https
+  address is used for many requests, and it kept the trusted roots it read at its first request for
+  24 hours, so a change to the file of trusted roots reached it only a day later. It now reads the
+  file again every 60 seconds, as often as Tabularr writes it.
 - **UI — A VobSub subtitle inside a video shows in the video player.** The player drew nothing for
   a VobSub track when it drew picture subtitles in the browser, because Tabularr sent every picture
   subtitle in the form that holds only PGS subtitles. Tabularr now sends a VobSub track in a

@@ -1595,12 +1595,12 @@ begin
     Note.WordWrap := True;
     Note.AutoSize := True;
     Note.Font.Color := clRed;
-    // Warn while still allowing a compatible rollback. PrepareToInstall proves the data is
-    // readable by the target build before it stops the supervisor or replaces a file.
-    Note.Caption := 'Warning: going back a version is not always possible. Setup checks'
-      + ' whether {#AppVersion} can read the existing database and settings before replacing'
-      + ' files. An incompatible downgrade stops without changing the installation. Keep a'
-      + ' current backup.';
+    // PrepareToInstall checks whether the target build reads the data before it stops the
+    // supervisor or replaces a file, and asks before it goes on over newer data.
+    Note.Caption := 'Warning: going back a version can lose data. Setup checks whether'
+      + ' {#AppVersion} can read the existing database and settings before it replaces any'
+      + ' file. When a newer version changed them, Setup says whether a backup from before'
+      + ' that update is there to go back to, and what is lost, and asks before it goes on.';
   end;
 end;
 
@@ -2243,10 +2243,24 @@ begin
       Detail := Detail + Trim(Lines[I]) + ' ';
   if Detail = '' then
     Detail := 'The database or configuration could not be checked.';
+  // Newer data. The older version changes nothing by itself and offers the backup the update
+  // made, which the report names with what restoring it loses, so a person who reads that may
+  // go on. A silent install has nobody to read it.
   if ResultCode = 3 then
   begin
-    Result := 'Setup cannot safely downgrade this installation. No files were changed.'
-      + #13#10 + #13#10 + Trim(Detail);
+    if WizardSilent then
+    begin
+      if ForcedDowngradeRequested() then
+        Exit;
+      Result := 'A newer version of Tabularr changed this installation''s data. No files were changed.'
+        + #13#10 + #13#10 + Trim(Detail) + #13#10 + #13#10
+        + 'Run Setup without /SILENT to read this and choose, or with /FORCEDOWNGRADE to install {#AppVersion} anyway.';
+      Exit;
+    end;
+    if MsgBox('A newer version of Tabularr changed this installation''s data.'
+        + #13#10 + #13#10 + Trim(Detail) + #13#10 + #13#10
+        + 'Install {#AppName} {#AppVersion} anyway?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
+      Result := 'Setup did not install the older version. No files were changed.';
     Exit;
   end;
 

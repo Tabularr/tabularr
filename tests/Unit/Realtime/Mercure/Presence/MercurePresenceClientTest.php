@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Realtime\Mercure\Presence;
 
 use App\Config\SettingsRegistry;
+use App\Core\Http\SystemCertificateStore;
 use App\Core\Models\LogLevel;
 use App\Core\Net\PortHolder;
 use App\Core\Net\ServerPortCheck;
@@ -148,6 +149,28 @@ final class MercurePresenceClientTest extends TestCase
         self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1]);
         self::assertArrayNotHasKey(CURLOPT_PROXY, MercureCurlScript::$requests[0]);
         self::assertArrayNotHasKey(CURLOPT_NOPROXY, MercureCurlScript::$requests[0]);
+    }
+
+    /**
+     * The reused handle reads the trusted roots again once the supervisor's interval has passed,
+     * rather than after libcurl's default of 24 hours, so a root added to or removed from Windows
+     * reaches a hub at an https address within a minute or two of the change.
+     */
+    public function testAReusedHandleReadsTheTrustedRootsAgainAsOftenAsTheSupervisorWritesThem(): void
+    {
+        MercureCurlScript::$responses = [
+            ['body' => '{"subscriptions":[]}', 'error' => '', 'code' => 200],
+            ['body' => '{"subscriptions":[]}', 'error' => '', 'code' => 200],
+        ];
+        $client = $this->client('https://example.test/hub');
+
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+        self::assertTrue($client->hasSubscribers(MercureTopics::tasks())->isSuccess());
+
+        self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1]);
+        foreach (MercureCurlScript::$requests as $options) {
+            self::assertSame(SystemCertificateStore::CA_CACHE_SECONDS, $options[CURLOPT_CA_CACHE_TIMEOUT] ?? null);
+        }
     }
 
     /** Handle allocation failure returns unknown-presence input without a transfer. */

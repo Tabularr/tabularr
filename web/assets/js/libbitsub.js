@@ -56,7 +56,7 @@
             throw new Error("libbitsub.createRenderer requires { video, sourceUrl }.");
         }
 
-        const mod = await loadLibbitsubModule();
+        const mod = await window.libbitsub.load();
         const factory = mod?.createAutoSubtitleRenderer;
         if (typeof factory !== "function") {
             throw new Error("libbitsub module did not expose createAutoSubtitleRenderer().");
@@ -71,30 +71,59 @@
         }
         const subContent = new Uint8Array(await response.arrayBuffer());
 
+        // libbitsub reads the stream in its worker after the renderer is made and reports how
+        // that went only through these callbacks, so the handle is given back once they say
+        // the stream was read, and a stream it could not read rejects with its own reason.
+        let settle = {resolve: () => {}, reject: (_e) => {}};
+        const loaded = new Promise((resolve, reject) => {
+            settle = {resolve, reject};
+        });
         const renderer = factory({
             video,
             subContent,
             fileName,
+            onLoaded: () => settle.resolve(),
+            onError: (err) => settle.reject(err),
         });
 
         if (!renderer) {
             throw new Error("libbitsub failed to create a subtitle renderer instance.");
         }
 
-        return {
-            renderer,
-            destroy: () => {
-                try {
-                    if (typeof renderer.dispose === "function") {
-                        renderer.dispose();
-                    } else if (typeof renderer.destroy === "function") {
-                        renderer.destroy();
-                    }
-                } catch (_e) {
-                    // Ignore teardown errors during modal close/switch.
+        const dispose = () => {
+            video.removeEventListener("seeked", redrawAfterSeek);
+            try {
+                if (typeof renderer.dispose === "function") {
+                    renderer.dispose();
+                } else if (typeof renderer.destroy === "function") {
+                    renderer.destroy();
                 }
-            },
+            } catch (_e) {
+                // Ignore teardown errors during modal close/switch.
+            }
         };
+
+        // libbitsub's own seek handler sets the cue index it last drew to -1, which is also the
+        // index of a gap between cues, so after a seek into a gap it took the frame for drawn
+        // and left the later cue on screen. An index no cue has makes it draw the frame again.
+        function redrawAfterSeek() {
+            renderer.lastRenderedIndex = -2;
+            renderer.renderAtMediaTime?.(video.currentTime);
+        }
+
+        try {
+            await loaded;
+        } catch (err) {
+            dispose();
+            throw err instanceof Error ? err : new Error(String(err?.message || err || "libbitsub could not read the subtitle stream."));
+        }
+        if (Number(renderer.getStats?.()?.totalEntries ?? 1) === 0) {
+            dispose();
+            throw new Error("The subtitle track holds no picture that this browser can read.");
+        }
+        video.addEventListener("seeked", redrawAfterSeek);
+
+        return {renderer, destroy: dispose};
     }
 
     window.libbitsub = window.libbitsub || {};

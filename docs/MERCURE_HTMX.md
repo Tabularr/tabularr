@@ -56,7 +56,11 @@ closes a connection that stays idle, and the socket then waits in CLOSE-WAIT unt
 closes it too, which the worker of a Get Recent Changes from Managers and Servers run held twice for 25 minutes on
 2026-11-27. `TaskWorkerService` therefore calls `MercurePublisher::closeConnection()` and
 `CachedMercurePresence::closeConnection()` after each run it takes, and the next publish or
-presence query opens a new connection.
+presence query opens a new connection. Each request on the reused handle sets
+`CURLOPT_CA_CACHE_TIMEOUT` to `SystemCertificateStore::CA_CACHE_SECONDS`, because libcurl
+otherwise keeps the trusted roots it read for the handle for 24 hours, so a hub at an https address
+would see a root added to or removed from Windows only a day later. PACKAGING.md has the
+measurement.
 
 ---
 

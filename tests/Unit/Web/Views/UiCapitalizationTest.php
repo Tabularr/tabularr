@@ -135,6 +135,9 @@ final class UiCapitalizationTest extends TestCase
             'src/Web/Views/pages/database-renamed.php' => [
                 'The database file needs its new name' => $message,
             ],
+            'src/Web/Views/pages/restore-offer.php' => [
+                'I understand that everything X recorded since this backup is lost.' => 'The checkbox is a sentence the person agrees to before the restore.',
+            ],
             'src/Web/Views/pages/startup-failed.php' => [
                 'X could not start' => $message,
             ],

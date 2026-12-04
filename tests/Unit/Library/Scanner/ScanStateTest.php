@@ -93,25 +93,18 @@ final class ScanStateTest extends TestCase
     }
 
     /**
-     * The relinks count the files each item gave each other item, a relink back onto its own item
-     * counts none, and a walk taken in during the scan adds its relinks, so the emptied titles can
-     * hand their matches on. See EmptiedTitleHandover.
+     * A state knows when its scan started, so a relink writes down which scan moved the file, and
+     * a walk taken in during the scan carries the start of the scan it joins rather than its own.
      */
-    public function testRelinksCountTheFilesEachItemGaveAnotherAndAWalkTakenInAddsItsOwn(): void
+    public function testAStateKeepsTheStartOfItsScanAndAWalkTakenInKeepsTheScansStart(): void
     {
-        $state = new ScanState();
-        $state->noteRelinkedItemMove(5, 71);
-        $state->noteRelinkedItemMove(5, 71);
-        $state->noteRelinkedItemMove(5, 5);
-        $state->noteRelinkedItemMove(0, 71);
-        $delta = new ScanState();
-        $delta->noteRelinkedItemMove(5, 71);
-        $delta->noteRelinkedItemMove(5, 72);
-        $delta->noteRelinkedItemMove(6, 73);
+        $state = new ScanState([], '2026-12-04 10:00:00');
+        $delta = new ScanState([], $state->scanStartedAt());
 
         $state->takeInChangesFrom($delta);
 
-        self::assertSame([5 => [71 => 3, 72 => 1], 6 => [73 => 1]], $state->getRelinkedItemMoves());
+        self::assertSame(['2026-12-04 10:00:00', '2026-12-04 10:00:00'], [$state->scanStartedAt(), $delta->scanStartedAt()]);
+        self::assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/', (new ScanState())->scanStartedAt(), 'A state of its own starts now.');
     }
 
     /** A walk taken in during the scan brings the file kinds of the titles it changed. */

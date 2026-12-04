@@ -58,7 +58,7 @@
         "backups.retention_count": {
             "label": "Retention Count",
             "page": "Settings.Backups",
-            "description": "Once there are more backups than this, each new backup deletes the oldest one. It never deletes a file that another program wrote. 0 keeps every backup."
+            "description": "Once there are more backups than this, each new backup deletes the oldest one. It never deletes a file that another program wrote. 0 keeps every backup. The newest backup made before an update is kept outside this count, marked Kept, until the next update makes another, because an older version of Tabularr offers to restore it when you go back."
         },
         "backups.save_watch_history": {
             "label": "Save Watch History",

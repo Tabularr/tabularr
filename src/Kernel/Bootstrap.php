@@ -31,6 +31,7 @@ use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\DatabaseDamageWatch;
 use App\Core\Database\DatabaseFileInspection;
+use App\Core\Database\DatabaseFileInspector;
 use App\Core\Database\DatabaseFileState;
 use App\Core\Database\DatabaseLook;
 use App\Core\Database\DatabaseOpenedRecord;
@@ -40,6 +41,7 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\FreshBuildFailure;
 use App\Core\Database\Migration\MigrationCoordinator;
 use App\Core\Database\Migration\MigrationState;
+use App\Core\Database\Migration\MigrationStatus;
 use App\Core\Database\Migration\SchemaMigrator;
 use App\Core\Database\NewDatabaseConsent;
 use App\Core\Database\RuntimeDatabase;
@@ -180,6 +182,15 @@ class Bootstrap
                 exit(1);
             }
 
+            return $config;
+        }
+
+        // A database a newer version wrote stops the web start here, before anything opens it,
+        // because the restore offer moves that file aside, and Windows refuses to move a file a
+        // connection holds. `isInitialized` stays unset, so each request looks again, and a
+        // restored database is picked up without a restart.
+        $this->databaseRefused = false;
+        if ($this->deferMigrations && $this->refuseNewerDatabase($container, $config)) {
             return $config;
         }
 
@@ -812,7 +823,50 @@ class Bootstrap
     public function migrationPending(): bool
     {
         return $this->deferMigrations && !$this->isInitialized && $this->container !== null
-            && $this->databaseUnavailable === null;
+            && $this->databaseUnavailable === null && !$this->databaseRefused;
+    }
+
+    /**
+     * Records a database a newer version wrote as refused, from a read-only look at its schema,
+     * and says whether it did. The state file is written and the refusal reported only when the
+     * state changes, because a held start looks again at every request.
+     */
+    private function refuseNewerDatabase(Container $container, Config $config): bool
+    {
+        $mainPath = self::databasePaths($config)[0];
+        $schema = $this->resolve($container, DatabaseFileInspector::class)->inspectWithoutTrace($mainPath)->schemaVersion ?? 0;
+        if ($schema <= SchemaMigrator::SCHEMA_VERSION) {
+            return false;
+        }
+
+        $this->databaseRefused = true;
+        $state = $this->resolve($container, MigrationState::class);
+        $snapshot = $state->read();
+        if ($snapshot->status !== MigrationStatus::TooNew || $snapshot->currentVersion !== $schema) {
+            $state->markTooNew($schema, SchemaMigrator::SCHEMA_VERSION)->log($this->resolve($container, ResultHandler::class), __METHOD__);
+            $this->reportRefusedDatabase($container, SchemaMigrator::newerSchemaRefusal($schema, $mainPath));
+        }
+
+        return true;
+    }
+
+    /**
+     * A container for the restore offer while config.json comes from a newer version.
+     *
+     * It is kept apart from this process's own, because the next start builds that one from the
+     * settings file the offer puts back. Its Config reads the newer document only for the folders
+     * it names, and nothing in it opens a database until a person confirms the restore.
+     */
+    public function restoreOfferContainer(): Container
+    {
+        ConnectionTypes::install(ConnectionsDefinitions::MODULES);
+        $this->applyLocalTimezone();
+        $builder = new ContainerBuilder();
+        $builder->addDefinitions($this->getDefinitions());
+        $container = $builder->build();
+        $container->set(Config::class, static fn(): Config => new Config([], null, readsNewerSchema: true));
+
+        return $container;
     }
 
     /**
@@ -850,6 +904,16 @@ class Bootstrap
     public function databaseRefused(): bool
     {
         return $this->databaseRefused;
+    }
+
+    /**
+     * Whether the last {@see initialize()} stopped at a database a newer version wrote before
+     * anything opened it. The caller then answers without the request pipeline, whose first step
+     * opens the database, as it answers for an unavailable one.
+     */
+    public function newerDatabaseRefused(): bool
+    {
+        return $this->databaseRefused && !$this->isInitialized;
     }
 
     public function getContainer(): Container

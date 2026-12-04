@@ -204,11 +204,14 @@ changing the service's configuration, because that names the program and the acc
 the script replaces hands its grants to the new one. docs/DESKTOP.md "Service control" covers
 who gets the grant and what other accounts see.
 
-Setup checks the database and configuration before a downgrade replaces any files. An
-incompatible schema stops the downgrade. An interactive install can proceed when the check
-itself cannot run after showing the report. A silent install stops in that case unless
-`/FORCEDOWNGRADE` is present. That parameter does not bypass a confirmed incompatible
-schema.
+Setup checks the database and configuration before a downgrade replaces any files. When a newer
+version changed them, `bin/check-downgrade.php` exits 3 and its report names the backup the older
+version will offer to restore, which is the newest one an update made from a schema the older version
+opens, or says that there is none, and what restoring it loses. An interactive install shows the
+report and asks whether to install anyway, with No as the default, and the older version then shows
+the restore offer that docs/DATABASE_RESTORE.md "Going back to an older version" describes. An
+interactive install also asks when the check itself cannot run. A silent install stops in both cases
+unless `/FORCEDOWNGRADE` is present, and the in-app updater never installs an older version.
 
 Uninstall:
 

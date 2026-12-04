@@ -104,6 +104,9 @@ final class PlayableFileLocator
             if (!$allowTrashedCopy) {
                 return $this->refuse($context, 'file_not_found media_file_id=' . $mediaFileId, 'File not found', 404, 'not_found');
             }
+            if ($this->refusesNulByte($file->trashedPath ?? '', 'The trashed path of media_file_id=' . $mediaFileId)) {
+                return $this->refuse($context, 'file_not_accessible media_file_id=' . $mediaFileId, 'File not accessible on disk', 404, 'not_found');
+            }
 
             $source = $this->trashSourceResolver->resolve($file, null, $this->rootGuard);
             if ($source === null && $file->trashedPath !== null && $file->trashedPath !== '' && $this->rootGuard->isMarked($file->trashedPath)) {
@@ -211,7 +214,18 @@ final class PlayableFileLocator
      */
     private function locateLive(string $filePath, string $context, string $subject): Response|string
     {
-        return $this->judgeLive($filePath, $filePath === '' ? [] : $this->rootGuard->ask(self::questionsFor($filePath)), $context, $subject);
+        $asked = $filePath === '' || PathNormalizer::holdsNulByte($filePath) ? [] : $this->rootGuard->ask(self::questionsFor($filePath));
+
+        return $this->judgeLive($filePath, $asked, $context, $subject);
+    }
+
+    /**
+     * Whether a stored path holds a NUL byte, which names no file, logging the refusal at
+     * Warning with the byte shown as `\0`, so no refusal line written after it carries the path.
+     */
+    private function refusesNulByte(string $path, string $whose): bool
+    {
+        return PathNormalizer::refuseNulByte($path, $whose)->log($this->resultHandler, __METHOD__)->isFailure();
     }
 
     /**
@@ -220,6 +234,9 @@ final class PlayableFileLocator
      */
     private function judgeLive(string $filePath, array $answers, string $context, string $subject): Response|string
     {
+        if ($this->refusesNulByte($filePath, 'A path to play (' . $subject . ')')) {
+            return $this->refuse($context, 'file_not_accessible ' . $subject, 'File not accessible on disk', 404, 'not_found');
+        }
         if ($filePath !== '' && !array_key_exists(4, $answers)) {
             return $this->silent($context, $subject, $filePath);
         }

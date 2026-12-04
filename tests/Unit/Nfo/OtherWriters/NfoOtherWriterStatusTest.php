@@ -256,7 +256,7 @@ final class NfoOtherWriterStatusTest extends NfoWriterDatabaseTest
         $client = self::createStub(JellyfinFamilyApiClient::class);
         $client->method('getLibraries')->willReturn(Result::successWithArray($libraries));
 
-        return new JellyfinFamilyNfoSavers($client, StubConnectionRegistry::of([self::jellyfinConnection()]));
+        return new JellyfinFamilyNfoSavers($client, StubConnectionRegistry::of([self::jellyfinConnection()]), new \App\Core\Utils\ResultHandler(new \Tests\Support\Logging\SpyLogger()));
     }
 
     private static function jellyfinConnection(): Connection

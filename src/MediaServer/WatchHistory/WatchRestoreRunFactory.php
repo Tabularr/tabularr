@@ -6,10 +6,13 @@ namespace App\MediaServer\WatchHistory;
 
 use App\Config\Model\PathMapper;
 use App\Connections\Registry\Connection;
+use App\Core\Utils\ResultHandler;
 
 /** Makes what the steps of one restore share. */
 final readonly class WatchRestoreRunFactory
 {
+    public function __construct(private ResultHandler $resultHandler) {}
+
     /** @param null|callable(WatchRestoreLine): void $each */
     public function create(
         MediaServerWatchHistory $history,
@@ -23,6 +26,6 @@ final readonly class WatchRestoreRunFactory
         bool $sameDatabase,
         ?callable $each,
     ): WatchRestoreRun {
-        return new WatchRestoreRun($history, $connection, $baseUrl, $save, $request, $report, new PathMapper($connection->pathMappings), $written, new WatchClock($serverTime), $sameDatabase, $each);
+        return new WatchRestoreRun($history, $connection, $baseUrl, $save, $request, $report, (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__), $written, new WatchClock($serverTime), $sameDatabase, $each);
     }
 }

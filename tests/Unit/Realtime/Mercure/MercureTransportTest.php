@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Realtime\Mercure;
 
 use App\Config\SettingsRegistry;
+use App\Core\Http\SystemCertificateStore;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Net\PortHolder;
@@ -69,6 +70,29 @@ final class MercureTransportTest extends TestCase
         self::assertSame(SettingsRegistry::MERCURE_TRANSPORT_TIMEOUT_SECONDS, $options[CURLOPT_TIMEOUT]);
         self::assertSame('', $options[CURLOPT_PROXY]);
         self::assertSame('localhost,127.0.0.1,::1', $options[CURLOPT_NOPROXY]);
+    }
+
+    /**
+     * The publisher keeps one cURL handle for every publish, and libcurl keeps the trusted roots it
+     * read for that handle for 24 hours by default, so a root added to or removed from Windows would
+     * reach a hub at an https address only a day after the supervisor wrote it into the file. Each
+     * publish asks libcurl to read the file again once the supervisor's interval has passed.
+     */
+    public function testAReusedHandleReadsTheTrustedRootsAgainAsOftenAsTheSupervisorWritesThem(): void
+    {
+        MercureCurlScript::$responses = [
+            ['body' => 'accepted', 'error' => '', 'code' => 200],
+            ['body' => 'accepted', 'error' => '', 'code' => 200],
+        ];
+        $transport = $this->transport('https://hub.example.test/hub');
+
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+        self::assertTrue($transport->publish([MercureTopics::tasks()], $this->event())->isSuccess());
+
+        self::assertSame(MercureCurlScript::$handles[0], MercureCurlScript::$handles[1]);
+        foreach (MercureCurlScript::$requests as $options) {
+            self::assertSame(SystemCertificateStore::CA_CACHE_SECONDS, $options[CURLOPT_CA_CACHE_TIMEOUT] ?? null);
+        }
     }
 
     /** A blank prebuilt token selects the configured publisher signing key. */

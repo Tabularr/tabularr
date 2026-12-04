@@ -45,7 +45,7 @@ readonly class UnscannedFileCounter
                 continue;
             }
             $asked[] = $connection->name;
-            $mapper = new PathMapper($connection->pathMappings);
+            $mapper = (new PathMapper($connection->pathMappings))->withRefusalLog($this->resultHandler, __METHOD__);
             $seen = [];
             // Two libraries over the same folders hold the same files, so one counts.
             $wanted = static function (array $libraryFolders) use ($mapper, $remaining, &$seen): bool {

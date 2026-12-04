@@ -3334,6 +3334,22 @@ final class SettingsRegistry
     public const int SCAN_PACE_EVIDENCE_SECONDS = 10;
 
     /**
+     * The most times its cost media info is priced at after a walk slower than its estimate. A lab
+     * guest's Samba share with 20 ms added each way walked 300 new files 4.5 times slower than
+     * their estimate and read their media info 3.1 times slower than its cost. A read slower still
+     * is priced at its own pace once it has shown one, but an estimate too high holds the bar back
+     * until the step ends, so the walk's factor is not taken past this.
+     */
+    public const float SCAN_SLOW_WALK_MEDIA_INFO_SLOWDOWN_CAP = 4.0;
+
+    /**
+     * How many times slower than its estimate a walk must run before media info is priced by it.
+     * Production's first walk ran 1.02 to 1.19 times its estimate on its own disks, which are the
+     * disks its costs were measured on, and the lab guest's slow share 4.5 times.
+     */
+    public const float SCAN_SLOW_WALK_FACTOR = 1.5;
+
+    /**
      * Points of a scan's progress bar each step still to come keeps while a scan spent by time
      * runs, so a step that takes far longer than its estimate cannot carry the bar to 99 percent
      * before the steps after it have begun. See {@see \App\Library\ValueObjects\ScanPlan::timeShareCeiling()}.

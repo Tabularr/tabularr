@@ -624,14 +624,23 @@ class SchemaMigrator
     private function rejectNewerSchema(int $currentVersion): void
     {
         $this->state->markTooNew($currentVersion, self::SCHEMA_VERSION)->log($this->resultHandler, __METHOD__);
-        $this->refusal = sprintf(
-            'The database is at schema v%d, and this release reads schemas up to v%d, so a newer '
-            . 'release of Tabularr created it. Tabularr waits at the migration gate and changes '
-            . 'nothing. Install that release or a newer one, or stop Tabularr and restore a backup '
-            . 'of %s taken at v%d or earlier.',
+        $this->refusal = self::newerSchemaRefusal($currentVersion, $this->mainDatabase->getDatabasePath());
+    }
+
+    /**
+     * What the log says about a database at `$currentVersion` that a newer version of Tabularr
+     * wrote. The web start says it from a look at the file before anything opens it, as
+     * {@see \App\Kernel\Bootstrap} explains, and a command says it from here.
+     */
+    public static function newerSchemaRefusal(int $currentVersion, string $databasePath): string
+    {
+        return sprintf(
+            'The database %s is at schema v%d, and this version of Tabularr reads schemas up to v%d, '
+            . 'so a newer version of Tabularr wrote it. Tabularr changes nothing by itself. In a browser, '
+            . 'it offers to restore the backup the update made before it changed the database, or '
+            . 'install the newer version again.',
+            $databasePath,
             $currentVersion,
-            self::SCHEMA_VERSION,
-            $this->mainDatabase->getDatabasePath(),
             self::SCHEMA_VERSION,
         );
     }

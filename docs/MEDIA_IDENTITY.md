@@ -562,20 +562,31 @@ for its files, so the artist's matches do not stay on a title nothing shows.
 | What a new title takes | Where it holds none of its own |
 |---|---|
 | The media manager rows, a Sonarr, Radarr, or Lidarr match, copied | For each connection |
-| The TMDB and TheTVDB records, copied | For each connection |
 | The provider choices, the metadata choices, the manual tags with the pushes they owe, the hidden tag links, and the tag rules taken off | For each part, as a fold carries them |
+| The TMDB and TheTVDB records, copied | For each connection, and only when every file of the emptied title went to this one title, because a record names one work |
 | The media server rows, moved | For each connection, and only when every file of the emptied title went to this one title, because a server keys its row by the one item it holds |
 
 | Rule | Why |
 |---|---|
-| Only a title the scan made takes anything | A title that already had its own matches keeps them, as when a title depth goes back |
+| Only a title made by the scan that relinked files to it takes anything | A title that already had its own matches keeps them, as when a title depth goes back |
 | A new title that took files from several emptied titles takes from the one that gave it the most files first | A connection's row is one per title, and the first one copied stays |
+| A collection's folder split into a title per film leaves each film without the collection's TMDB or TheTVDB record | The provider searches each film, rather than counting every film as answered with one work's record until Scan & Update |
 | Nothing is deleted, and the emptied title keeps every row | It stays for the usual offer to purge it |
-| It runs after the identity pass and before the connections read | A source that answers about a new title replaces the copy with its own answer |
+| It runs after the identity pass, and again after a walk of the folders that changed during the scan, both before the connections read | A source that answers about a new title replaces the copy with its own answer |
 
 A tag a connection's sync put on the emptied title is read again by that sync, as a fold leaves
-it. The scan's relinks are recorded in `ScanState::noteRelinkedItemMove()`, and a walk taken in
-during the scan adds its own.
+it.
+
+Each relink writes its pair of items down in `runtime.scan_owed_handovers` in the transaction
+that moves the file, with the start of the scan and the files it moved, and the hand-over works
+every row the table holds, so the relinks of all the scans that left rows count together. A row
+whose first title is left with no file is settled and deleted at the hand-over, and so is a row
+whose items are gone. A row whose first title still holds a file waits, because a scan killed
+partway may have relinked only some of its files, and a scan that walks the row's new title's
+folder to the end deletes it once it has handed over what it owes. So a scan killed between its
+relinks and its hand-over, or a hand-over that fails, leaves its rows, and the next scan hands
+the matches over before its connections read. Tabularr can lose every row, because a lost row
+costs only the hand-over of a scan that was stopped at that moment.
 
 ## Identity rows are durable
 

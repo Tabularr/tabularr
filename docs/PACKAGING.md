@@ -702,6 +702,18 @@ refresh with nothing changed wrote nothing, a root added to `LocalMachine\Root` 
 the next refresh and a server certificate it issued passed PHP's check, and once the root was
 removed the next refresh left it out and the same check failed.
 
+A cURL handle that serves many requests, as the Mercure publisher's and the presence client's do
+through `curl_reset()`, keeps the roots libcurl read for it for 24 hours by default, so each such
+handle sets `CURLOPT_CA_CACHE_TIMEOUT` to `SystemCertificateStore::CA_CACHE_SECONDS`, which is the
+supervisor's 60 seconds, and reads the file again as often as the supervisor writes it.
+`SystemCertificateStoreTest` holds every file that calls `curl_reset()` to it. Measured on this
+computer with the shipped PHP 8.6.0, libcurl 8.23.0 and OpenSSL 4.0.3, 2026-12-04, against a local
+HTTPS server whose root was added to the file or removed from it: with libcurl's default, the reused
+handle refused the added root while a new handle trusted it, and with 60 seconds the reused handle
+trusted it 61 seconds later. A server the reused handle had already checked stayed trusted after its
+root left the file for as long as libcurl could resume that TLS session, and with the session cache
+turned off the handle refused it 61 seconds later.
+
 `deploy/windows/installer/cacert.json` pins the list by its date and SHA-256, and the build makes the
 address `https://curl.se/ca/cacert-<date>.pem` from the date. curl.se keeps the file of every date,
 back to 2016, so an old version still finds its list. The build compares the file after the download,
@@ -1676,9 +1688,11 @@ moves the service on any run. A new service always gets NetworkService from `pos
 NETWORK_STORAGE.md "The account a new service runs as" covers what the account reaches.
 
 A downgrade first runs `bin/check-downgrade.php` against the data root. It compares the
-database and config schema versions on disk with the target build's. Newer data refuses the
-downgrade and changes nothing. A check that cannot finish asks in the wizard, and a silent
-install needs `/FORCEDOWNGRADE`.
+database and config schema versions on disk with the target build's. On newer data its report
+names the backup the older build will offer to restore, or says there is none, and what is lost,
+and the wizard asks whether to install anyway, with No as the default. A check that cannot finish
+asks too. A silent install stops in both cases unless `/FORCEDOWNGRADE` is present.
+DATABASE_RESTORE.md "Going back to an older version" has what the older build then does.
 
 ## The macOS app
 

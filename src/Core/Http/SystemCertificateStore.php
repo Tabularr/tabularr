@@ -44,6 +44,16 @@ final class SystemCertificateStore
     /** The file of trusted roots that `deploy\render-php-ini.ps1` writes beside the ini on Windows. */
     public const string TRUSTED_ROOTS_FILE = 'trusted-roots.pem';
 
+    /**
+     * How long, in seconds, a cURL handle that is used for many requests keeps the trusted roots it
+     * read, which every such handle sets as `CURLOPT_CA_CACHE_TIMEOUT`. libcurl keeps them for 24
+     * hours by default, even after `curl_reset()`, so a root added to or removed from Windows would
+     * reach that handle only a day after `deploy\run-app.ps1` wrote it into {@see TRUSTED_ROOTS_FILE}.
+     * The value is the supervisor's `$trustedRootsCheckSeconds`, so the handle reads the file again
+     * as often as the supervisor writes it.
+     */
+    public const int CA_CACHE_SECONDS = 60;
+
     private function __construct() {}
 
     /**

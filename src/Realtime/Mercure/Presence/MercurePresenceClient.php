@@ -163,6 +163,9 @@ final class MercurePresenceClient implements MercurePresenceProbe
         curl_setopt($ch, CURLOPT_TIMEOUT, SettingsRegistry::MERCURE_PRESENCE_TIMEOUT_SECONDS);
         // A hub at an https address trusts what Windows trusts, as every handle does.
         curl_setopt($ch, CURLOPT_SSL_OPTIONS, SystemCertificateStore::sslOptions());
+        // The handle serves every presence query, so it reads the trusted roots again as often as
+        // the supervisor writes them, rather than keeping what it read for libcurl's 24 hours.
+        curl_setopt($ch, CURLOPT_CA_CACHE_TIMEOUT, SystemCertificateStore::CA_CACHE_SECONDS);
         $refusal = null;
         curl_setopt($ch, CURLOPT_PREREQFUNCTION, $this->portCheck->hook(OutboundDestinationPolicy::alwaysRefusedHook($refusal), $refusal));
 

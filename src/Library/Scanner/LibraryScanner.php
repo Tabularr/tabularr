@@ -422,6 +422,7 @@ class LibraryScanner implements LibraryScannerInterface
                     $scope,
                     $gates->reparseAbsoluteNumbers,
                     $start,
+                    $scanStartedAt,
                 );
                 $progress->endPhase();
                 if ($gates->recheck) {
@@ -433,9 +434,10 @@ class LibraryScanner implements LibraryScannerInterface
                 $this->scanPlannerStatistics->refreshOutgrown();
                 $this->fillTitleKinds([...$reconcileCleanupDirs, ...$reconcileCleanupFiles], $state);
                 // A title a relink left with no file, as a new title depth leaves an artist folder's
-                // title, hands its matches to the titles this scan made for its files, before the
-                // connections read those titles. See EmptiedTitleHandover.
-                $this->emptiedTitleHandover?->handOver($state->getRelinkedItemMoves(), $scanStartedAt, DbClock::now())
+                // title, hands its matches to the titles the scan that relinked its files made,
+                // before the connections read those titles. The relinks are written down, so this
+                // also finishes the hand-over a killed scan left. See EmptiedTitleHandover.
+                $this->emptiedTitleHandover?->handOverOwed(DbClock::now())
                     ->log($this->resultHandler, __METHOD__);
                 $owedTitles = $this->takeOwedTitleReads($gates, $scope, $state);
 
@@ -498,6 +500,12 @@ class LibraryScanner implements LibraryScannerInterface
             // re-announces a row the browser has had since the reconcile phase.
             $this->publishRowUpdates($state);
             $this->owedTitleReads?->settle($owedTitles);
+            // A relink that waits on a title that still holds a file is settled once a walk has
+            // reached the end of its folder, because that walk relinked every file it would.
+            if ($gates->reconcileFiles) {
+                $this->emptiedTitleHandover?->forgetWaitingUnder($state->stats()->getFinishedWalkRoots())
+                    ->log($this->resultHandler, __METHOD__);
+            }
         } catch (\Throwable $throwable) {
             $this->logger->error('Exception during scan: ' . $throwable->getMessage(), LogChannel::LIBRARY_SCAN);
             return Result::runtimeFailure($throwable->getMessage());

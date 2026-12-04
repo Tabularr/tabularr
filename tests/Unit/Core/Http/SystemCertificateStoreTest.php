@@ -118,6 +118,36 @@ final class SystemCertificateStoreTest extends TestCase
         self::assertSame([], $missing, 'These make a cURL handle without CURLOPT_SSL_OPTIONS from SystemCertificateStore::sslOptions().');
     }
 
+    /**
+     * A handle that curl_reset() clears for its next request keeps the trusted roots libcurl read
+     * for it, for 24 hours by default, which a lab guest measured on 2026-12-04 with the shipped
+     * PHP: a root added to the file was refused on the reused handle and trusted on a new one. So
+     * every reused handle sets the read-again interval of {@see SystemCertificateStore::CA_CACHE_SECONDS}.
+     */
+    public function testEveryReusedCurlHandleReadsTheTrustedRootsAgain(): void
+    {
+        $root = dirname(__DIR__, 4) . '/src';
+        $missing = [];
+        $found = 0;
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file) {
+            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                continue;
+            }
+            $source = self::codeWithoutComments((string) file_get_contents($file->getPathname()));
+            if (preg_match('/\bcurl_reset\s*\(/', $source) !== 1) {
+                continue;
+            }
+            $found++;
+            if (!str_contains($source, 'CURLOPT_CA_CACHE_TIMEOUT, SystemCertificateStore::CA_CACHE_SECONDS')) {
+                $missing[] = substr($file->getPathname(), strlen($root) + 1);
+            }
+        }
+
+        self::assertGreaterThanOrEqual(2, $found, 'The search found no reused cURL handle, so it checks nothing.');
+        self::assertSame([], $missing, 'These reuse a cURL handle without CURLOPT_CA_CACHE_TIMEOUT from SystemCertificateStore::CA_CACHE_SECONDS.');
+    }
+
     /** The source with its comments and docblocks taken out, so a sentence that names curl_init() is no handle. */
     private static function codeWithoutComments(string $source): string
     {

@@ -185,6 +185,16 @@
     color: var(--text-muted);
 }
 
+.gate-confirm {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: var(--space-4);
+    align-items: baseline;
+    margin-block: var(--space-6);
+    color: var(--text-emphasis);
+    cursor: pointer;
+}
+
 .gate-field {
     display: grid;
     gap: var(--space-3);
