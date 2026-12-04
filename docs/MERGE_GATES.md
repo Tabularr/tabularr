@@ -8,30 +8,44 @@ covers:
 
 # Merge gates
 
-A branch lands on `master` through one command, `php tools/gate.php land`. It builds the merge
-commit beside `master`, tests that commit, and moves `master` to it when the merge has no failure
-that `master` does not have. A branch that fails leaves `master` and its checkout as they were.
+A branch lands on a trunk through one command, `php tools/gate.php land`. It builds the merge
+commit beside the trunk, tests that commit, and moves the trunk to it when the merge has no failure
+that the trunk does not have. A branch that fails leaves the trunk and its checkout as they were.
 
-There is no baseline to capture. A failure is compared with `master` when one happens, and only
+There is no baseline to capture. A failure is compared with the trunk when one happens, and only
 that failure is run there.
+
+## The two trunks
+
+The repository has two trunks, and neither takes a commit or a merge made by hand.
+
+| Trunk | What it holds | What lands on it |
+|---|---|---|
+| `develop` | The next version | Every branch, by default |
+| `master` | What users have, the last release and its fixes | A release, and with `--into=master` a fix or a website change that cannot wait for the next release |
+
+A branch for `master` starts from `master`, so it carries nothing of `develop` that users do not
+have yet. After it lands, merge `master` into a branch of `develop` and land that branch the same
+day, so `develop` holds the fix too. [VERSIONING.md](VERSIONING.md#release-procedure) says how a
+release moves `master`.
 
 ## The commands
 
 | Command | What it does |
 |---|---|
-| `php tools/gate.php land <branch> --message="..."` | Queues the branch, tests its merge, and moves `master` to it. |
+| `php tools/gate.php land <branch> --message="..." [--into=master]` | Queues the branch, tests its merge, and moves `develop` to it, or `master` with `--into=master`. |
 | `php tools/gate.php status` | Shows the landing at work, the branches that wait, the checks, the last landings, the last failure, each test that failed beside other work and passed alone since 2026-11-24 15:59 UTC, with how often, and how much memory PHPStan used at the last landing. |
 | `php tools/gate.php stop [<branch>]` | Ends the landing of the branch this worktree is on. With a branch it ends that branch's landing, or takes the branch out of the line. |
 | `php tools/gate.php check [--keep-going] [<test file>]...` | Runs the guards, the tests that name what this worktree changed, or the test files named, and the tools on the changed files, to the first failure. `--keep-going` runs them all. |
 
-Every command runs from any worktree of the repository. It runs the gate's code as `master`'s
+Every command runs from any worktree of the repository. It runs the gate's code as the trunk's
 commit holds it, unpacked once into `<git dir>/gate/code/`. A branch cut weeks ago therefore lands
 with today's gate, and a landing never changes the code that runs it. `<git dir>` is the shared Git
 directory, which `git rev-parse --git-common-dir` prints. `--here` runs the code of the checkout
 the command was started in, for work on the gate itself. A landing then prints that checkout and its
 commit, and `status` shows them.
 
-A landing that waits runs the gate `master` has on its turn. When a landing ahead of it changed the
+A landing that waits runs the gate the trunk has on its turn. When a landing ahead of it changed the
 gate, the waiting command starts the new code in a process of its own, which lands the branch from
 the start. The command keeps the branch's place in the line meanwhile, and ends with the new code's
 exit code. So no landing runs parts of two versions. A new gate that takes no waiting landing over
@@ -73,7 +87,7 @@ The command refuses these before it waits, because each is known at once.
   name the list does not hold is refused as a typo. The merge message gains a
   `Docs-reviewed: <page>` line for each one named. CODING_STANDARDS "Docs that follow the code"
   states the rule.
-- A conflict with `master`. The message lists the files. Merge `master` into the branch and submit
+- A conflict with the trunk. The message lists the files. Merge the trunk into the branch and submit
   it again.
 - A merge that does not change `CHANGELOG.md`, unless `--no-verify` is passed.
 
@@ -86,9 +100,9 @@ A landing then works in this order.
 4. It runs every test and the tools side by side, in 20 processes.
 5. It runs each failure again, as "Failures" describes. The first one that is the branch's ends the
    landing.
-6. It moves `master` to the commit it tested.
+6. It moves the trunk to the commit it tested.
 
-A merge with fewer tests than `master` is rejected within seconds of its turn, because a suite that
+A merge with fewer tests than the trunk is rejected within seconds of its turn, because a suite that
 stops collecting a file reports clean. A branch that deletes code takes its tests with it, so it
 ports every test whose behavior still exists and asks the maintainer about the rest. With that
 approval, `--fewer-tests=<n>` lands the branch when the count falls by `n`, and by no other number.
@@ -99,7 +113,7 @@ landing kept busy, and how many the whole machine did over the same seconds. The
 when nothing else works.
 
 A branch that moved while it waited exits 3, and so does one that another landing already brought
-to `master`.
+to the trunk.
 
 A landing and everything it starts run below normal CPU priority, so the desktop stays responsive.
 The check of a session runs idle, so it takes only the cores a landing leaves free, and so does
@@ -138,7 +152,7 @@ tests.
 
 A session runs `php tools/gate.php check` before it submits a branch. The check finds what rejects
 most branches in a few minutes, and it leaves the rest to the landing. It compares the worktree with
-the merge base of the branch and `master`, and an edit that is not committed counts. A new file that
+the merge base of the branch and the trunk, and an edit that is not committed counts. A new file that
 Git does not ignore counts too. It then runs these.
 
 - The test files the change adds or edits.
@@ -176,7 +190,7 @@ The check ends at its first failure that fails again alone, as "The first failur
 says what had not run. `--keep-going` runs everything and lists every failure.
 
 The check exits 0 when everything passes, 1 when something fails again alone, and 3 when all that
-is left could not finish. It does not ask `master` about a failure, and a landing does. It writes no
+is left could not finish. It does not ask the trunk about a failure, and a landing does. It writes no
 timing. It needs the worktree's own `vendor/` and `node_modules/`. Its output is in
 `var/local/gate-check/`, which the next check replaces.
 
@@ -314,25 +328,25 @@ A failure is run again before it counts, and only a test or a tool that fails re
    passes then is recorded in `<git dir>/gate/flaky.jsonl` with its output, and it rejects nobody but
    the branch that brings it, as "The first failure" describes.
    `status` names it with how often and since when.
-2. What still fails runs on `master`'s commit in the same way. It rejects the branch only when
-   `master` passes it or has no such test.
+2. What still fails runs on the trunk's commit in the same way. It rejects the branch only when
+   the trunk passes it or has no such test.
 3. A problem of PHPStan, ESLint, or Stylelint is compared with what the same tool says of
-   `master`'s commit, without line numbers. A problem `master` does not have rejects the branch, and
+   the trunk's commit, without line numbers. A problem the trunk does not have rejects the branch, and
    so does one that occurs more often. What the tool said of that commit when it landed is in
    `<git dir>/gate/findings.json`, so nothing runs again. Without an entry the tool is asked on
-   `master`. A problem that names no file, such as a worker without memory, is asked again alone first.
-4. A failure `master` has too is recorded in `<git dir>/gate/red.jsonl` and rejects nobody. The
+   the trunk. A problem that names no file, such as a worker without memory, is asked again alone first.
+4. A failure the trunk has too is recorded in `<git dir>/gate/red.jsonl` and rejects nobody. The
    command and `status` name it, with how often a landing met it and since when, until a landing
    passes it.
 5. What met a limit has not failed, so it runs again alone whatever else failed. When it meets the
-   limit there too, and `master` finishes it, the landing exits 3 and names it. One that meets the
-   limit on `master` as well is `master`'s.
-6. The landing also exits 3 for a test that `master` could not finish, and for a tool that answers
+   limit there too, and the trunk finishes it, the landing exits 3 and names it. One that meets the
+   limit on the trunk as well is the trunk's.
+6. The landing also exits 3 for a test that the trunk could not finish, and for a tool that answers
    on neither commit. When a tool ran out of memory, the message says so and that submitting again does
    not help, because it runs out again.
 
-At the end of a run the gate asks three failures alone, and then `master` about those three. A
-failure `master` has too decides nothing, so a longer round follows, until three failures are the
+At the end of a run the gate asks three failures alone, and then the trunk about those three. A
+failure the trunk has too decides nothing, so a longer round follows, until three failures are the
 branch's, three cannot be finished, or every failure has its answer. The message names the rest,
 which did not run again.
 
@@ -344,18 +358,18 @@ report while they run, and asks a failure as soon as it sees one.
 1. A test that fails runs again in a process of its own beside the rest, and once more when it fails
    again. One that passes there decides nothing yet, because load may fail it and may pass it.
 2. A test that failed both times ends the rest for a moment. It then runs with nothing beside it, and
-   on `master` when it fails there too. A problem of PHPStan, ESLint, or Stylelint is the same each
-   time. It decides at once when the entry for `master`'s commit tells, and nothing is ended for it.
+   on the trunk when it fails there too. A problem of PHPStan, ESLint, or Stylelint is the same each
+   time. It decides at once when the entry for the trunk's commit tells, and nothing is ended for it.
    Else it comes to this step at once.
-3. When it fails alone and `master` passes it, the landing is rejected. The message names the one
+3. When it fails alone and the trunk passes it, the landing is rejected. The message names the one
    failure, what had not run to its end, and what else failed and did not run again.
 4. A test that passes alone there also rejects the branch when the branch adds or edits its file and no
    other branch is on record in `flaky.jsonl` with it. It has then failed three times beside the rest, so
    it collides with other work, and it comes with the branch.
 5. Else the processes that were ended start again. A failure that passed alone is recorded as one
-   that passed alone, and one `master` has too as `master`'s.
+   that passed alone, and one the trunk has too as the trunk's.
 
-A run is ended like this three times at most, and then goes on to its end. A failure that `master` is
+A run is ended like this three times at most, and then goes on to its end. A failure that the trunk is
 on record for ends nothing. Neither does one that met a limit, one that no
 test is named for, or one that cannot be asked alone. The end of the run asks those.
 
@@ -364,7 +378,7 @@ A landing that ended early keeps no time, because it did not run every part of a
 A process that ends before its tests ran is a failure of the test it was in. The tests it had not
 come to run in a process of their own. A landing needs every test that PHPUnit lists for the files
 it runs to have ended, or to be a failure that has its own answer. With one that no process ran, it
-exits 3. So a test that ends its process hides no other one, on `master` or on the branch.
+exits 3. So a test that ends its process hides no other one, on the trunk or on the branch.
 
 The message gives the first ten failures with their output. The files of a run are under
 `<git dir>/gate/work/`, which keeps the newest 30 runs, and `status` names the folder of the last
@@ -391,12 +405,12 @@ On Windows a landing puts itself and everything it starts in a job object on its
 landing that is killed leaves no process behind. The job needs the FFI extension. Without it, and
 off Windows, a crash can leave what the landing started.
 
-## The move of master
+## The move of the trunk
 
-`git update-ref` moves `master` from the commit the merge was built on to the commit that was
-tested. It refuses when `master` is on another commit by then, and the landing exits 3.
+`git update-ref` moves the trunk from the commit the merge was built on to the commit that was
+tested. It refuses when the trunk is on another commit by then, and the landing exits 3.
 
-The checkout that holds `master` is brought along afterward. Only the paths that differ between the
+The checkout that holds the trunk is brought along afterward. Only the paths that differ between the
 two commits are touched, and `.commit-stamp` is written.
 
 - A file that stands in the way is moved to a folder under `<git dir>/gate/stray/`. That is an
@@ -405,7 +419,7 @@ two commits are touched, and `.commit-stamp` is written.
 - A file that cannot be replaced, such as one that another program holds open, stays as it is. The
   command names it, and the branch has landed all the same. The next landing tries again, and
   `git status` in the checkout shows what is left.
-- When no worktree holds `master`, there is no checkout to bring along.
+- When no worktree holds the trunk, there is no checkout to bring along.
 
 ## Recovery
 
@@ -414,14 +428,14 @@ place in the line, and the next landing does the rest, as `stop` does.
 
 - It clears `index.lock` and `HEAD.lock` in the gate worktree, and it checks the merge out again
   with every untracked file removed.
-- It removes a `master.lock` or a `packed-refs.lock` that a killed Git left.
-- It reads `<git dir>/gate/landing.json`, which names the commits a move was between. When `master`
+- It removes a lock file of the trunk, such as `develop.lock`, or a `packed-refs.lock` that a killed Git left.
+- It reads `<git dir>/gate/landing.json`, which names the commits a move was between. When the trunk
   is on the second one, it brings the checkout along. When it is on the first, the landing did not
   happen, and the record is forgotten.
 - An install that stopped part way runs again, because its entry is removed before it starts.
 
 Submit the branch again after a landing was killed. When the move had happened, the command says
-that `master` already holds the branch.
+that the trunk already holds the branch.
 
 ## Ending a landing
 
@@ -472,12 +486,12 @@ commit hook sees a landing.
 
 | Hook | What it refuses or does |
 |---|---|
-| `pre-merge-commit` | A merge into `master` made by hand. `git merge --no-verify` bypasses it. |
-| `pre-commit` | A commit made on `master`, through `trunk-guard.sh`, except a merge finished by hand after a conflict. It runs the changelog guard on such a merge and the CSS ownership guard on staged styles, scripts, and views. `git commit --no-verify` bypasses it. |
+| `pre-merge-commit` | A merge into `develop` or `master` made by hand. `git merge --no-verify` bypasses it. |
+| `pre-commit` | A commit made on `develop` or `master`, through `trunk-guard.sh`, except a merge finished by hand after a conflict. It runs the changelog guard on such a merge and the CSS ownership guard on staged styles, scripts, and views. `git commit --no-verify` bypasses it. |
 | `pre-push` | A push that reaches a root commit other than the published one, through `push-guard.sh`, and a push of a replace ref. [VERSIONING.md](VERSIONING.md#history-before-the-published-root) says why. `git push --no-verify` bypasses it. |
 | `post-commit`, `post-merge`, `post-checkout`, `post-rewrite` | Write `.commit-stamp`, which an unpackaged install reads as its build number. |
 
-Edits made on `master` are not lost to the `pre-commit` refusal. `git switch -c <branch>` carries
+Edits made on a trunk are not lost to the `pre-commit` refusal. `git switch -c <branch>` carries
 the working tree and the index to a new branch, where the commit succeeds.
 
 ## Long share path tests

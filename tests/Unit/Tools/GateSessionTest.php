@@ -138,7 +138,7 @@ final class GateSessionTest extends TestCase
         $status = $this->gate('status')['out'];
         self::assertStringContainsString('Checks   1 at work, 2 waiting', $status);
         self::assertMatchesRegularExpression('/  first, process \d+, at work for .+: 4 processes/', $status);
-        self::assertMatchesRegularExpression('/  master, process \d+, waiting for \S+/', $status);
+        self::assertMatchesRegularExpression('/  develop, process \d+, waiting for \S+/', $status);
         self::assertMatchesRegularExpression('/this check has waited .+, longer than .+, and 2 are still before it\./', $this->said('third'));
         self::assertFileDoesNotExist($this->root . '/runs-TwoTest.php');
 

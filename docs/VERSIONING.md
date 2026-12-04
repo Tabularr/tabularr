@@ -266,8 +266,10 @@ update check compares three segments, so a replaced file reaches nobody who has 
 
 ## Release procedure
 
-A release is a commit and an annotated tag on `master`. The tag is what a build number would
-be elsewhere.
+A release is a commit and an annotated tag on `develop`, and `master` then moves to it. `master`
+holds what users have, and between releases it takes only a fix that cannot wait, which lands with
+`--into=master` and is merged into `develop` the same day. The tag is what a build number would be
+elsewhere.
 
 1. Pause landings. Until the tag, only a fix to this release lands. Work goes on on branches.
 2. Move the `## [Unreleased]` items in `CHANGELOG.md` under a new
@@ -286,7 +288,15 @@ be elsewhere.
 7. Run `php tools/released-schemas.php --check`, then tag the tested merge with
    `git tag -a v0.2.0-beta -m "Release v0.2.0-beta"`. The tag closes the release's block of
    `CHANGELOG.md`. `git describe --tags` then places any working tree relative to a release.
-8. Open landings again.
+8. Move `master` forward to the tag. The first command refuses when `master` holds a fix that
+   `develop` does not, which is merged into `develop` and landed first.
+
+   ```bash
+   git merge-base --is-ancestor master v0.2.0-beta
+   git update-ref refs/heads/master "v0.2.0-beta^{commit}" master
+   ```
+
+9. Open landings again.
 
 The build number needs no step, because it is whatever git counts when a package is built.
 The same command recovers it for a release afterwards, which matches a `0.2.0.1892-beta` in a
@@ -528,13 +538,13 @@ present, and both come from `rev-list --count`, so one commit is one number by e
 ## Changelog
 
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Notable
-changes accumulate under `## [Unreleased]` as they merge to `master`, in the sections Added,
+changes accumulate under `## [Unreleased]` as they merge to `develop`, in the sections Added,
 Changed, Fixed, Removed, and Security, and the release procedure renames that block. A routine
 internal refactor needs no entry. Anything a user or an upgrade would notice does, and a
 schema migration always gets a line.
 
 The entry is written in the branch and merged with it, because afterwards the change is one of
-several on `master` and the person who knew what it did has moved on. It goes in the existing
+several on a trunk and the person who knew what it did has moved on. It goes in the existing
 section for its kind. Two `### Changed` blocks hundreds of lines apart leave a reader who found
 the first one stopping there.
 
@@ -550,8 +560,9 @@ Three checks hold this up, and each covers what the others cannot.
   heading agreeing with `AppVersion::VERSION`. Half a release, a version change with no notes or
   notes with no version change, fails the build.
 - `php tools/gate.php land` checks that a branch said anything at all. It refuses a merge into
-  `master` whose result does not change `CHANGELOG.md`. `deploy/git-hooks/changelog-guard.sh`
-  refuses the same of a merge into `master` that is finished by hand.
+  `develop` or `master` whose result does not change `CHANGELOG.md`.
+  `deploy/git-hooks/changelog-guard.sh` refuses the same of a merge into either one that is
+  finished by hand.
 - `Tests\Unit\Meta\ReleaseTagTest` compares each released version's block with the one its tag
   holds, and a landing that changes one is rejected. It holds the release's row of
   `tools/released-schemas.json` the same way.
@@ -569,9 +580,9 @@ git config core.hooksPath deploy/git-hooks
 ```
 
 The gate builds its merge with `git merge-tree` and runs no hook, so the hooks see only merges made
-by hand. `pre-merge-commit` runs for a merge git completes on its own and refuses it on `master`.
-`pre-commit` runs for a conflicted merge finished by hand and calls `changelog-guard.sh`, which
-compares the staged merge result against `HEAD`.
+by hand. `pre-merge-commit` runs for a merge git completes on its own and refuses it on `develop`
+and `master`. `pre-commit` runs for a conflicted merge finished by hand and calls
+`changelog-guard.sh`, which compares the staged merge result against `HEAD`.
 
 A merge that has nothing to tell a user, such as a pure refactor, a test-only branch, or an
 internal document, says so rather than adding a filler entry:

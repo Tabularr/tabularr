@@ -39,7 +39,7 @@ final class GateNewestCodeTest extends TestCase
         self::assertStringContainsString('another version of the gate', $this->said('next'));
         self::assertStringContainsString('the new gate in landing.php', $this->said('next'));
         self::assertStringContainsString('the new gate in runner.php', $this->said('next'));
-        self::assertSame('Merge next — with a dash', trim($this->git('show', '-s', '--format=%s', 'master')));
+        self::assertSame('Merge next — with a dash', trim($this->git('show', '-s', '--format=%s', 'develop')));
         self::assertSame([], \GateQueue::live($this->state('queue')));
         self::assertFileDoesNotExist($this->state(\GateLanding::RUN));
         self::assertSame(['landed', 'landed'], array_column(\GateFile::tail($this->state('history.jsonl'), 5), 'result'));
@@ -104,7 +104,7 @@ final class GateNewestCodeTest extends TestCase
         $this->branch('next', ['src/A.php' => "<?php // next
 "]);
         self::assertSame(0, $this->land('next', '--no-verify')['exit']);
-        self::assertSame($head, trim($this->git('rev-parse', 'master^1')));
+        self::assertSame($head, trim($this->git('rev-parse', 'develop^1')));
         self::assertSame(['ended', 'landed'], array_column(\GateFile::tail($this->state('history.jsonl'), 5), 'result'));
     }
 
@@ -127,7 +127,7 @@ final class GateNewestCodeTest extends TestCase
         self::assertSame([], \GateQueue::live($this->state('queue')));
     }
 
-    /** Gives master the gate of this checkout, which a command then runs unpacked. */
+    /** Gives develop the gate of this checkout, which a command then runs unpacked. */
     private function commitTheGate(): void
     {
         $gate = dirname(__DIR__, 3) . '/tools/gate';

@@ -23,10 +23,10 @@ final class GateLandingTest extends TestCase
 
         self::assertSame(0, $result['exit'], $result['out']);
         $own = str_replace('\\', '/', dirname(__DIR__, 3));
-        self::assertMatchesRegularExpression('~this landing runs the gate of ' . preg_quote($own, '~') . ' at [0-9a-f]{9}.*, and not the one of master~', $result['out']);
+        self::assertMatchesRegularExpression('~this landing runs the gate of ' . preg_quote($own, '~') . ' at [0-9a-f]{9}.*, and not the one of develop~', $result['out']);
         // Only a Windows job object counts what a landing used. Elsewhere the landing says nothing of it.
         $measured = PHP_OS_FAMILY === 'Windows';
-        self::assertMatchesRegularExpression($measured ? '/, and \d+\.\d of \d+ processors where the whole machine used \d+\.\d\./' : '/^master is now (?!.* processors)/m', $result['out']);
+        self::assertMatchesRegularExpression($measured ? '/, and \d+\.\d of \d+ processors where the whole machine used \d+\.\d\./' : '/^develop is now (?!.* processors)/m', $result['out']);
         $status = $this->gate('status')['out'];
         self::assertMatchesRegularExpression('/landed .*  used' . ($measured ? ', \d+\.\d of \d+ processors where the whole machine used \d+\.\d' : '') . '\n            by the gate of /', $status);
         $work = glob($this->state('work') . '/*/outcome.json') ?: [];
@@ -79,12 +79,52 @@ final class GateLandingTest extends TestCase
         $this->branch('a', ['src/A.php' => "<?php // new\n", 'src/New.php' => "<?php\n", 'CHANGELOG.md' => "# Changelog\n- a\n"]);
 
         self::assertSame(0, $this->land('a')['exit']);
-        self::assertSame([$head, trim($this->git('rev-parse', 'a'))], explode(' ', trim($this->git('show', '-s', '--format=%P', 'master'))));
+        self::assertSame([$head, trim($this->git('rev-parse', 'a'))], explode(' ', trim($this->git('show', '-s', '--format=%P', 'develop'))));
         self::assertSame("<?php // new\n", file_get_contents($this->root . '/repo/src/A.php'));
         self::assertFileExists($this->root . '/repo/src/New.php');
         self::assertSame('', trim($this->git('status', '--porcelain')));
         self::assertSame([], \GateQueue::live($this->state('queue')));
         self::assertFileDoesNotExist($this->state(\GateLanding::RUN));
+    }
+
+    /** A fix that cannot wait for a release lands on master, and develop stays where it was. */
+    public function testIntoMasterMovesMasterAndLeavesDevelopAsItWas(): void
+    {
+        $base = $this->head();
+        $this->git('branch', 'master', $base);
+        $this->branch('ahead', ['src/Ahead.php' => "<?php\n"]);
+        self::assertSame(0, $this->land('ahead', '--no-verify')['exit']);
+        $develop = $this->head();
+        $this->branch('fix', ['src/A.php' => "<?php // fixed\n"], 'master');
+
+        $result = $this->land('fix', '--no-verify', '--into=master');
+
+        self::assertSame(0, $result['exit'], $result['out']);
+        self::assertStringContainsString('into master', $result['out']);
+        self::assertSame([$base, trim($this->git('rev-parse', 'fix'))], explode(' ', trim($this->git('show', '-s', '--format=%P', 'master'))));
+        self::assertSame($develop, $this->head(), 'a landing on master leaves develop alone');
+    }
+
+    /** @return iterable<string, array{list<string>, string}> */
+    public static function refusedTrunks(): iterable
+    {
+        yield 'a trunk that does not exist' => [['a', '--into=main'], '--into takes develop or master, and not main'];
+        yield 'develop itself as the branch' => [['develop'], 'develop is what branches land on'];
+        yield 'master itself as the branch' => [['master', '--into=master'], 'master is what branches land on'];
+    }
+
+    /** @param list<string> $args */
+    #[DataProvider('refusedTrunks')]
+    public function testALandingThatNamesATrunkWronglyIsRefusedBeforeItQueues(array $args, string $said): void
+    {
+        $this->git('branch', 'master');
+        $this->branch('a', ['src/A.php' => "<?php // new\n"]);
+
+        $result = $this->land(...$args);
+
+        self::assertSame(2, $result['exit'], $result['out']);
+        self::assertStringContainsString($said, $result['out']);
+        self::assertSame([], \GateQueue::live($this->state('queue')));
     }
 
     /** @return iterable<string, array{array<string,string>, list<string>, string}> */
@@ -126,7 +166,7 @@ final class GateLandingTest extends TestCase
 
         $result = $this->land('b', '--no-verify');
         self::assertSame(1, $result['exit']);
-        self::assertStringContainsString("conflicts with master", $result['out']);
+        self::assertStringContainsString("conflicts with develop", $result['out']);
         self::assertStringContainsString('src/A.php', $result['out']);
     }
 

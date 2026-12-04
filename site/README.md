@@ -43,7 +43,7 @@ with a larger order, such as Notifications, follows them.
 
 A guide or manual page also holds `covers`, the paths and ids it describes, such as
 `src/Web/Views/partials/task-monitor-footer.php` or `setting:library_read_only`.
-`php tools/docs-affected.php master` lists the pages a branch's change covers, and the merge
+`php tools/docs-affected.php develop` lists the pages a branch's change covers, and the merge
 gate asks for each one the branch did not edit.
 
 A page names a setting, a task, or a page of the app by its id, as

@@ -130,7 +130,7 @@ trait LandsInARepository
         $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('gate-landing'));
         $repo = $this->root . '/repo';
         mkdir($repo, 0o777, true);
-        $this->git('init', '-q', '-b', 'master');
+        $this->git('init', '-q', '-b', 'develop');
         $this->git('config', 'user.name', 'Gate');
         $this->git('config', 'user.email', 'gate@example.com');
         $this->git('config', 'commit.gpgsign', 'false');
@@ -171,7 +171,7 @@ trait LandsInARepository
     }
 
     /** @param array<string,string> $files */
-    private function branch(string $name, array $files, string $from = 'master'): void
+    private function branch(string $name, array $files, string $from = 'develop'): void
     {
         $this->git('worktree', 'add', '-q', '-b', $name, $this->root . '/' . $name, $from);
         foreach ($files as $path => $text) {
@@ -196,7 +196,7 @@ trait LandsInARepository
 
     private function head(): string
     {
-        return trim($this->git('rev-parse', 'master'));
+        return trim($this->git('rev-parse', 'develop'));
     }
 
     private function state(string $name): string
@@ -266,7 +266,7 @@ trait LandsInARepository
         return $this->gate('--repo=' . $this->root . '/' . $worktree, ...$args);
     }
 
-    /** @return list<string> the command, in the checkout of master unless it names a worktree */
+    /** @return list<string> the command, in the checkout of develop unless it names a worktree */
     private function command(string ...$args): array
     {
         $repo = str_starts_with($args[0] ?? '', '--repo=') ? [] : ['--repo=' . $this->root . '/repo'];

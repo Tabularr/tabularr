@@ -9,8 +9,9 @@ final class GateCommands
         Usage: php tools/gate.php <command>
 
           land <branch> --message="Merge branch '<branch>' — <Category>: <what landed>"
-               [--no-verify] [--docs-reviewed=<page>]... [--fewer-tests=<n>]
-                       queue the branch, test its merge and move the target branch to it
+               [--no-verify] [--docs-reviewed=<page>]... [--fewer-tests=<n>] [--into=master]
+                       queue the branch, test its merge and move develop to it,
+                       or master with --into=master
           status       what runs, what waits, and why the last failure happened
           stop [<branch>]
                        end the landing of this worktree's branch, or of the branch named,
@@ -28,7 +29,7 @@ final class GateCommands
         $command = array_shift($args) ?? '';
         GateEnvironment::settle();
         try {
-            $repository = GateRepository::of($sourceTree);
+            $repository = GateRepository::of($sourceTree, $command === 'land' ? self::into($args) : GateRepository::TARGET);
 
             return match ($command) {
                 'land' => self::land($repository, $sourceTree, $args),
@@ -47,6 +48,26 @@ final class GateCommands
 
             return GateRefusal::INCOMPLETE;
         }
+    }
+
+    /**
+     * The trunk a landing moves: `develop`, or the trunk `--into` names.
+     *
+     * @param list<string> $args
+     */
+    private static function into(array $args): string
+    {
+        $into = GateRepository::TARGET;
+        foreach ($args as $arg) {
+            if (str_starts_with($arg, '--into=')) {
+                $into = substr($arg, 7);
+            }
+        }
+        if (!in_array($into, GateRepository::TRUNKS, true)) {
+            throw new GateRefusal('--into takes ' . implode(' or ', GateRepository::TRUNKS) . ', and not ' . $into . ".\n\n" . self::USAGE, 2);
+        }
+
+        return $into;
     }
 
     private static function usage(): int
@@ -82,7 +103,7 @@ final class GateCommands
         GateLanding::merge($repository, $head, $request['tip'], 'trial', !$request['no_verify']);
 
         $folder = $repository->state('queue');
-        $ticket = GateQueue::join($folder, ['branch' => $request['branch'], 'tip' => $request['tip'], 'request' => $request], $lane);
+        $ticket = GateQueue::join($folder, ['branch' => $request['branch'], 'tip' => $request['tip'], 'request' => $request, 'into' => $repository->target], $lane);
         try {
             $ahead = [];
             foreach (GateQueue::live($folder) as $waiting) {
@@ -163,9 +184,15 @@ final class GateCommands
     private static function turn(GateRepository $repository, string $id): int
     {
         $folder = $repository->state('queue');
-        $request = preg_match('/^\d-\d+-\d+$/', $id) === 1 ? GateFile::read($folder . '/' . $id . '.json')['request'] ?? null : null;
+        $place = preg_match('/^\d-\d+-\d+$/', $id) === 1 ? GateFile::read($folder . '/' . $id . '.json') : [];
+        $request = $place['request'] ?? null;
         if (!is_array($request) || !isset($request['branch'], $request['tip'], $request['message'], $request['no_verify'], $request['docs_reviewed'])) {
             throw new GateRefusal('there is no landing ' . $id . ' in the line.');
+        }
+        // A place in the line from a gate without `--into` names no trunk, and moved the one it knew.
+        $into = $place['into'] ?? GateRepository::TARGET;
+        if (is_string($into) && $into !== $repository->target && in_array($into, GateRepository::TRUNKS, true)) {
+            $repository = GateRepository::of($repository->main, $into);
         }
         $ticket = GateQueue::inPlaceOf($folder, $id);
         try {
@@ -202,6 +229,8 @@ final class GateCommands
                 $reviewed[] = substr($arg, 16);
             } elseif (preg_match('/^--fewer-tests=([1-9]\d*)$/', $arg, $match) === 1) {
                 $fewer = (int) $match[1];
+            } elseif (str_starts_with($arg, '--into=')) {
+                // `main()` read it already, because it decides the repository's target.
             } elseif (str_starts_with($arg, '-') || $branch !== null) {
                 throw new GateRefusal('land does not take ' . $arg . ".\n\n" . self::USAGE, 2);
             } else {
@@ -211,7 +240,7 @@ final class GateCommands
         if ($branch === null || $message === '') {
             throw new GateRefusal("land takes a branch and --message.\n\n" . self::USAGE, 2);
         }
-        if ($branch === $repository->target) {
+        if (in_array($branch, GateRepository::TRUNKS, true)) {
             throw new GateRefusal($branch . ' is what branches land on.', 2);
         }
         $tip = GateGit::commit($repository->common, 'refs/heads/' . $branch);

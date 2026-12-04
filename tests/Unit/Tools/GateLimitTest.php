@@ -9,7 +9,7 @@ use Tests\Support\Gate\LandsInARepository;
 
 require_once dirname(__DIR__, 3) . '/tools/gate/load.php';
 
-/** What meets a limit: a test that is slow once, one that hangs, and one that hangs on master. */
+/** What meets a limit: a test that is slow once, one that hangs, and one that hangs on develop. */
 final class GateLimitTest extends TestCase
 {
     use LandsInARepository;
@@ -17,7 +17,7 @@ final class GateLimitTest extends TestCase
     public function testATestThatMeetsTheLimitRunsAgainAloneWhateverElseFailed(): void
     {
         $this->endQuietTestsAfter(5);
-        $this->commit(['tests/Unit/OneTest.php' => "<?php // FAILS\n", 'tests/Unit/ThreeTest.php' => "<?php // FAILS\n", 'tests/Unit/FourTest.php' => "<?php // FAILS\n"], 'master is red');
+        $this->commit(['tests/Unit/OneTest.php' => "<?php // FAILS\n", 'tests/Unit/ThreeTest.php' => "<?php // FAILS\n", 'tests/Unit/FourTest.php' => "<?php // FAILS\n"], 'develop is red');
         // On record, so none of them ends the run in the middle.
         \GateFile::write($this->state('red.json'), array_fill_keys(
             ['Tests\Unit\OneTest::testIt', 'Tests\Unit\ThreeTest::testIt', 'Tests\Unit\FourTest::testIt'],
@@ -55,13 +55,13 @@ final class GateLimitTest extends TestCase
     public function testAHangMasterHasRejectsNobody(): void
     {
         $this->endQuietTestsAfter(5);
-        $this->commit(['tests/Unit/OneTest.php' => "<?php // HANGS\n"], 'master hangs');
+        $this->commit(['tests/Unit/OneTest.php' => "<?php // HANGS\n"], 'develop hangs');
         $this->branch('a', ['src/A.php' => "<?php // new\n"]);
 
         $result = $this->land('a', '--no-verify');
 
         self::assertSame(0, $result['exit'], $result['out']);
-        self::assertStringContainsString('master fails these too', $result['out']);
+        self::assertStringContainsString('develop fails these too', $result['out']);
     }
 
     public function testTheClockCountsATurnOfTheLoopForLittle(): void

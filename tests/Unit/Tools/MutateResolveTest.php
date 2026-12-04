@@ -152,7 +152,7 @@ final class MutateResolveTest extends TestCase
     public function testTheBaseRefIsReadFromTheAttachedForm(): void
     {
         self::assertSame('HEAD~3', MutateResolve::parseArguments(['--base=HEAD~3'])->base);
-        self::assertSame('master', MutateResolve::parseArguments([])->base);
+        self::assertSame('develop', MutateResolve::parseArguments([])->base);
     }
 
     /**

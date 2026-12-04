@@ -179,7 +179,7 @@ final class MutateResolve
      */
     public static function parseArguments(array $argv): MutateInvocation
     {
-        $base = 'master';
+        $base = 'develop';
         $paths = [];
         $extraTests = [];
         $threads = null;

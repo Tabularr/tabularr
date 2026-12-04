@@ -1,9 +1,9 @@
 #!/bin/sh
 #
-# Refuses a merge into master that `git merge` is about to commit by itself.
+# Refuses a merge into a trunk, `develop` or `master`, that `git merge` is about to commit by itself.
 #
-# Work reaches master through `php tools/gate.php land`, which builds its merge with
-# `git merge-tree` and runs no hook, so every merge this hook sees on master was made by hand. A
+# Work reaches a trunk through `php tools/gate.php land`, which builds its merge with
+# `git merge-tree` and runs no hook, so every merge this hook sees on a trunk was made by hand. A
 # merge into any other branch goes ahead.
 #
 # It does not fire when the merge stopped on a conflict. Git then leaves the merge for the
@@ -11,20 +11,20 @@
 #
 # Bypass with `git merge --no-verify`.
 branch="$(git symbolic-ref --short -q HEAD || true)"
-if [ "$branch" != "master" ]; then
-    exit 0
-fi
+case "$branch" in
+    develop | master) ;;
+    *) exit 0 ;;
+esac
 
+printf '\n  Merge refused: branches land on %s through the merge gate.\n' "$branch" >&2
 cat >&2 <<'EOF'
-
-  Merge refused: branches land on master through the merge gate.
 
   Run `git merge --abort`, and then from any worktree:
 
       php tools/gate.php land <branch> --message="Merge branch '<branch>' — <Category>: <what landed>"
 
-  The command queues the branch, tests its merge beside master, and moves master to it only
-  when the merge has no failure that master does not have.
+  The command queues the branch, tests its merge beside develop, and moves develop to it only
+  when the merge has no failure that develop does not have. A fix for master adds --into=master.
 
   Use `git merge --no-verify` only when intentionally bypassing every merge hook.
 
