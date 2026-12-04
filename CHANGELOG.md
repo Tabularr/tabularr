@@ -39,6 +39,12 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - **Library — A movie collection's folder split into a title per film no longer gives every film
+  the TMDB or TVDB match you confirmed for the collection.** A match you confirmed on the Metadata
+  Matches page, and a title you marked as not on TMDB or TVDB there, now go to a new title only
+  when all of the old title's files went to that one title, as the matches TMDB and TVDB found do,
+  so TMDB and TVDB search for each film. Hiding a title and the episode order you chose still go to
+  every new title.
+- **Library — A movie collection's folder split into a title per film no longer gives every film
   the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
   makes a title of each folder one level deeper, the new titles take the old title's matches. A
   TMDB or TVDB match names one show or film, so a new title now takes it only when all of the old
