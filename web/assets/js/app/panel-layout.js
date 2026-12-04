@@ -78,8 +78,8 @@ export function updatePanelLayout(forceLayout = null) {
     if (idlePane) {
         idlePane.hidden = layout !== "idle";
     }
-    // The frame sizes itself to the view it shows, since the detail and selection views have
-    // a sheet and a slim band.
+    // The frame names the view it shows, which app/media-panel-sheet reads to reopen the sheet
+    // as the library's drawer or as a band's tabs.
     const frame = detailPane.closest(".media-panel-frame");
     if (frame instanceof HTMLElement) {
         frame.dataset.view = layout;

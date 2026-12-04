@@ -272,8 +272,9 @@ final class SettingsRegistry
         // site's name as the link.
         'ui.external_ids_compact_in_detail' => ['type' => 'bool', 'category' => 'ui', 'default' => '0', 'store' => self::STORE_DB],
         // The media panel's band options, which its sliders menu writes. `full` is the 122 px
-        // band and `slim` the 44 px line. Location is `short`, the title folder and the folder
-        // under it, `full`, the whole folder path, or `off`.
+        // band and `slim` the 44 px line, for the library, detail, and selection views alike.
+        // Location is `short`, the title folder and the folder under it, `full`, the whole
+        // folder path, or `off`.
         'ui.media_panel_band' => ['type' => 'string', 'category' => 'ui', 'default' => 'full', 'store' => self::STORE_DB],
         'ui.media_panel_ratings' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],
         'ui.media_panel_title_tags' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB],

@@ -134,8 +134,13 @@ final class SettingsTextSweepTextsTest extends TestCase
         ];
         yield 'Whole sentences that say what each option is, with the options marked as names' => [
             'partials/settings/media-table/section-detail-panel.php',
-            'Full draws the band 122 px tall, with tabs that open the sheet, and Slim draws it as one line 44 px tall.',
+            'Full draws the band 122 px tall, with tabs that open the sheet, and Slim draws it as one line 44 px tall,',
             'Full is 122 px with tabs that open the sheet. Slim is one 44 px line.',
+        ];
+        yield 'Slim covers the library band too, which the sentence left out' => [
+            'partials/settings/media-table/section-detail-panel.php',
+            'Slim draws it as one line 44 px tall, whether it shows the library, a file, or a selection, so the table stays where it is when you click a row or clear the selection. On the slim line, the Explore Library button still opens the library\'s drawer under it.',
+            'Slim draws it as one line 44 px tall.',
         ];
         yield 'The second sentence said the first one again' => [
             'partials/settings/media-table/section-appearance.php',
