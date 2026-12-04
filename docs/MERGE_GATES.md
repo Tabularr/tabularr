@@ -119,8 +119,8 @@ The summary of a landing, `status`, and the `outcome.json` of a run give how man
 landing kept busy, and how many the whole machine did over the same seconds. They are near each other
 when nothing else works.
 
-A branch that moved while it waited exits 3, and so does one that another landing already brought
-to the trunk.
+A branch that moved while it waited exits 3, unless it was submitted again, and so does one that
+another landing already brought to the trunk.
 
 A landing and everything it starts run below normal CPU priority, so the desktop stays responsive.
 The check of a session runs idle, so it takes only the cores a landing leaves free, and so does
@@ -423,6 +423,22 @@ itself, so no other landing starts meanwhile.
 On Windows a landing puts itself and everything it starts in a job object on its turn, so a
 landing that is killed leaves no process behind. The job needs the FFI extension. Without it, and
 off Windows, a crash can leave what the landing started.
+
+### Submitting a branch again
+
+A branch that waits in the line keeps its place when `land` runs again for it, such as after a
+schema step is renumbered. The second command refuses a conflict and a page left unreviewed as any
+landing does, and then gives the waiting place its new tip, message, and options, says `the place of
+<branch> in the line now lands <tip>`, and exits 0. The command that took the place lands the new tip
+on its turn and says how it went, because it reads the request from the place's file in
+`<git dir>/gate/queue/` when its turn comes, and a newer gate that takes the landing over reads the
+same file. Both write and read under the queue's `order.lock`, so the landing gets one request or the
+other whole.
+
+Once the turn of a place has come, it is marked as taken, and its landing keeps the tip it read. A
+command for that branch then takes a new place at the end of the line. A branch that moved and was not
+submitted again is refused at its turn, so the gate never lands a tip that nobody submitted. A place
+written by an earlier gate holds the same keys, and one without a trunk lands on `develop`.
 
 ## The move of the trunk
 

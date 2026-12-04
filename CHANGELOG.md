@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — Running `land` again for a branch that waits in the line keeps its place.** The
+  second `php tools/gate.php land` checks the new tip for conflicts and docs, gives the waiting place
+  the new tip and options, and exits, and the command that first submitted the branch lands the new
+  tip on its turn, so renumbering a schema step while queued no longer sends the branch to the end
+  of the line.
 - **Internal — A check and a landing say when a branch in the line takes the same schema number.**
   `php tools/gate.php check` and `land` name the branch in the line that raises the same schema
   version and the files the two would conflict in, so a session renumbers its step before the wait

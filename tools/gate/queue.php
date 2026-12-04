@@ -50,6 +50,68 @@ final class GateQueue
     }
 
     /**
+     * Gives the place in the line that a branch already waits in the details of the branch's new submission.
+     *
+     * A place matches when it names the same branch and trunk in the same lane. One whose turn has
+     * come keeps what it read, so it is not changed: it is marked as taken, or, from a gate that marks
+     * nothing, it is first while a landing is at work. Everything happens under `order.lock`, which
+     * `take()` holds too, so the place's process reads either the old details or the new ones whole.
+     *
+     * @param array<string,mixed> $details what `join()` would write, with `branch` and `into`
+     * @return string|null the id of the place, or null when no place of the branch waits
+     */
+    public static function renew(string $folder, array $details, string $lane = self::ORDINARY): ?string
+    {
+        $order = self::open($folder . '/order.lock');
+        flock($order, LOCK_EX);
+        try {
+            foreach (self::live($folder) as $index => $place) {
+                $id = (string) $place['id'];
+                // A place from a gate without `--into` lands on the trunk it knew.
+                if (($place['branch'] ?? null) !== $details['branch'] || ($place['into'] ?? GateRepository::TARGET) !== $details['into'] || !str_starts_with($id, $lane . '-')) {
+                    continue;
+                }
+                if (isset($place['taken']) || ($index === 0 && self::isHeld($folder . '/turn.lock'))) {
+                    return null;
+                }
+                $path = $folder . '/' . $id . '.json';
+                GateFile::write($path, ['renewed_at' => time()] + $details + GateFile::read($path));
+
+                return $id;
+            }
+
+            return null;
+        } finally {
+            flock($order, LOCK_UN);
+            fclose($order);
+        }
+    }
+
+    /**
+     * Reads the details of this place once its turn has come, and marks them as taken, so a new
+     * submission of the branch no longer changes them.
+     *
+     * @return array<array-key,mixed>
+     */
+    public function take(): array
+    {
+        $order = self::open($this->folder . '/order.lock');
+        flock($order, LOCK_EX);
+        try {
+            $path = $this->folder . '/' . $this->id . '.json';
+            $details = GateFile::read($path);
+            if ($details !== [] && !isset($details['taken'])) {
+                GateFile::write($path, ['taken' => time()] + $details);
+            }
+
+            return $details;
+        } finally {
+            flock($order, LOCK_UN);
+            fclose($order);
+        }
+    }
+
+    /**
      * Takes the turn for a place in the line that the process which started this one holds.
      *
      * That process keeps the place, so no later ticket comes between, and gives up the turn. The
