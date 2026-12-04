@@ -1,0 +1,34 @@
+<?php
+// Fixture for NativeTitleGuardTest. Each line that ends with `native-title` must be reported
+// at that line, and no other line may be.
+$label = 'Shown in the hover';
+$name = 'A long file name.mkv';
+$attributes = ['class' => 'x', 'title' => $label]; // native-title
+$attrs['title'] = $label; // native-title
+$attributes['data-tooltip'] = $label;
+$row = ['title' => $name, 'year' => 2024];
+$title = 'Settings';
+?>
+<button type="button" title="Close">x</button> <!-- native-title -->
+<button type="button" title='Close'>x</button> <!-- native-title -->
+<span title="<?= ViewEscape::escape($name) ?>">name</span> <!-- native-title -->
+<span title=<?= ViewEscape::escape($name) ?>>name</span> <!-- native-title -->
+<span<?= ' title="' . ViewEscape::escape($label) . '"' ?>>x</span> <?php // native-title ?>
+<span<?= sprintf(' title="%s"', $label) ?>>x</span> <?php // native-title ?>
+<span<?= " title=\"{$label}\"" ?>>x</span> <?php // native-title ?>
+<span data-title-value title="x">x</span> <!-- native-title -->
+<?= Badge::html('gz', attributes: ['title' => $label]) ?> <?php // native-title ?>
+<?= Badge::html('gz', attributes: $label === '' ? [] : ['title' => $label]) ?> <?php // native-title ?>
+<?= Badge::html('gz', attributes: ['data-tooltip' => $label], extra: ['title' => $name]) ?>
+<span<?= ValueTitle::attribute($name) ?>><?= ViewEscape::escape($name) ?></span>
+<?= Badge::html('gz', attributes: ValueTitle::attributes($name)) ?>
+<button type="button" data-tooltip="Closes the panel." aria-label="Close">x</button>
+<button type="button" data-help data-help-title="About scans">?</button>
+<svg viewBox="0 0 1 1"><title>Close</title></svg>
+<input type="text" data-title="x" name="title" value="<?= ViewEscape::escape($title) ?>">
+<style>[title] { cursor: help; }</style>
+<!-- A title="..." in a comment is prose. -->
+<p>Every title = what the file is called.</p>
+<?php
+// A comment that says title="x" is prose too.
+$sql = 'SELECT id FROM media_titles WHERE title = ?';
