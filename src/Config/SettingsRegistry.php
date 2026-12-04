@@ -2805,6 +2805,14 @@ final class SettingsRegistry
     public const int SUBTITLE_MANAGER_REQUEST_KEEP_DAYS = 30;
 
     /**
+     * How long a row of `runtime.cache_shared_counts` is kept after a count was last stored under
+     * it, see {@see \App\Core\Database\Changes\SharedCounts::prune()}. A key of a connection no
+     * library names any more is never read again, and a key a page still asks for is counted and
+     * stored again after any write, so the rows it deletes cost at most one count each.
+     */
+    public const int SHARED_COUNT_KEEP_DAYS = 30;
+
+    /**
      * How long after a subtitle from a subtitle manager is listed on New Subtitles the background
      * duty still reads its download, in seconds. An older subtitle is read the first time the New
      * Subtitles page shows it.

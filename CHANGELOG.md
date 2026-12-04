@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
   for again on every visit. A frame now loads only the rules a preview uses, about 130 KB, which
   the page starts loading before the first frame asks for it, and a browser keeps each card until
   the website draws that preset anew.
+- **Performance — Two different Folder views opened at once seldom wait for each other.** The page
+  that counts a view holds one of 256 locks rather than one of 16, so a page of another view
+  rarely waits for that count. Prune History and Logs also deletes the counts Tabularr stores for
+  the top bar and the pages that nothing has counted again for 30 days.
 - **Connections — Setup's save and Update Webhooks ask each app in the background.** Saving
   Setup's *Automation* step and choosing *Update Webhooks* on the Status page used to wait for
   every Sonarr, Radarr, Lidarr, and Bazarr before the page answered, so three apps that never

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Core\Database\Changes;
 
 /**
- * What {@see ConnectionChangeProbe::read()} saw: the main database's data version, this
+ * What {@see ConnectionChangeProbe::read()} saw: the data version of the main database and
+ * runtime.db together, this
  * connection's change count and the number of TEMP tables carrying a materializer's prefix, and,
  * for a caller that asked for them, the change count of each table `app_table_changes` watches,
  * as {@see ConnectionChangeProbe::changeCounts()} reads them.
