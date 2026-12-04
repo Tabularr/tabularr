@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database\Changes;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
@@ -153,6 +154,27 @@ class SharedCounts
         } finally {
             $this->refreshing = false;
         }
+    }
+
+    /**
+     * Deletes the rows no count was stored under for longer than
+     * {@see SettingsRegistry::SHARED_COUNT_KEEP_DAYS}, for Prune History and Logs. A key of a
+     * connection no library names any more, such as one of the Unplaced Albums counts, is never
+     * read again, and a key a page still asks for is counted and stored again.
+     *
+     * @return Result<int> How many rows it deleted.
+     */
+    public function prune(int $now): Result
+    {
+        $deleted = $this->runner->execute(
+            'DELETE FROM "runtime"."cache_shared_counts" WHERE counted_at < :before',
+            [':before' => [$now - SettingsRegistry::SHARED_COUNT_KEEP_DAYS * 86_400, SQLITE3_INTEGER]],
+            'prune shared counts',
+            LogCategory::forClass(self::class),
+        );
+
+        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . $deleted->getValue() . ' stored count(s) not counted for ' . SettingsRegistry::SHARED_COUNT_KEEP_DAYS . ' days.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
