@@ -442,6 +442,12 @@ database.
   be internally inconsistent, and that damage surfaces later as wrong answers. The check
   reads the whole file, tens of seconds on a 5.9 GB library, which is worth it for a rare and
   deliberate operation.
+- It has to hold no path with a NUL byte, which no file name can hold, because Tabularr refuses
+  such a path wherever it takes one in, and a restore cannot leave one row out. The plain path
+  columns of `MediaLocationMoveRepository::PATH_COLUMNS` in tabularr.db are read as bytes, and its
+  JSON columns and `app_settings` for `\u0000`, as [PATHS.md](./PATHS.md#names-with-a-nul-byte)
+  says. The refusal names each column and how many it holds. The read took about 10.5 seconds on a
+  copy of 1,076,730 files.
 - Its `-wal` comes too. A hand copy taken while the app was up has its recent hours in the
   sidecar. A `<backup>.db-wal` is copied to `<staging>-wal` and checkpointed in, and both
   sidecars are then removed. This is the mirror image of the stale-WAL fault, and the

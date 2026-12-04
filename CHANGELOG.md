@@ -130,6 +130,11 @@ All notable changes to this project are documented here. The format follows
   word. Each now writes one Warning on the Events page for each such path, with the byte shown as
   `\0`. Playing, streaming, or downloading a file whose stored path holds the byte now answers that the
   file is not on disk before asking the disk, and logs the same Warning.
+- **Backup — A backup that holds a path with a NUL byte is not restored.** No file name can hold
+  the byte, and a restore cannot leave out one file of a backup, so Restore on Settings → Backups,
+  the recovery at startup, and the offer to restore an older version's backup now refuse such a
+  backup before it replaces the database, name where the paths are, and change nothing. A backup
+  Tabularr made holds no such path unless a connection sent one before Tabularr refused them.
 - **Security — A path with a NUL byte is refused where Tabularr takes it in.** A request, a file
   imported with Import from File, a settings file, the online presets, and a command line's
   `--option` can each carry a path or a name that holds a NUL byte, which no file name can hold.
