@@ -402,6 +402,14 @@
     transition: border-color 0.15s, background 0.15s;
 }
 
+/* A row on the Recently Used tray takes a faint share of the tray's tint and a faint accent
+   edge, so the tray reads as set apart from the categories below. It comes before the hover
+   rule, which wins over it by order. */
+.task-picker-category--recent .task-picker-tile {
+    border-color: var(--task-picker-recent-border);
+    background-color: var(--task-picker-recent-bg);
+}
+
 /* Hover draws what a hovered choice card draws, the `--border-hover` edge over the wash. */
 .task-picker-tile:hover {
     background-image: linear-gradient(var(--bg-hover), var(--bg-hover));

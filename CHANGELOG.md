@@ -16,6 +16,13 @@ All notable changes to this project are documented here. The format follows
   the last 30 days, and Explore Library, which still opens the drawer under it. The shelf of recent
   posters shows only with Full.
 
+- **UI — Edges read more clearly in the dark theme.** A panel's edge is a little stronger, and
+  the edge of a field, a button, a chip, a pill, or a badge, a divider inside a menu or a combo
+  menu, and the rule under a table's head are a step stronger than a panel's, so each control
+  reads as one thing while cards and containers stay quiet. The light theme looks as it did.
+- **UI — The Recently Used section of the Run Task dialog stands apart in the dark theme.** Its
+  task rows take a faint teal ground and a faint teal edge, so the section reads as set apart
+  from the categories below it, and a row still lights up under the pointer.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
