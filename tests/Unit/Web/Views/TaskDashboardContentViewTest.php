@@ -1353,7 +1353,8 @@ final class TaskDashboardContentViewTest extends TestCase
 
     /**
      * A run that showed a card keeps it for a while after it ends, with its last status and no
-     * Cancel button, and the count beside the heading counts only the runs still active.
+     * Cancel button, and the count beside the heading counts only the runs still active, so it
+     * is left out while none is.
      */
     public function testAFinishedRunKeepsItsCardWithoutCancelForAWhile(): void
     {
@@ -1371,7 +1372,7 @@ final class TaskDashboardContentViewTest extends TestCase
         self::assertStringContainsString('data-task-status="completed"', $card);
         self::assertStringContainsString('38s', $card);
         self::assertStringNotContainsString('data-row-action="cancel"', $card);
-        self::assertStringContainsString('0 active', $html);
+        self::assertStringNotContainsString(' active</span>', $html);
         self::assertMatchesRegularExpression('~<div class="td-active-now">~', $html);
     }
 

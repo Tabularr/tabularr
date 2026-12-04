@@ -11,11 +11,11 @@ use App\Web\Presenters\Callout;
  * along, so its count follows the view's, and the empty place lets a line that no longer applies
  * go away. A hidden element takes no gap in the area's heading.
  *
- * @var string $suggestionHtml The sentence as HTML, with the view it counts as a link, or '' when nothing waits in the area.
+ * @var string $suggestionHtml The sentence and the button that opens the view it names, as HTML, or '' when nothing waits in the area.
  */
 ?>
 <?php if ($suggestionHtml !== ''): ?>
-    <?= Callout::html('<span class="pm-suggestion"><span class="pm-suggested-label">' . Icon::MatchesSuggested->html() . ' Suggested</span><span class="pm-suggestion__text">' . $suggestionHtml . '</span></span>', attributes: ['id' => 'review-matches-suggestion'], tag: 'p', bodyTag: '') ?>
+    <?= Callout::html('<span class="pm-suggestion"><span class="pm-suggested-label">' . Icon::MatchesSuggested->html() . ' Suggested</span>' . $suggestionHtml . '</span>', attributes: ['id' => 'review-matches-suggestion'], tag: 'p', bodyTag: '') ?>
 <?php else: ?>
     <p id="review-matches-suggestion" hidden></p>
 <?php endif; ?>

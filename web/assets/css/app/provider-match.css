@@ -65,6 +65,11 @@
     font-weight: 600;
 }
 
+/* The button that opens the view the Suggested sentence names, at the end of its line. */
+.pm-suggestion__go {
+    flex: none;
+}
+
 .pm-suggested-label {
     display: inline-flex;
     flex: none;

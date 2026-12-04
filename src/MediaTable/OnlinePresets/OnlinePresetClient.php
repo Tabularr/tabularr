@@ -33,6 +33,12 @@ final readonly class OnlinePresetClient
 {
     public const string HOST = 'presets.tabularr.com';
 
+    /**
+     * The website's page where a person shares a preset with everyone, which the builders' Templates
+     * view links to. Share… in a preset's menu opens the same page with the preset filled in.
+     */
+    public const string SHARE_PAGE = 'https://' . self::HOST . '/submit';
+
     /** The version of the website's answers this app reads. */
     public const int VERSION = 2;
 

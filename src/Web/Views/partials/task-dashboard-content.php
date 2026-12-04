@@ -237,7 +237,9 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
         <div class="td-active-now"<?= $activeNow->anyShown() ? '' : ' hidden' ?>>
         <div class="td-region-head">
             <h2 class="td-region-title">Active Now</h2>
-            <?= Badge::html($activeNow->shownUnfinished() . ' active') ?>
+            <?php if ($activeNow->shownUnfinished() > 0): ?>
+                <?= Badge::html($activeNow->shownUnfinished() . ' active') ?>
+            <?php endif; ?>
         </div>
         <div class="td-active-grid">
             <?php foreach ($activeNow->cards as ['job' => $job, 'shown' => $cardShown]):
