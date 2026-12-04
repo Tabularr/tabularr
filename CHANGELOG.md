@@ -8,6 +8,24 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — The top bar's memory figure on Windows answers in milliseconds.** Tabularr read
+  its processes' memory on Windows by starting PowerShell, which took most of a second and kept a
+  web worker busy while it waited. It now reads them from Windows directly, so the figure took 9 to
+  22 ms on a new Windows 11 machine instead of 0.8 to 1 s, and starts no program.
+- **Performance — The first page after Tabularr starts waits for no media tool.** Every newly
+  started process of Tabularr asked each of the six media tools for its version again before it
+  ran one, so the first page from a web worker after a restart waited for six programs. Each tool
+  that answers is now remembered for every process of Tabularr, by its file's path, size, and
+  modification time, and asked again only when that file changes. The first Media page after a
+  restart took 607 to 634 ms on a Debian machine instead of 906 to 936 ms.
+- **Performance — Title Matching opens faster after Tabularr starts.** A web worker now prepares
+  the conversion of titles written in Chinese, Japanese, Korean, and Cyrillic to Latin letters
+  while it starts, before it takes a request, rather than during the first Title Matching page.
+  That page took 122 to 162 ms after a start instead of 210 to 264 ms.
+- **Desktop — Every build of the desktop window uses one pinned Rust version and refuses a
+  warning.** `desktop/rust-toolchain.toml` names Rust 1.99.1, which rustup installs on Windows and
+  on a Mac and which the Linux build image reads from the file. The Windows, macOS, and Linux
+  builds now stop on a warning in Tabularr's own code, as the Linux build already did.
 - **Internal — The development tools keep their temp files under the system temp directory.**
   The visual suite's browser profiles, table benchmark snapshots, the private preview's data root,
   the dev server's rendered files, a gate check's output, and Infection's working files no longer

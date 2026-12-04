@@ -22,14 +22,16 @@ use App\Core\Utils\Json;
  *
  * Windows has no `/proc`, and PHP has no function for another process's working set, so the
  * table is read through kernel32 and ntdll over FFI by {@see Kernel32ProcessTable}, which takes
- * a few milliseconds and starts no program. A process whose FFI cannot reach them, such as PHP's
- * built-in web server under `ffi.enable=preload`, asks CIM through PowerShell instead, which took
+ * at most a few tens of milliseconds and starts no program. A process whose FFI cannot reach
+ * them, such as PHP's built-in web server under `ffi.enable=preload`, asks CIM through
+ * PowerShell instead, which took
  * 0.7 to 1.4 s from the dev preview and held the web worker that asked for the top bar's memory
- * figure. Measured on a Windows host under PHP 8.5 with 428 processes, per call:
+ * figure. Measured per call on a Windows host under PHP 8.5, the FFI read with about 700 processes
+ * and the others with 428:
  *
  * | source                                  | cost    | verdict                             |
  * |-----------------------------------------|---------|-------------------------------------|
- * | kernel32 and ntdll over FFI             | 5 to 30 ms | used                             |
+ * | kernel32 and ntdll over FFI             | 25 to 30 ms | used                            |
  * | `Get-CimInstance Win32_Process` as JSON | 310 ms  | used without FFI                    |
  * | `wmic process get`                      | 270 ms  | WMIC is deprecated and absent by default |
  * | `tasklist /FO CSV`                      | 400 ms  | no command line, so no roles        |
@@ -39,8 +41,9 @@ use App\Core\Utils\Json;
  * the app's scripts is a PHP interpreter, as the last paragraph says.
  *
  * The FFI read's cost is the process snapshot, which grows with the number of processes on the
- * machine, 5 ms with about 150 and up to 30 ms with about 680. The CIM query's floor is the WMI
- * connection rather than the spawn. Three hundred milliseconds is too much for a figure the
+ * machine. It took 25 to 30 ms with about 700 processes on the development host, and the whole
+ * memory figure took 9 to 22 ms on a newly installed Windows 11 machine. The CIM query's floor is
+ * the WMI connection rather than the spawn. Three hundred milliseconds is too much for a figure the
  * layout renders on every page, which is why {@see AppMemoryProbe} memoizes a Windows snapshot for
  * {@see SettingsRegistry::APP_MEMORY_SNAPSHOT_TTL_SECONDS_WINDOWS} rather than
  * the two seconds the free `/proc` read gets.

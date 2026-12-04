@@ -223,7 +223,11 @@ a tool's path.
 
 A found program is then asked for its version once per tool, path, and cache generation, through
 `ToolIdentityCheck`. `VersionBannerCheck` runs `ffmpeg -version` or `mkvmerge --version` and
-looks for the tool's own banner. A program that answers as something else, or does not answer
+looks for the tool's own banner. `SharedToolIdentityCheck` keeps each pass in
+`runtime/tool-identity.json` under the program's path, size, and modification time, so a newly
+started process of the app, such as a web worker after a restart, asks no program whose file has
+not changed, and a replaced program is asked again. A failure is never kept, so a tool that did
+not answer is asked again by the next process. A program that answers as something else, or does not answer
 within 10 seconds, counts as unavailable, and the reason quotes the path and the first line it
 printed. A configured path `ToolPathTrust` refuses is unavailable before any spawn, and the reason
 is the refusal.
