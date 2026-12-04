@@ -382,7 +382,7 @@ final class SelectionTrashControllerTest extends TestCase
             'folders' => [$this->trashDir], 'operation_mode' => 'folders', 'scope' => 'all',
         ]));
 
-        self::assertStringContainsString('The trash directory cannot go to the trash', $response->getBody());
+        self::assertStringContainsString('The trash folder cannot go to the trash', $response->getBody());
     }
 
     // Titles

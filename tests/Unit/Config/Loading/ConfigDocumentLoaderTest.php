@@ -373,7 +373,7 @@ final class ConfigDocumentLoaderTest extends TestCase
 
         self::assertTrue($result->isFileSystemFailure());
         self::assertSame('keep', file_get_contents($blocker));
-        self::assertStringContainsString('Failed to create config directory', $result->getMessage());
+        self::assertStringContainsString('Failed to create config folder', $result->getMessage());
     }
 
 }

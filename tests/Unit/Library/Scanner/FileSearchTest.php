@@ -501,7 +501,7 @@ final class FileSearchTest extends TestCase
 
             $search->search();
             self::assertSame(
-                ['Cannot read directory, skipping its contents: ' . $forbidden],
+                ['Cannot read folder, skipping its contents: ' . $forbidden],
                 $logger->messagesAt(\App\Core\Models\LogLevel::Warning),
             );
 

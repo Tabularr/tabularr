@@ -378,14 +378,14 @@ final class TaskLaunchPathScopeTest extends TestCase
         $this->registry->method('get')->willReturn($this->definition());
         $workFolders = $this->createMock(WorkFolderService::class);
         $workFolders->method('foldersToCreate')
-            ->willReturn(Result::invalidArgumentFailure('A task cannot run on /etc, because it is inside the operating system directory /etc.'));
+            ->willReturn(Result::invalidArgumentFailure('A task cannot run on /etc, because it is inside the operating system folder /etc.'));
         $workFolders->expects(self::never())->method('create');
 
         $result = $this->handler(outsideAllowed: true, workFolders: $workFolders)
             ->launch(['task_key' => TaskKeys::of(ConvertToMkv::class), 'target_paths' => ['/etc']]);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('operating system directory', $result->getMessage());
+        self::assertStringContainsString('operating system folder', $result->getMessage());
         self::assertNull($this->createdJob);
     }
 
