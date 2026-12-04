@@ -91,7 +91,10 @@ supervisors act on, and [DATA_DIRECTORY.md](DATA_DIRECTORY.md) the data root.
 `deploy/build.ps1 -Target windows|deb|rpm|arch|all|docker|macos|release` is the one entry point.
 It checks every prerequisite before it builds anything, and the Linux packages, the image, and
 the macOS tarball build in the WSL distribution. `-CheckOnly` runs the check, says what the run
-would build, and builds nothing. `build.cmd` runs the script from Explorer, and without `-Target`
+would build, and builds nothing. The check of a Windows installer judges the C++ runtime the build
+would take as the build does, through `deploy/windows/installer/vc-runtime.ps1`, against
+`vc_toolset` in `deploy/windows/frankenphp-files.json`, the newest Microsoft toolset that linked a
+file of the pinned zip, which `deploy/windows/pin-frankenphp-files.py` reads from the zip. `build.cmd` runs the script from Explorer, and without `-Target`
 the script asks with this menu:
 
 | Choice | Builds | The same from a terminal |

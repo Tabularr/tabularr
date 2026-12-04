@@ -151,12 +151,13 @@ filter from a broad one.
 
 A snapshot is a frozen copy of a library, and it is a data root of its own. Freezing the data is
 what makes two runs months apart comparable, because the library underneath them has not
-changed.
+changed. Its `config.json` names port 1, through `App\Config\ScratchDataRoot`, so a run publishes
+no event to the Mercure hub of a Tabularr installed on the same computer.
 
 ```text
 $TABULARR_DATA_DIR/bench/
   snapshots/<name>/
-    config.json              copied from $TABULARR_DATA_DIR, with every *_dir key blanked
+    config.json              copied from $TABULARR_DATA_DIR, with every *_dir key blanked and port 1
     databases/tabularr.db
     snapshot.json            the source, row counts, schema, page layout and config changes
     values.json              the sampled filter values, written by the first run
