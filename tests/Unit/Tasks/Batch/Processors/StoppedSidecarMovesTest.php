@@ -426,6 +426,10 @@ final class StoppedSidecarMovesTest extends TestCase
         $one = $this->folder . '/Show - S01E01 ';
         self::assertSame([$one . 'Old.mkv', $one . 'New.mkv', $one . 'Old.en.srt', $one . 'New.en.srt', $this->folder . '/Show - S01E02 Old.nfo'], $recovery->leftOut());
         self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt', 'Show - S01E02 New.mkv', 'Show - S01E02 Old.nfo'], $this->names());
+        self::assertSame(
+            ['Another run is moving the sidecars of ' . $one . 'New.mkv that a stopped run left at ' . $one . 'Old.mkv, so this run leaves the video and those sidecars out of its own files.'],
+            array_values(array_filter($this->logger->messagesAt(LogLevel::Info), static fn(string $line): bool => str_starts_with($line, 'Another run'))),
+        );
     }
 
     /**

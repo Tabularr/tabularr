@@ -283,7 +283,7 @@ A run leaves out of its own files, through `StoppedSidecarMoves::leftOut()` and
 `BatchFileDiscoverer::discover()`, every file that a row another live run holds names, and each
 sidecar a row still owes a move, when the task carries sidecars. Of two runs that start at once
 after a stop, the one that does not take the row never takes those sidecars as files of its own
-under the old name of their video. A dry run moves nothing and changes no row, and
+under the old name of their video, and its log says that another run moves them. A dry run moves nothing and changes no row, and
 `StoppedSidecarMoves::wouldFinish()` names in its log each move the real run would make first,
 and leaves those sidecars out of the dry run's files too.
 

@@ -95,14 +95,14 @@ class StoppedSidecarMoves
         foreach ($rows->getValue() as $owed) {
             // A run that is still at work moves its own sidecars, so this run leaves its files be.
             if (!$this->isGone($owed)) {
-                $this->leaveOut(self::pathsOf($owed));
+                $this->leaveHeldOut($owed);
                 continue;
             }
             $self ??= ProcessIdentity::current();
             $taken = $this->owedMoves->takeOver($owed->id, $owed->writer, $self)->log($this->resultHandler, __METHOD__);
             if ($taken->isFailure() || !$taken->getValue()) {
                 // Another run that started at the same moment took the row and moves them now.
-                $this->leaveOut(self::pathsOf($owed));
+                $this->leaveHeldOut($owed);
                 continue;
             }
             $landed = $this->carryOn($owed);
@@ -153,7 +153,7 @@ class StoppedSidecarMoves
         $this->listed = [];
         foreach ($rows->getValue() as $owed) {
             if (!$this->isGone($owed)) {
-                $this->leaveOut(self::pathsOf($owed));
+                $this->leaveHeldOut($owed);
                 continue;
             }
             $state = $this->stateOf($owed);
@@ -190,6 +190,20 @@ class StoppedSidecarMoves
     private function leaveOut(array $paths): void
     {
         $this->leftOut = [...$this->leftOut, ...$paths];
+    }
+
+    /**
+     * Leaves out every file a row that another live run holds names, and says so in the run's log,
+     * because a run that finds nothing else to do would otherwise end with no word of why.
+     */
+    private function leaveHeldOut(OwedSidecarMoves $owed): void
+    {
+        $this->leaveOut(self::pathsOf($owed));
+        $this->logger->info(sprintf(
+            'Another run is moving the sidecars of %s that a stopped run left at %s, so this run leaves the video and those sidecars out of its own files.',
+            $owed->newVideoPath,
+            $owed->videoPath,
+        ), LogCategory::forClass(self::class));
     }
 
     /**
