@@ -14,6 +14,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Database\DatabaseUnavailable;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Diagnostics\AppMemoryProbe;
+use App\Core\Diagnostics\FrankenPhpRuntime;
 use App\Core\Files\DirectoryWriteProbe;
 use App\Core\Files\WriteProbeStatus;
 use App\Core\Http\InputNulByteRefusals;
@@ -673,20 +674,36 @@ class WebKernel
     }
 
     /**
-     * Work that belongs to a worker but would make a person wait if a page did it first, done
-     * once per worker after its first response has been sent, which is when FrankenPHP's loop
-     * runs this and nobody waits on it.
+     * Work that belongs to a worker but would make a person wait if a page did it first, done at
+     * the worker's boot, before it takes a request, which is when nobody waits on it.
      *
-     * It is not done at boot with {@see warmRuntimeBootstrap()}, because boot runs on every
-     * request under classic FrankenPHP and PHP's built-in server, where it would add the time to
-     * each one, and the loop runs only in worker mode.
+     * It runs only when this process will serve many requests: under FrankenPHP with the
+     * `server.worker_mode` setting on. Boot runs again on every request under classic FrankenPHP
+     * and PHP's built-in server, so there the time would be added to each one. A request it could
+     * delay is one another worker of the same server is serving while this one boots, because ICU
+     * loads a table for the whole process, which is rare after a start.
      *
      * It compiles the title transliterator and loads ICU's tables for it, which took 84 ms of the
      * first Title Matching page from a newly started worker. See {@see TitleNormalizer::warm()}.
      */
-    public function warmBetweenRequests(): void
+    public function warmWorker(): void
     {
-        TitleNormalizer::warm();
+        if (!FrankenPhpRuntime::extensionAvailable()) {
+            return;
+        }
+
+        try {
+            if ($this->renamedDatabaseRefusal() !== null
+                || !$this->resolve($this->bootstrap->getContainer(), Config::class)->fileSettingBool('server.worker_mode')) {
+                return;
+            }
+            TitleNormalizer::warm();
+            // @phpstan-ignore catch.swallowedException
+        } catch (\Throwable) {
+            // It runs before the worker loop, where anything thrown would stop the worker before
+            // FrankenPHP sees it start. A warm that fails leaves the first page to compile the
+            // transliterator, as it did before.
+        }
     }
 
     /**

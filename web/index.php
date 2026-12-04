@@ -235,6 +235,10 @@ if (FrankenPhpRuntime::extensionAvailable()) {
     // exactly one lease read.
     $startBackgroundServices();
 
+    // Before the loop, so no request waits for it. It does nothing unless worker mode is
+    // configured, because this file runs again for every request in classic mode.
+    $kernel->warmWorker();
+
     // The banner belongs here, at boot, before the loop blocks. Written from inside the loop,
     // a service nobody visits for days logs nothing about its own boot until then, and dates
     // the whole block to the first page.
@@ -249,17 +253,10 @@ if (FrankenPhpRuntime::extensionAvailable()) {
 
     try {
         // frankenphp_handle_request() blocks until a request arrives, invokes the
-        // handler, then returns true to keep looping or false to shut down. The work
-        // happens inside the call, and the body warms the worker once after its first
-        // response, see WebKernel::warmBetweenRequests().
-        $warmedBetweenRequests = false;
+        // handler, then returns true to keep looping or false to shut down. The empty
+        // while body is intentional — the work happens inside the call.
         while (frankenphp_handle_request($workerHandler)) {
-            // Work happens inside the frankenphp_handle_request() call. The response is sent
-            // when it returns, so this runs once with nobody waiting, and only in worker mode.
-            if (!$warmedBetweenRequests) {
-                $warmedBetweenRequests = true;
-                $kernel->warmBetweenRequests();
-            }
+            // Work happens inside the frankenphp_handle_request() call.
         }
         $servedAsWorker = true;
     } catch (Throwable $throwable) {
