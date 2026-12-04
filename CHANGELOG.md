@@ -86,6 +86,11 @@ All notable changes to this project are documented here. The format follows
   the dev server's rendered files, a gate check's output, and Infection's working files no longer
   land in the checkout. The table benchmark removes a snapshot nothing has used for 30 days, and a
   test fails when a tool names a new throwaway folder under the checkout.
+- **Internal — The license notices describe only the macOS runtime this project builds.** The
+  notices' inputs no longer hold a second description of FrankenPHP's own macOS release, which no
+  package ships, nor the sources of its libraries, so the sources archive is the Windows runtime's
+  alone and the notices build refuses a pin of that release. The notices and the archive are the
+  same as before.
 - **Desktop — Opening Tabularr again while its window is open brings that window to the front.**
   On Windows and Linux, opening Tabularr from the Start menu, the desktop icon, or the app menu
   while its window was open opened a second window exactly over the first, on the home page. The
@@ -176,6 +181,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Internal — The container image passes its install check again.** The check's artifact row
+  expects the status line sender the image keeps on purpose, and its PUID and PGID rows turn on
+  Merge and Split Cues, which Merge Duplicate Cues needs, so the three rows no longer fail an image
+  that writes into its media correctly.
 - **Performance — An update that adds an index no longer slows metadata merges until that night's
   maintenance.** The database upgrade analyzes each table that gained an index, so the merge a
   scan runs for each title it changed plans from true figures at once. On a large library whose
