@@ -68,7 +68,7 @@ final class MpegTsPesUnwrapperTest extends TestCase
         $counter = 0;
         foreach (str_split($pes, 184) as $index => $piece) {
             $start = $index === 0 ? 0x40 : 0x00;
-            $head = "\x47" . chr($start | ($pid >> 8)) . chr($pid & 0xff);
+            $head = "\x47" . chr(($start | ($pid >> 8)) & 0xff) . chr($pid & 0xff);
             if (strlen($piece) === 184) {
                 $out .= $head . chr(0x10 | ($counter++ & 0x0f)) . $piece;
                 continue;
@@ -86,6 +86,6 @@ final class MpegTsPesUnwrapperTest extends TestCase
     {
         $section = "\x00\x02\xb0\x17\x00\x01\xc1\x00\x00\xe1\x00\xf0\x00\x06\xe1\x00\xf0\x00";
 
-        return "\x47" . chr(0x40 | ($pid >> 8)) . chr($pid & 0xff) . "\x10" . $section . str_repeat("\xff", 184 - strlen($section));
+        return "\x47" . chr((0x40 | ($pid >> 8)) & 0xff) . chr($pid & 0xff) . "\x10" . $section . str_repeat("\xff", 184 - strlen($section));
     }
 }
