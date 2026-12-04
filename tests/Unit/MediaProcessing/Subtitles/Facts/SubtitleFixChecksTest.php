@@ -80,6 +80,22 @@ final class SubtitleFixChecksTest extends TestCase
     }
 
     /**
+     * A malformed timing line inside a cue makes its line longer than the wrap length, but the
+     * text corrections remove it before Fix measures the line, so the cue is a text error and
+     * not a long line.
+     */
+    public function testAMalformedTimingLineIsATextErrorAndNoLongLine(): void
+    {
+        $cue = 'We waited by the river ? 412 00:31: 00:31:07,250 ?And then the boat came back for us ?';
+        self::assertGreaterThan(80, mb_strlen($cue));
+
+        $findings = $this->checks()->findings(self::srt(['Where were you last night?', $cue, 'I was at home.']), 'srt');
+
+        self::assertSame([SubtitleContentCheck::TextErrors], array_map(static fn(SubtitleContentFinding $finding): SubtitleContentCheck => $finding->check, $findings));
+        self::assertSame(1, $findings[0]->count);
+    }
+
+    /**
      * Correct text in the habits of a subtitle from a disc or a streaming service raises no text
      * error, and neither does an ad, which the cleaner's own count reports.
      */

@@ -34,11 +34,12 @@ use App\Web\Services\SubtitleManager\SubtitleTree;
  * @var SubtitleTree $tree
  * @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState
  * @var string $actionIconHtml An action button's icon, from `SubtitleAction::iconHtml()`.
- * @var array{newSubtitleId: int, alerts: list<\App\Web\Presenters\NewSubtitleAlert>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk?: list<int>, left?: int, total?: int}|null $newSubtitleStrip
+ * @var array{newSubtitleId: int, alerts: list<\App\Web\Presenters\NewSubtitleAlert>, steps: list<string>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk?: list<int>, left?: int, total?: int}|null $newSubtitleStrip
  * @var array{steps: list<int>, sources: array<int, string>, checked: list<string>}|null $newSubtitleWalk
  *      The values of the strip of the New Subtitles row the dialog opened from, or null.
  * @var string $openSpeed The Basic Sync speed the dialog opens Basic Sync with, or empty to open on the tree.
  * @var int|null $openOffset The Basic Sync offset in milliseconds the dialog opens Basic Sync with, or null.
+ * @var string $openStep The step the dialog opens on, which a click on an alert of New Subtitles names, or empty.
  */
 
 /** @var string $scopeQuery */
@@ -57,6 +58,7 @@ $collapsed = $viewState['preview_collapsed'];
          data-cover-video-size="<?= ViewEscape::escape($viewState['cover_video_size']) ?>"
          <?= is_string($openSpeed ?? null) && $openSpeed !== '' ? 'data-open-speed="' . ViewEscape::escape($openSpeed) . '"' : '' ?>
          <?= is_int($openOffset ?? null) ? 'data-open-offset="' . ViewEscape::escape((string) $openOffset) . '"' : '' ?>
+         <?= is_string($openStep ?? null) && $openStep !== '' ? 'data-open-step="' . ViewEscape::escape($openStep) . '"' : '' ?>
          data-on-mount="subtitles.mount">
         <div class="modal-header">
             <?= ModalChrome::titleIcon(Icon::EditSubtitles) ?>
@@ -160,7 +162,7 @@ $collapsed = $viewState['preview_collapsed'];
                 <div class="sm-foot-strip">
                     <?php
                     // The strip draws in a closure of its own, so its variables never meet the dialog's.
-                    (static function (int $newSubtitleId, array $alerts, string $reason, string $state, bool $waiting, bool $stillInSync, string $done, string $syncSpeed, ?int $syncOffset, string $manager, bool $offersReject, bool $offersResync, string $request, string $refusal, array $walk = [], int $left = 1, int $total = 1, int $missing = 0, mixed $helpTopics = null): void {
+                    (static function (int $newSubtitleId, array $alerts, array $steps, string $reason, string $state, bool $waiting, bool $stillInSync, string $done, string $syncSpeed, ?int $syncOffset, string $manager, bool $offersReject, bool $offersResync, string $request, string $refusal, array $walk = [], int $left = 1, int $total = 1, int $missing = 0, mixed $helpTopics = null): void {
                         require __DIR__ . '/new-subtitles-strip.php';
                     })(...$newSubtitleStrip, helpTopics: $helpTopics ?? null);
                     // The walk Checked moves through, with the tree row of each step and the rows

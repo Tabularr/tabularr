@@ -14,7 +14,9 @@ use App\MediaProcessing\Subtitles\SubtitleFile;
  *
  * The rules run in a fixed order whichever are enabled, so every correction on gives the
  * text the parser produced when it made these repairs itself. Each line is corrected once:
- * a converted subtitle that is then cleaned keeps the converter's pass.
+ * a converted subtitle that is then cleaned keeps the converter's pass. A malformed timing line
+ * goes first, so the rules after it, and the wrapping and the long line check of Fix Subtitles,
+ * read the cue's text without it.
  */
 final readonly class CueTextCorrector
 {
@@ -35,6 +37,24 @@ final readonly class CueTextCorrector
         ['/(?:\\\\h)++/u', '', CueTextCorrection::EscapeCodes],
         ['/(\\\")/miu', '"', CueTextCorrection::EscapeCodes],
     ];
+
+    /**
+     * A time as a timing line writes it, with its hours, minutes, seconds, and milliseconds, which
+     * no line of dialogue writes, so a cue that only mentions a time never holds one.
+     */
+    private const string TIME = '\d{1,2}:\d{2}:\d{2}[,.]\d{3}';
+
+    /** A time a malformed block cut short, such as `00:15:` or `00:15:14`. */
+    private const string BROKEN_TIME = '\d{1,2}:(?:\d{2}(?::(?:\d{2}(?:[,.]\d{0,3})?)?)?)?';
+
+    /**
+     * A malformed timing line inside a cue's text: the number of the cue whose block it came from,
+     * when it is there, then at least one whole {@see TIME}, with the broken times and the arrow
+     * around it, and the spaces on either side. The cue number may stand on a row of its own above
+     * the times, as it does in a block whose blank line was lost.
+     */
+    private const string TIMING_LINE = '/\h*(?:(?<![\d:,.])\d{1,6}\h*\R?\h*)?(?:' . self::BROKEN_TIME . '\h*(?:-+>\h*)?)*'
+        . self::TIME . '(?:\h*-+>(?:\h*(?:' . self::TIME . '|' . self::BROKEN_TIME . '))?)?(?![\d:,.])\h*/u';
 
     /** How far from the cue's own number a trailing number may be and still count as stray. */
     private const int STRAY_NUMBER_VARIANCE = 2;
@@ -98,6 +118,13 @@ final readonly class CueTextCorrector
         $rules[] = ['/\n' . self::numbersNear($cueNumber) . '\Z/m', '', CueTextCorrection::StrayCueNumbers];
 
         $applied = [];
+        if (in_array(CueTextCorrection::MalformedTimingLines, $corrections, true)) {
+            $stripped = self::withoutTimingLines($text);
+            if ($stripped !== $text) {
+                $text = $stripped;
+                $applied[] = CueTextCorrection::MalformedTimingLines;
+            }
+        }
         foreach ($rules as [$pattern, $replacement, $correction]) {
             if (!in_array($correction, $corrections, true)) {
                 continue;
@@ -113,6 +140,22 @@ final readonly class CueTextCorrector
         }
 
         return ['text' => $text, 'applied' => $applied];
+    }
+
+    /**
+     * The text without its malformed timing lines. A timing line inside a line becomes one space,
+     * and a line it leaves empty goes, so the text on each side of it stays as it was. Each line
+     * of a text that held one is trimmed, and a text that held none is returned as it is.
+     */
+    private static function withoutTimingLines(string $text): string
+    {
+        $replaced = preg_replace(self::TIMING_LINE, ' ', $text);
+        if ($replaced === null || $replaced === $text) {
+            return $text;
+        }
+        $lines = array_filter(array_map(trim(...), explode("\n", $replaced)), static fn(string $line): bool => $line !== '');
+
+        return implode("\n", $lines);
     }
 
     /** An alternation of the whole numbers within the variance of `$number`, never below 0. */
