@@ -2,10 +2,6 @@
     "base": "deploy/linux/frankenphp-build.json",
     "minimum_macos": "15.0",
     "libraries": ["brotli", "bzip2", "freetype", "libavif", "libcares", "libjpeg", "libwebp", "libxml2", "nghttp2", "nghttp3", "ngtcp2", "watcher", "zstd"],
-    "left_out_sources": {
-        "libedit": "Nothing in the Mac runtime uses it, because curl is built without Kerberos on both platforms.",
-        "ncurses": "Only libedit needed it."
-    },
     "refused_libraries": {
         "imagemagick": "Brought in JBIG-KIT and libheif through LibTIFF. The app scales images with GD.",
         "jbig": "GPL, which PHP's license does not go with.",
