@@ -28,7 +28,7 @@ final class MetadataProviderTokenRepositoryTest extends TestCase
     {
         $dir = $this->createTemporaryDirectory('provider-tokens') . '/db';
         if (!mkdir($dir, 0777, true) && !is_dir($dir)) {
-            self::fail('Could not create the temporary database directory.');
+            self::fail('Could not create the temporary database folder.');
         }
         $config = self::createStub(Config::class);
         $config->method('getDbDir')->willReturn($dir);

@@ -338,7 +338,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         }
         $tempDir = TempDirectoryNames::outputTempDirectoryFor(dirname($target));
         if ($this->fileTransfer->createDirectory($tempDir)->log($this->resultHandler, __METHOD__)->isFailure()) {
-            $this->logger->error('Could not create subtitle temp directory: ' . $tempDir, LogCategory::forClass(self::class));
+            $this->logger->error('Could not create subtitle temp folder: ' . $tempDir, LogCategory::forClass(self::class));
             return $this->notPlaced('Could not create a work folder beside the video');
         }
         $sourceExtension = strtolower(pathinfo($entry->sourceName, PATHINFO_EXTENSION));

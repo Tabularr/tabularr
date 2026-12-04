@@ -748,7 +748,7 @@ class FolderInterleavedPaginator
         $hasDescendants = RowCast::int($row['has_descendants'] ?? 0) === 1;
         if ($isFile && $hasDescendants) {
             $this->logger->debug(sprintf(
-                'Path scope shape in %.2fms (unresolved: the path is both a live file and a directory prefix, '
+                'Path scope shape in %.2fms (unresolved: the path is both a live file and a folder prefix, '
                 . 'so an equality band would lose its subtree and the queries scan).',
                 ($this->monotonicClock->now() - $shapeT0) * 1000,
             ), LogCategory::forClass(self::class));

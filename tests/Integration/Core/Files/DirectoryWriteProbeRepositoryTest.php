@@ -42,7 +42,7 @@ final class DirectoryWriteProbeRepositoryTest extends TestCase
     {
         $this->tempDir = $this->createTemporaryDirectory('write-probes') . '/write-probes';
         if (!mkdir($this->tempDir, 0777, true) && !is_dir($this->tempDir)) {
-            self::fail('Could not create the temporary database directory.');
+            self::fail('Could not create the temporary database folder.');
         }
 
         $this->runtimeDatabase = new RuntimeDatabase(self::createStub(LoggerInterface::class), $this->tempDir);
@@ -159,7 +159,7 @@ final class DirectoryWriteProbeRepositoryTest extends TestCase
         $repository = $this->repository();
         $this->record($repository, '/srv/refused', WriteProbeResult::notWritable('Permission denied', 4));
         $this->record($repository, '/srv/fine', WriteProbeResult::writable(1));
-        $this->record($repository, '/srv/gone', WriteProbeResult::missing('The directory does not exist.', 0));
+        $this->record($repository, '/srv/gone', WriteProbeResult::missing('The folder does not exist.', 0));
         $this->record($repository, '/srv/skipped', WriteProbeResult::unknown('The root is not responding.'));
 
         self::assertSame('Permission denied', $repository->notWritableDetail('/srv/refused'));

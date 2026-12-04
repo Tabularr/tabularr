@@ -97,6 +97,86 @@ final class SqliteFileSwapInPlaceTest extends TestCase
         self::assertNull(SqliteFileSwap::applyPending($this->live), 'it is settled once');
     }
 
+    /** @return iterable<string, array{int, bool, bool}> The renames before the death, whether links work, and whether it landed. */
+    public static function deathsKeepingTheOutgoing(): iterable
+    {
+        foreach ([true, false] as $links) {
+            $with = $links ? '' : ', with no hard links';
+            $landing = $links ? 4 : 5;
+            yield 'after the journal was written' . $with => [1, $links, false];
+            yield 'after the other database moved aside' . $with => [2, $links, false];
+            yield 'after the outgoing -wal moved' . $with => [3, $links, false];
+            if (!$links) {
+                yield 'after the outgoing database moved' . $with => [4, $links, false];
+            }
+            yield 'after the restored database landed' . $with => [$landing, $links, true];
+            yield 'after the outgoing database was set aside' . $with => [$landing + 1, $links, true];
+        }
+    }
+
+    /**
+     * A swap that keeps the outgoing database and moves another one aside with it is finished by
+     * the next start with both kept, or taken back with both in place, wherever a power cut ends it.
+     */
+    #[DataProvider('deathsKeepingTheOutgoing')]
+    public function testAPowerCutInASwapThatKeepsTheOutgoingLosesNothing(int $renames, bool $links, bool $landed): void
+    {
+        $this->outgoingWithACommittedWal();
+        $other = dirname($this->live) . '/other.db';
+        $this->database($other, 'other');
+        $setAside = [
+            $this->live => SqliteFileSwap::setAsidePathFor($this->live),
+            $other      => SqliteFileSwap::setAsidePathFor($other),
+        ];
+        $this->dieIn(
+            '\App\Core\Database\SqliteFileSwap::swapIntoPlace(' . var_export($this->incoming, true) . ', ' . var_export($this->live, true)
+            . ', [], ' . var_export($setAside, true) . ');',
+            $renames,
+            $links,
+        );
+
+        SqliteFileSwap::applyPending($this->live);
+
+        if ($landed) {
+            self::assertSame(['incoming', 'committed in the wal', 'other'], [$this->value($this->live), $this->value($setAside[$this->live]), $this->value($setAside[$other])]);
+            self::assertFileDoesNotExist($other);
+        } else {
+            self::assertSame(['committed in the wal', 'other', 'incoming'], [$this->value($this->live), $this->value($other), $this->value($this->incoming)]);
+            self::assertSame([], glob($this->live . SqliteFileSwap::SET_ASIDE_INFIX . '*') ?: []);
+            self::assertSame([], glob($other . SqliteFileSwap::SET_ASIDE_INFIX . '*') ?: []);
+        }
+        self::assertSame([], glob($this->live . '.swap-*') ?: []);
+        self::assertNull(SqliteFileSwap::applyPending($this->live), 'it is settled once');
+    }
+
+    /** A swap that keeps the outgoing database leaves it, with its -wal, at the name it was given. */
+    public function testAFinishedSwapKeepsTheOutgoingDatabaseWhereItWasTold(): void
+    {
+        $this->outgoingWithACommittedWal();
+        $keptAt = SqliteFileSwap::setAsidePathFor($this->live);
+
+        self::assertTrue(SqliteFileSwap::swapIntoPlace($this->incoming, $this->live, [], [$this->live => $keptAt])->isSuccess());
+
+        self::assertSame(['incoming', 'committed in the wal'], [$this->value($this->live), $this->value($keptAt)]);
+        self::assertFileDoesNotExist(SqliteFileSwap::journalPath($this->live));
+    }
+
+    /** A set-aside name outside the database's folder, or one that is taken, is refused before anything moves. */
+    public function testASetAsideNameThatIsNotFreeIsRefused(): void
+    {
+        $this->database($this->live, 'live');
+        $taken = SqliteFileSwap::setAsidePathFor($this->live);
+        touch($taken);
+
+        $refused = SqliteFileSwap::swapIntoPlace($this->incoming, $this->live, [], [$this->live => $taken]);
+        $outside = SqliteFileSwap::swapIntoPlace($this->incoming, $this->live, [], [$this->live => sys_get_temp_dir() . '/live.db.set-aside-x']);
+
+        self::assertTrue($refused->isFailure());
+        self::assertTrue($outside->isFailure());
+        self::assertSame(['live', 'incoming'], [$this->value($this->live), $this->value($this->incoming)]);
+        self::assertFileDoesNotExist(SqliteFileSwap::journalPath($this->live));
+    }
+
     /**
      * A recovery restore sets the database aside before its swap, so a swap stopped after its
      * journal has nothing to put back. The start finishes it, and the database name is not left empty.

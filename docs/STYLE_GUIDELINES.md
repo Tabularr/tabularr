@@ -3219,10 +3219,12 @@ take their widths from `breakdown-num` and `breakdown-pct` under `--fixed`.
 Stylesheet `media-panel.css`. The band above the media table, which shows one view at a time:
 `media-panel-view--idle` for the library band, `media-panel-view--details` for a loaded title
 or file, and `media-panel-view--selection` for the selection band. `app/panel-layout` writes the
-view onto the frame as `data-view`, and the frame's height follows it. Each view is the band,
-122px, or for the detail and selection views Full at 122px or Slim at 44px as the panel shell's
-`data-band` says, and the 220px sheet under it while the shell's `data-sheet` is `open`: the
-tabs' panes under the detail and selection bands and the drawer under the library band. The
+view onto the frame as `data-view`. The frame's height is the band's, Full at 122px or Slim at
+44px as the panel shell's `data-band` says, the same for all three views, so the table stays
+where it is when the selection changes, and the slim library band is one line with the
+library's name, its figures, its recent count, and Explore Library. The 220px sheet adds to it
+while the shell's `data-sheet` is `open`: the tabs' panes under the detail and selection bands
+and the drawer under the library band, which a slim band keeps as its only sheet. The
 sheet is one part with one height and one Pin Open pin, `ui.media_panel_sheet_keep_open`, so the
 table moves only when the user opens or closes it, by one amount whichever band and tab it opens
 at. `app/media-panel-sheet` holds whether it is open and announces each change as

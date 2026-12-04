@@ -339,8 +339,8 @@ final class DirectoryValidatorTest extends TestCase
 
         self::assertTrue($result->isFailure());
         $reported = $this->reported();
-        self::assertStringContainsString('Log directory does not exist: ' . $this->tempRoot . '/no-such-logs', $reported);
-        self::assertStringContainsString('Db directory does not exist: ' . $this->tempRoot . '/no-such-db', $reported);
+        self::assertStringContainsString('Log folder does not exist: ' . $this->tempRoot . '/no-such-logs', $reported);
+        self::assertStringContainsString('Db folder does not exist: ' . $this->tempRoot . '/no-such-db', $reported);
     }
 
     /**
@@ -365,9 +365,9 @@ final class DirectoryValidatorTest extends TestCase
 
         $result = (new DirectoryValidator())->validate($config);
 
-        self::assertTrue($result->isFailure(), 'a directory AFTER the unset one must still be checked');
-        self::assertStringContainsString('Temp directory does not exist', $this->reported());
-        self::assertStringNotContainsString('Trash directory', $this->reported(), 'an unset directory is not a missing one');
+        self::assertTrue($result->isFailure(), 'a folder AFTER the unset one must still be checked');
+        self::assertStringContainsString('Temp folder does not exist', $this->reported());
+        self::assertStringNotContainsString('Trash folder', $this->reported(), 'an unset folder is not a missing one');
     }
 
     /**
@@ -505,7 +505,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertTrue($result->isSuccess());
         $reported = $this->reported();
         self::assertStringContainsString('Library path did not mount: ' . $library . '. The share mounted on demand at ' . $point . ' did not mount', $reported);
-        self::assertStringContainsString('Trash directory did not mount: ' . $trash . '.', $reported);
+        self::assertStringContainsString('Trash folder did not mount: ' . $trash . '.', $reported);
         self::assertStringNotContainsString('does not exist', $reported);
         self::assertStringNotContainsString('[ERROR]', $reported);
     }
@@ -651,7 +651,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
     public function testADataDirectoryThatCannotBeCreatedIsReported(): void
     {
         $blocker = $this->tempRoot . '/blocker';
-        file_put_contents($blocker, 'not a directory');
+        file_put_contents($blocker, 'not a folder');
 
         putenv(AppDataRoot::ENV_VAR . '=' . $blocker . '/root');
         AppDataRoot::resetForTests();
@@ -671,8 +671,8 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertTrue((new DirectoryValidator())->validate($config)->isFailure());
 
         $reported = $this->reported();
-        self::assertStringContainsString('Failed to create directory: ' . $blocker . '/root', $reported);
-        self::assertStringContainsString('Failed to create directory: ' . $blocker . '/root/logs', $reported);
+        self::assertStringContainsString('Failed to create folder: ' . $blocker . '/root', $reported);
+        self::assertStringContainsString('Failed to create folder: ' . $blocker . '/root/logs', $reported);
         self::assertStringContainsString('[WARNING]', $reported, 'an uncreatable data subdirectory is a warning');
     }
 
@@ -753,9 +753,9 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
             $this->probeRefusing($this->tempRoot . '/transcode', 'Permission denied'),
         );
 
-        self::assertTrue($validator->validate($config)->isSuccess(), 'an unwritable directory never stops the boot');
+        self::assertTrue($validator->validate($config)->isSuccess(), 'an unwritable folder never stops the boot');
         self::assertStringContainsString('[WARNING]', $this->reported());
-        self::assertStringContainsString('Transcode directory is not writable', $this->reported());
+        self::assertStringContainsString('Transcode folder is not writable', $this->reported());
         self::assertStringContainsString('Permission denied', $this->reported());
         self::assertSame(
             WriteProbeStatus::NotWritable,
@@ -785,7 +785,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
 
         self::assertTrue($validator->validate($config)->isSuccess());
         self::assertStringContainsString('[ERROR]', $this->reported());
-        self::assertStringContainsString('Db directory is not writable', $this->reported());
+        self::assertStringContainsString('Db folder is not writable', $this->reported());
     }
 
     /** A refusal the probe found no reason for still says which directory refused. */
@@ -805,8 +805,8 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         );
 
         self::assertTrue($validator->validate($config)->isSuccess());
-        self::assertStringContainsString('Log directory is not writable: ', $this->reported());
-        self::assertStringNotContainsString('Log directory is not writable: ' . PathNormalizer::normalize($this->tempRoot . '/logs') . '.', $this->reported());
+        self::assertStringContainsString('Log folder is not writable: ', $this->reported());
+        self::assertStringNotContainsString('Log folder is not writable: ' . PathNormalizer::normalize($this->tempRoot . '/logs') . '.', $this->reported());
     }
 
     /**
@@ -862,9 +862,9 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         self::assertSame([PathNormalizer::normalize($config->getDataDir() . '/runtime')], $probe->askedOwnership);
         self::assertSame(WriteProbeStatus::NotOwned, $validator->writeProbes()['Runtime']->status);
         self::assertStringContainsString('[ERROR]', $this->reported());
-        self::assertStringContainsString('Runtime directory gives the files Tabularr creates to another account', $this->reported());
+        self::assertStringContainsString('Runtime folder gives the files Tabularr creates to another account', $this->reported());
         self::assertStringContainsString('A file Tabularr creates there belongs to uid 1500, and Tabularr runs as uid 987', $this->reported());
-        self::assertStringContainsString('kept in the system temp directory instead', $this->reported());
+        self::assertStringContainsString('kept in the system temp folder instead', $this->reported());
         self::assertStringContainsString('anonuid and anongid', $this->reported());
     }
 
@@ -892,7 +892,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
         $result = (new DirectoryValidator())->validate($this->buildConfig(['trash_dir' => $trash]));
         self::assertTrue($result->isSuccess());
         self::assertStringContainsString('[WARNING]', $this->reported());
-        self::assertStringContainsString('Trash directory does not exist: ' . $trash, $this->reported());
+        self::assertStringContainsString('Trash folder does not exist: ' . $trash, $this->reported());
         self::assertDirectoryDoesNotExist($trash);
         $result = (new DirectoryValidator())->validate($this->buildConfig(['log_dir' => $this->tempRoot . '/missing-log']));
         self::assertTrue($result->isFailure());
@@ -1074,7 +1074,7 @@ systemd-1 {$point} autofs rw,relatime,fd=60,direct 0 0
 
         self::assertTrue($result->isSuccess());
         self::assertStringContainsString($asked . ' did not answer within 3 seconds,', $validator->silenceWarning());
-        self::assertStringNotContainsString('Trash directory does not exist', $this->reported());
+        self::assertStringNotContainsString('Trash folder does not exist', $this->reported());
         self::assertArrayNotHasKey('Trash', $validator->writeProbes());
     }
 

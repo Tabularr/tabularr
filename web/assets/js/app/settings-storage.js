@@ -45,8 +45,8 @@ function finishMeasurement(success) {
     fallbackTimer = 0;
     setBusy(false);
     setInlineStatus(measureStatus(), success
-        ? "Directory sizes updated."
-        : "Directory measurement failed; use Measure Now to retry.", {tone: success ? "success" : "error"});
+        ? "Folder sizes updated."
+        : "Folder measurement failed; use Measure Now to retry.", {tone: success ? "success" : "error"});
 }
 
 /** Accepts task completion from push events or the fallback job query.
@@ -119,7 +119,7 @@ export function watchDirectoryMeasurement(jobId) {
         return;
     }
     setBusy(true);
-    setInlineStatus(measureStatus(), "Measuring directory sizes.", {busy: true});
+    setInlineStatus(measureStatus(), "Measuring folder sizes.", {busy: true});
     window.clearInterval(fallbackTimer);
     fallbackTimer = window.setInterval(() => {
         if (!isMercureLive()) {

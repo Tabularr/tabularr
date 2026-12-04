@@ -46,7 +46,7 @@ final class SevenZipExtractor implements ArchiveExtractor
         if ($binary === null) {
             return Result::dependencyFailure(
                 'The bundled 7-Zip extractor (7za.exe) was not found, so downloaded archives cannot be unpacked. '
-                . 'Expected it under runtime/7zip/ in the installation directory.',
+                . 'Expected it under runtime/7zip/ in the installation folder.',
             );
         }
 

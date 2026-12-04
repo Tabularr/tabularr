@@ -11,6 +11,7 @@ use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
+use App\MediaInfo\MediaInfoParseSpeed;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\RecordingScanProgressListener;
@@ -127,6 +128,35 @@ final class ScanProgressReporterSlowShareTest extends TestCase
     }
 
     /**
+     * SCAN-BAR-AND-BADGE-HINT's first scan on a lab guest, 303 new files on a Samba share with
+     * 20 ms added each way, read 2 at a time at Fast because Detailed MediaInfo is Automatic and
+     * the scan finds more than 100 files: the walk took 53.0 s and MediaInfo 177.3 s. Priced at
+     * Fast the bar read 68%, 80%, and 88% at a quarter, half, and 70% of the time on the guest.
+     * Priced from the Standard cost after the slow walk, it stays behind the time and ends at 100%.
+     */
+    public function testAfterASlowWalkFastReadsArePricedFromTheirStandardCost(): void
+    {
+        $total = $this->replay(177.3 / 303, [], 303, 53.0, new ScanCostModel(2, MediaInfoParseSpeed::Fast, detailedUpTo: 100));
+
+        foreach ([0.25, 0.5, 0.7] as $share) {
+            $bar = $this->percentAt($share * $total);
+            self::assertLessThanOrEqual((int) round(100 * $share), $bar, sprintf('The bar read %d%% at %d%% of the time.', $bar, 100 * $share));
+        }
+        self::assertSame(100, $this->listener->last()[1]);
+    }
+
+    /**
+     * A walk at its estimate leaves Fast reads at Fast's price, so a fast disk's bar is as it was:
+     * 63% when the walk ends, the walk's share of a scan whose 303 reads take 21 ms each.
+     */
+    public function testAfterAWalkAtItsEstimateFastReadsKeepFastsPrice(): void
+    {
+        $this->replay(0.0474 * 4 / 9, [], 303, 303 * 0.0356, new ScanCostModel(2, MediaInfoParseSpeed::Fast, detailedUpTo: 100));
+
+        self::assertSame(63, $this->percentAt(303 * 0.0356));
+    }
+
+    /**
      * A walk that keeps to its estimate, or one of 9 s, too short to say anything about the share,
      * leaves the reads at their cost, so the bar at the walk's end is the walk's share of a scan
      * whose reads take their cost, 43% and 37%, as it was before a walk scaled them.
@@ -154,7 +184,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
     }
 
     /** @param list<string> $connectionTypes */
-    private function replay(float $readSeconds, array $connectionTypes = [], int $files = self::FILES, float $walkSeconds = self::WALK_SECONDS): float
+    private function replay(float $readSeconds, array $connectionTypes = [], int $files = self::FILES, float $walkSeconds = self::WALK_SECONDS, ?ScanCostModel $costs = null): float
     {
         $this->clock = new SettableMonotonicClock();
         $startedAt = $this->clock->now;
@@ -165,7 +195,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            new ScanCostModel(8),
+            $costs ?? new ScanCostModel(8),
         );
 
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');

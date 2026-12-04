@@ -201,7 +201,7 @@ final class RequestPacer
         if (!is_dir($this->lockDirectory)
             && !@mkdir($this->lockDirectory, 0775, true)
             && !is_dir($this->lockDirectory)) {
-            $this->warnOnce($key, 'the pacing directory could not be created');
+            $this->warnOnce($key, 'the pacing folder could not be created');
 
             return null;
         }

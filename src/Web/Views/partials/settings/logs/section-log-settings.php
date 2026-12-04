@@ -73,7 +73,7 @@ use App\Web\Presenters\ViewEscape;
 
         <div class="settings-row" data-setting-key="logs.directory">
             <div class="settings-row-key">
-                <strong>Log Directory</strong>
+                <strong>Log Folder</strong>
                 <span class="settings-row-desc">The log files are written here. This folder is set in config.json, and a change takes effect after Tabularr restarts.</span>
             </div>
             <div class="settings-row-value">
@@ -81,7 +81,7 @@ use App\Web\Presenters\ViewEscape;
                       // suite blanks the value and keeps the box.?>
                 <div class="control-affix control-affix--readonly settings-readonly" title="Read only">
                     <input type="text" class="control control--mono settings-input-path" value="<?= ViewEscape::escape($shownLogDir) ?>"
-                           readonly aria-label="Log directory" data-visual-nondeterministic="value">
+                           readonly aria-label="Log folder" data-visual-nondeterministic="value">
                     <span class="control-affix__lock" aria-label="Read only"><i class="<?= Icon::Locked->classes() ?>" aria-hidden="true"></i></span>
                 </div>
             </div>

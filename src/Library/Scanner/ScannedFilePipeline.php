@@ -563,7 +563,7 @@ class ScannedFilePipeline
             // every one at notice, which stays off the Events page.
             $this->logger->notice(sprintf(
                 '%s could not be read: %s',
-                CountFormatter::withNoun(count($paths), 'directory', 'directories'),
+                CountFormatter::withNoun(count($paths), 'folder', 'folders'),
                 implode(', ', $paths),
             ), LogChannel::LIBRARY_SCAN);
             if ($collidedDirectories !== []) {
@@ -581,7 +581,7 @@ class ScannedFilePipeline
                 $this->logger->warning(sprintf(
                     'Scanned less than the configured scope: %s could not be read and %s '
                     . 'contents were skipped: %s. %s',
-                    CountFormatter::withNoun(count($privacyRefused), 'directory', 'directories'),
+                    CountFormatter::withNoun(count($privacyRefused), 'folder', 'folders'),
                     count($privacyRefused) === 1 ? 'its' : 'their',
                     ListWords::firstAndMore($privacyRefused),
                     PathReachability::privacyAdvice($privacyRefused[0], count($privacyRefused)),
@@ -590,7 +590,7 @@ class ScannedFilePipeline
             if ($tooLong !== []) {
                 $this->logger->warning(sprintf(
                     'Scanned less than the configured scope: %s could not be read because %s path is %s bytes or longer, the most Linux opens: %s. Shorten the folder names.',
-                    CountFormatter::withNoun(count($tooLong), 'directory', 'directories'),
+                    CountFormatter::withNoun(count($tooLong), 'folder', 'folders'),
                     count($tooLong) === 1 ? 'its' : 'their',
                     CountFormatter::format(FileChangeClassifier::LINUX_PATH_MAX),
                     ListWords::firstAndMore($tooLong),
@@ -602,7 +602,7 @@ class ScannedFilePipeline
                 $this->logger->warning(sprintf(
                     'Scanned less than the configured scope: %s could not be read and %s '
                     . 'contents were skipped. Check ownership and permissions for: %s',
-                    CountFormatter::withNoun(count($paths), 'directory', 'directories'),
+                    CountFormatter::withNoun(count($paths), 'folder', 'folders'),
                     count($paths) === 1 ? 'its' : 'their',
                     ListWords::firstAndMore($paths),
                 ), LogChannel::LIBRARY_SCAN);
@@ -2521,7 +2521,7 @@ class ScannedFilePipeline
                 static fn(string $path): bool => self::isBeneathAny($path, $reportedLinks),
             );
             $this->logger->log(count($alreadyReported) === count($behindUnreadable) ? LogLevel::Info : LogLevel::Warning, sprintf(
-                'Kept %d indexed file(s) under a directory this scan could not read.'
+                'Kept %d indexed file(s) under a folder this scan could not read.'
                 . ' Unreadable is not deleted, so nothing beneath it was marked missing.',
                 count($behindUnreadable),
             ), LogChannel::LIBRARY_SCAN);

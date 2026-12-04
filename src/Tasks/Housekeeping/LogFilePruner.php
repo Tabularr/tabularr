@@ -58,7 +58,7 @@ class LogFilePruner
     {
         $logDir = $this->config->getLogDir();
         if ($logDir === '' || !is_dir($logDir)) {
-            return Result::successWithInt(0, 'No log directory to sweep: ' . $logDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithInt(0, 'No log folder to sweep: ' . $logDir, LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $compressed = $this->compressPending($logDir);
@@ -150,7 +150,7 @@ class LogFilePruner
     {
         $entries = @FolderListing::scan($logDir);
         if ($entries === false) {
-            $this->logger->warning('Could not read the log directory: ' . $logDir, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read the log folder: ' . $logDir, LogCategory::forClass(self::class));
             return 0;
         }
 
@@ -189,7 +189,7 @@ class LogFilePruner
     {
         $entries = @FolderListing::scan($logDir);
         if ($entries === false) {
-            $this->logger->warning('Could not read the log directory: ' . $logDir, LogCategory::forClass(self::class));
+            $this->logger->warning('Could not read the log folder: ' . $logDir, LogCategory::forClass(self::class));
             return [];
         }
 

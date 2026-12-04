@@ -79,7 +79,7 @@ final class DatabaseEpoch
         $directory = dirname($this->epochPath);
         if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
             return Result::fileSystemFailure(sprintf(
-                'Could not create the runtime directory "%s".',
+                'Could not create the runtime folder "%s".',
                 $directory,
             ))->withCategory(LogCategory::forClass(self::class));
         }

@@ -96,11 +96,11 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
         'Temp' => [
             'name'   => 'temp',
             'effect' => 'Tasks and scans that write working files fail. With Working File Location set to'
-                . ' Custom Directory, so does every task that produces a file.',
+                . ' Custom Folder, so does every task that produces a file.',
             'deleteEffect' => 'Working files that tasks and scans make there are never removed, so the folder keeps'
                 . ' growing until the disk is full, and a task that replaces a working file it made fails.',
             'url'    => '/settings/tasks',
-            'action' => 'Open the working directory setting',
+            'action' => 'Open the working folder setting',
         ],
         'Transcode' => [
             'name'   => 'transcode',
@@ -128,8 +128,8 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
      * @var array<string, string>
      */
     private const array MOVES = [
-        'Db'      => ', or set global_config.db_dir in config.json to a directory this installation can write',
-        'Log'     => ', or set global_config.log_dir in config.json to a directory this installation can write',
+        'Db'      => ', or set global_config.db_dir in config.json to a folder this installation can write',
+        'Log'     => ', or set global_config.log_dir in config.json to a folder this installation can write',
         'Runtime' => '',
     ];
 
@@ -181,8 +181,8 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
                 key        : self::KEY_PREFIX . $label,
                 severity   : AppDirectories::isCritical($label) ? HealthSeverity::Error : HealthSeverity::Warning,
                 title      : $refusesDelete
-                    ? sprintf('Tabularr cannot delete files in the %s directory', $copy['name'])
-                    : sprintf('The %s directory cannot be written', $copy['name']),
+                    ? sprintf('Tabularr cannot delete files in the %s folder', $copy['name'])
+                    : sprintf('The %s folder cannot be written', $copy['name']),
                 // The detail is the operating system's own reason, and it is what separates
                 // a wrong owner from a read-only mount from a container that is not in the
                 // group. Ownership and permissions are named rather than diagnosed, because
@@ -196,7 +196,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
                     $refusesDelete
                         ? 'Give the account Tabularr runs as permission to delete files there'
                         : 'Check ownership and permissions on it',
-                    self::MOVES[$label] ?? ', or point the setting at a directory this installation can write',
+                    self::MOVES[$label] ?? ', or point the setting at a folder this installation can write',
                 ),
                 actionUrl  : $copy['url'],
                 actionLabel: $copy['action'],
@@ -256,7 +256,7 @@ final class AppDirectoryWritabilityHealthCheck implements HealthCheck
             message    : sprintf(
                 'Tabularr wrote a test file into %s, and %s. An NFS export that squashes every'
                 . ' client to one account does this, and PHP refuses sign-in sessions it does not'
-                . ' own, so they are kept in the system temp directory and end when the service'
+                . ' own, so they are kept in the system temp folder and end when the service'
                 . ' restarts. Export the share with anonuid and anongid set to %s, or move the data'
                 . ' root to a local folder, then restart Tabularr.',
                 $path,

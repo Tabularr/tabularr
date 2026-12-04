@@ -395,7 +395,7 @@ by restricting `FileTransfer::installNewVersion()` and `FileTransfer::placeNewVe
 | `breakHardLink()` | A private copy of a hard-linked file before an in-place edit |
 
 `installNewVersion()` takes one order whether the output keeps the original's name or takes a
-new one, under version tagging or a container change. An output in a Temp Directory on another
+new one, under version tagging or a container change. An output in a Temp Folder on another
 disk is first copied and verified into the original's `.tmp/`, so the library holds the original
 for the whole copy and the swap is two renames. The original leaves first and the output takes
 its name or the new one. A second hop that fails puts the original back from the trash, and a new

@@ -132,8 +132,8 @@ final class AppFolderPlacesTest extends TestCase
     {
         $places = $this->places([], ['temp_dir' => '/scratch']);
 
-        self::assertStringContainsString('also the Temp Directory', (string) $places->pathRefusal('/scratch'));
-        self::assertStringContainsString('inside the Temp Directory', (string) $places->pathRefusal('/scratch/Films'));
+        self::assertStringContainsString('also the Temp Folder', (string) $places->pathRefusal('/scratch'));
+        self::assertStringContainsString('inside the Temp Folder', (string) $places->pathRefusal('/scratch/Films'));
         self::assertNull($places->pathRefusal('/'));
         self::assertNull($places->pathRefusal('/media/Films'));
     }

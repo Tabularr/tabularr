@@ -163,7 +163,7 @@ class RuntimeDatabase
         // one.
         $dbDir = dirname($dbPath);
         if (!is_dir($dbDir) && !mkdir($dbDir, 0755, true) && !is_dir($dbDir)) {
-            return Result::fileSystemFailure(sprintf('Directory "%s" was not created', $dbDir));
+            return Result::fileSystemFailure(sprintf('Folder "%s" was not created', $dbDir));
         }
 
         if (!is_file($dbPath)) {
