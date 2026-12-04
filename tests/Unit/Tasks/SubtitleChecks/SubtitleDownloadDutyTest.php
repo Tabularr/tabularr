@@ -61,6 +61,9 @@ final class SubtitleDownloadDutyTest extends TestCase
     /** @var list<int> the rows the subtitle manager answers an error for while it answers the rest */
     private array $failsFor = [];
 
+    /** When runtime.db says the last pass that stored nothing ended, on the test's clock, or null for none. */
+    private ?float $awayAt = null;
+
     public function testAPassReadsWhatAPageAskedForFirstThenTheReportedRowsThenTheRest(): void
     {
         $this->asked = [50, 51];
@@ -136,6 +139,32 @@ final class SubtitleDownloadDutyTest extends TestCase
         self::assertFalse($duty->tick()->isFailure());
         self::assertSame([[3, 1, 2], [9], [3, 1, 2]], $this->passes, 'After five minutes the rows are read again.');
         self::assertSame([[9], [3, 1, 2]], $this->told);
+    }
+
+    /**
+     * The time of a pass that stored nothing is kept in runtime.db, so a background runner that
+     * restarts within the five minutes still reads only the rows a page asks for until the time
+     * those rows say, and one that restarts after them reads every row again. A pass that stores a
+     * read forgets the time.
+     */
+    public function testARestartWithinTheFiveMinutesKeepsLeavingTheSubtitleManagerAlone(): void
+    {
+        $this->unread = [1, 2];
+        $this->answers = false;
+        self::assertFalse($this->duty()->tick()->isFailure());
+        self::assertSame(1000.0, $this->awayAt, 'The time of the pass is kept.');
+
+        $this->now += 60;
+        $this->asked = [9];
+        self::assertFalse($this->duty()->tick()->isFailure(), 'The runner restarted.');
+        self::assertSame([[1, 2], [9]], $this->passes, 'After the restart only the row a page asks for is read, and Bazarr fails again.');
+
+        $this->now += 301;
+        $this->asked = [];
+        $this->answers = true;
+        self::assertFalse($this->duty()->tick()->isFailure(), 'The runner restarted after the five minutes.');
+        self::assertSame([[1, 2], [9], [1, 2]], $this->passes, 'Every row is read again.');
+        self::assertNull($this->awayAt, 'A pass that stored a read forgets the time.');
     }
 
     /**
@@ -249,6 +278,17 @@ final class SubtitleDownloadDutyTest extends TestCase
             $this->ended[] = self::ints($ids);
 
             return Result::successWithInt(count($ids));
+        });
+        $repository->method('secondsSinceAway')->willReturnCallback(fn(): Result => Result::successWithNullableInt($this->awayAt === null ? null : (int) ($this->now - $this->awayAt)));
+        $repository->method('recordAway')->willReturnCallback(function (): Result {
+            $this->awayAt = $this->now;
+
+            return Result::successWithInt(1);
+        });
+        $repository->method('endAway')->willReturnCallback(function (): Result {
+            $this->awayAt = null;
+
+            return Result::successWithInt(1);
         });
         $repository->method('askAgainAfter')->willReturnCallback(function (array $ids, int $seconds): Result {
             $this->postponed[] = [self::ints($ids), $seconds];

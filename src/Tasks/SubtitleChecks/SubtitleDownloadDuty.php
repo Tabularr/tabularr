@@ -41,8 +41,9 @@ use Override;
  * once each, and the runner does not wait on a service that is away at every look. The asks of
  * such a pass wait those seconds too, so a page drawn again does not ask a failing subtitle
  * manager again at once, and the pages are told, so each of those rows says that the subtitle
- * manager did not answer and when Tabularr asks again. Nothing runs while no subtitle manager
- * connection can answer.
+ * manager did not answer and when Tabularr asks again. The time of that pass is kept in
+ * runtime.db beside the asks, so a restart of the background runner within those seconds keeps
+ * them. Nothing runs while no subtitle manager connection can answer.
  */
 final class SubtitleDownloadDuty implements BackgroundDuty
 {
@@ -76,6 +77,9 @@ final class SubtitleDownloadDuty implements BackgroundDuty
     private int $wait = self::TICK_SECONDS;
 
     private ?float $awaySince = null;
+
+    /** Whether the time of the last pass that stored nothing was taken from runtime.db since the runner started. */
+    private bool $awayRead = false;
 
     private ?float $noneUnreadSince = null;
 
@@ -112,6 +116,7 @@ final class SubtitleDownloadDuty implements BackgroundDuty
         if (!$this->reader->hasReader()) {
             return Result::noOp();
         }
+        $this->readAwayOnce();
         $batch = SettingsRegistry::SUBTITLE_DOWNLOAD_READ_BATCH;
         $asked = $this->take($this->repository->asked($batch), [], $batch);
         $pass = $asked;
@@ -130,6 +135,7 @@ final class SubtitleDownloadDuty implements BackgroundDuty
         $stored = $read->isSuccess() ? $read->getValue() : [];
         if ($stored === []) {
             $this->awaySince = $this->clock->now();
+            $this->repository->recordAway()->log($this->handler, __METHOD__);
             if ($asked !== []) {
                 // The rows a person is looking at are asked about again when the subtitle manager
                 // is read again, and their rows say so.
@@ -142,7 +148,10 @@ final class SubtitleDownloadDuty implements BackgroundDuty
         if ($asked !== []) {
             $this->repository->endAsks($asked)->log($this->handler, __METHOD__);
         }
-        $this->awaySince = null;
+        if ($this->awaySince !== null) {
+            $this->repository->endAway()->log($this->handler, __METHOD__);
+            $this->awaySince = null;
+        }
         // A row whose ask ended without a read, because the subtitle manager failed on that
         // subtitle alone or the pass ran out of time, is drawn again too, so it no longer says a
         // time Tabularr asks again at that has passed.
@@ -157,6 +166,26 @@ final class SubtitleDownloadDuty implements BackgroundDuty
     /** Nothing is held between passes. */
     #[Override]
     public function shutdown(): void {}
+
+    /**
+     * Takes the time of the last pass that stored nothing from runtime.db at the first look after
+     * the runner starts, so a restart within {@see AWAY_SECONDS} seconds of such a pass keeps
+     * reading only the rows a page asks for until the time those rows say. A kept time that is
+     * older is taken too, so the next pass that stores a read forgets it. A read that fails counts
+     * as no such pass, which costs one pass against a subtitle manager that may be away.
+     */
+    private function readAwayOnce(): void
+    {
+        if ($this->awayRead) {
+            return;
+        }
+        $this->awayRead = true;
+        $since = $this->repository->secondsSinceAway()->log($this->handler, __METHOD__);
+        $seconds = $since->isSuccess() ? $since->getValue() : null;
+        if (is_int($seconds)) {
+            $this->awaySince = $this->clock->now() - $seconds;
+        }
+    }
 
     /** Whether the last pass that stored nothing is less than {@see AWAY_SECONDS} seconds ago. */
     private function away(): bool

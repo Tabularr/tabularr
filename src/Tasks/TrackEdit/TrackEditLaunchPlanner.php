@@ -30,6 +30,7 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\Tasks\Execution\Models\TaskPreset;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackEditPresetSkip;
+use App\Tasks\Plans\TrackEditRepeatCheck;
 use App\Tasks\Plans\TrackSourceRef;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationNoteCode;
 use App\Tasks\TrackEdit\Compiler\TrackCompilationPreview;
@@ -59,7 +60,9 @@ use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
  * looks one run ahead at each file it would change. A later launch of the same presets that finds a
  * file whose tracks they left while a second run would change them again keeps the file in the plan
  * with the names of its presets under `unsettled_presets`, and Edit Tracks skips it with a reason
- * that names them.
+ * that names them. A file such presets change once carries their key under `repeat_check`, so the
+ * worker asks the guard again just before it edits the file, because a second launch a moment
+ * after the first is planned before the first run leaves the file.
  */
 final class TrackEditLaunchPlanner
 {
@@ -121,11 +124,11 @@ final class TrackEditLaunchPlanner
             $seen[PathNormalizer::onDiskKey($file->filePath)] = true;
         }
         // A named path is read at the spelling a scan stores, with `.`, `..`, and doubled slashes
-        // read out of it, so it finds the row a scan made and a path that leaves every library
+        // read out of it and a space at the end of its last name kept, so it finds the row a scan made and a path that leaves every library
         // through `..` is outside them, as the launch's own library check reads it.
         $namedPaths = [];
         foreach ($targetPaths as $path) {
-            $spelled = PathNormalizer::collapseTraversal(trim($path));
+            $spelled = PathNormalizer::collapseTraversal(PathNormalizer::asGiven($path));
             if ($spelled !== '') {
                 $namedPaths[] = $spelled;
             }
@@ -201,6 +204,7 @@ final class TrackEditLaunchPlanner
         $skipped = [];
         $left = [];
         $presetKey = self::presetKey($presets);
+        $presetNames = array_map(static fn(TaskPreset $preset): string => $preset->presetName, $presets);
         $removedTracks = 0;
         $filesLosingTracks = 0;
         foreach ($sources as $source) {
@@ -230,9 +234,10 @@ final class TrackEditLaunchPlanner
                 }
                 continue;
             }
-            if ($repeats && $this->repeatGuard->leftUnsettled($presetKey, $recipes->getValue(), $snapshot->getValue(), $preview, time())) {
+            $look = $repeats ? $this->repeatGuard->look($presetKey, $recipes->getValue(), $snapshot->getValue(), $preview, time()) : TrackEditRepeatLook::Settles;
+            if ($look === TrackEditRepeatLook::Left) {
                 $this->logger->info(sprintf('Skipped file %s: its presets left its tracks as they are and would change them again at every run.', $source['path']), LogCategory::forClass(self::class));
-                $entries[] = $this->entryToArray($preview->toEntry()) + ['unsettled_presets' => array_map(static fn(TaskPreset $preset): string => $preset->presetName, $presets)];
+                $entries[] = $this->entryToArray($preview->toEntry()) + ['unsettled_presets' => $presetNames];
                 continue;
             }
             foreach ($preview->notes as $note) {
@@ -244,7 +249,11 @@ final class TrackEditLaunchPlanner
             $removed = count($preview->tracks) - count($preview->keptTracks());
             $removedTracks += $removed;
             $filesLosingTracks += $removed > 0 ? 1 : 0;
-            $entries[] = $this->entryToArray($preview->toEntry());
+            $entry = $this->entryToArray($preview->toEntry());
+            if ($look === TrackEditRepeatLook::ChangesOnce) {
+                $entry['repeat_check'] = (new TrackEditRepeatCheck($presetKey, $presetNames, $source['original_language']))->toArray();
+            }
+            $entries[] = $entry;
         }
         if ($removedTracks > 0) {
             $this->logger->info(sprintf(
@@ -271,6 +280,21 @@ final class TrackEditLaunchPlanner
             sprintf('Preset plan compiled for %s file(s), %s skipped.', CountFormatter::format(count($entries)), CountFormatter::format(count($skipped))),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * A refusal for presets whose recipes do not parse, which needs no file, so a delayed launch
+     * that plans its files when its run starts is still refused at the call for it. A success
+     * holds nothing.
+     *
+     * @param list<TaskPreset> $presets
+     * @return Result<null>
+     */
+    public function refusedPresets(array $presets): Result
+    {
+        $recipes = $this->parseRecipes($presets);
+
+        return $recipes->isFailure() ? $recipes : Result::success('The presets parse.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

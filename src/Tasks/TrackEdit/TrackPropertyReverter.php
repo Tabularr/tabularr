@@ -117,7 +117,7 @@ class TrackPropertyReverter
         $path = $output->filePath;
 
         // The size and date cannot see a property another program rewrote and dated back.
-        $current = $this->recorder->read($path);
+        $current = $this->recorder->read($path, $revert->keys());
         if ($current->isFailure()) {
             return $current;
         }
@@ -167,7 +167,7 @@ class TrackPropertyReverter
             return Result::commandFailure('Could not write the track properties back: ' . $applied->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
-        $read = $this->recorder->read($path);
+        $read = $this->recorder->read($path, $revert->keys());
         if ($read->isFailure()) {
             return $read;
         }

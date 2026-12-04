@@ -10,6 +10,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskScheduleRefusal;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2;
 use App\Tasks\TrackEdit\TrackEditRepeatGuard;
+use App\Tasks\TrackEdit\TrackEditRepeatLook;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\Triggers\TriggerTaskRefusal;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -375,7 +376,7 @@ final class TrackEditRepeatGuardTest extends TestCase
         $runs = [];
         for ($run = 0; $run < self::RUNS; $run++) {
             $preview = $recipes->compileChain($file, $chain);
-            $skipped = $guard !== null && $guard->leftUnsettled($key, $parsed, $file, $preview, 1000 + $run);
+            $skipped = $guard !== null && $guard->look($key, $parsed, $file, $preview, 1000 + $run) === TrackEditRepeatLook::Left;
             if (!$skipped) {
                 $file = TrackRecipes::written($file, $preview);
             }
