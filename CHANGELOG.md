@@ -52,6 +52,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — The video preview no longer says "This browser draws them" beside the badge that says
+  this browser could not draw the subtitles.** When the browser cannot draw a bitmap subtitle
+  track, the Bitmap Subtitles hint is hidden while the badge shows the error, and it shows again
+  once another track draws.
 - **Library — A movie collection's folder split into a title per film no longer gives every film
   the collection's TMDB or TVDB match.** When a library added inside a removed library's folder
   makes a title of each folder one level deeper, the new titles take the old title's matches. A

@@ -268,6 +268,49 @@ describe('the Media page player', () => {
         ]);
     });
 
+    /**
+     * The badge's error says this browser could not draw the track, so the hint that this browser
+     * draws them is hidden beside it, and it shows again once another track draws.
+     */
+    it('hides the mode hint while the badge shows an error and shows it when another track draws', async () => {
+        let state = {
+            burnTrack: null,
+            burnProfile: null,
+            bitmapActive: false,
+            bitmapError: 'This browser could not draw the subtitles. Matroska Segment element not found.',
+        };
+        vi.mocked(mountVideoPlayer).mockReturnValueOnce(/** @type {*} */ ({
+            ready: Promise.resolve(),
+            setAudio: vi.fn(() => Promise.resolve()),
+            setSubtitles: vi.fn(() => Promise.resolve()),
+            subtitleState: () => state,
+            destroy: vi.fn(),
+        }));
+        answer({...VIDEO_INFO, text_tracks: [
+            {index: 0, label: 'English', language: 'en', format: 'VobSub', is_bitmap: true},
+            {index: 1, label: 'French', language: 'fr', format: 'PGS', is_bitmap: true},
+        ]});
+
+        openPreviewModal(5, 'mkv', 'Movie.mkv');
+        await mountedPlayer();
+        const badge = /** @type {HTMLElement} */ (document.querySelector('.preview-bitmap-runtime'));
+        const hint = /** @type {HTMLElement} */ (document.querySelector('.preview-bitmap-mode-note'));
+
+        await vi.waitFor(() => expect(badge.classList.contains('is-error')).toBe(true));
+        expect(badge.textContent).toContain('could not draw');
+        expect(hint.hidden).toBe(true);
+        expect(hint.textContent).toBe('');
+
+        state = {burnTrack: null, burnProfile: null, bitmapActive: true, bitmapError: ''};
+        const combo = /** @type {HTMLElement} */ (document.querySelector('.preview-subtitle-combo'));
+        /** @type {HTMLElement} */ (combo.querySelector('.combobox-input')).click();
+        /** @type {HTMLElement} */ (combo.querySelector('.combobox-option[data-value="1"]')).click();
+
+        await vi.waitFor(() => expect(badge.classList.contains('is-js')).toBe(true));
+        expect(hint.hidden).toBe(false);
+        expect(hint.textContent).toBe('This browser draws them, which costs the server nothing.');
+    });
+
     /** An audio file in DTS plays converted rather than offering only a download. */
     it('converts an audio file the browser cannot decode', async () => {
         answer(DTS_INFO);

@@ -722,11 +722,14 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
             [BITMAP_SUBTITLE_MODE_BURN_PREVIEW]: "The server draws them into the video and converts it at up to 480p.",
             [BITMAP_SUBTITLE_MODE_BURN_FULL]: "The server draws them into the video and converts it at its full size.",
         });
-        bitmapModeNote.hidden = false;
-        bitmapModeNote.textContent = hints[mode] || "";
-
         const state = player ? player.subtitleState() : {burnTrack: null, burnProfile: null, bitmapActive: false, bitmapError: ""};
         const activeError = state.bitmapError.trim();
+        // The badge's error says this browser could not draw the track, so the hint that this
+        // browser draws them would contradict it and stays hidden until a track draws.
+        const browserFailed = mode === BITMAP_SUBTITLE_MODE_JS && !state.bitmapActive && activeError !== "";
+        bitmapModeNote.hidden = browserFailed;
+        bitmapModeNote.textContent = browserFailed ? "" : hints[mode] || "";
+
         if (mode === BITMAP_SUBTITLE_MODE_JS) {
             if (state.bitmapActive) {
                 setBitmapRuntimeStatus("js", "Drawn by this browser");

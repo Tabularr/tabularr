@@ -36,7 +36,9 @@ wires it together.
   `mediaUi.bitmapSubtitleMode`, which wins over the setting.
 - The preview modal shows the mode picker under Bitmap Subtitles, behind a header button that
   appears while a bitmap track is selected. A badge beside it says how the track is drawn now,
-  or the renderer's error.
+  or the renderer's error, and a hint beside the badge says what the mode does. The hint is
+  hidden while the badge shows this browser's error, because "This browser draws them" would
+  contradict it, and it shows again once a track draws.
 - When the modal opens, the track marked default is selected unless it is a bitmap track. A
   bitmap track is selected first only when the file has no other subtitle.
 
