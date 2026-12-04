@@ -11,7 +11,6 @@ use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
-use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;

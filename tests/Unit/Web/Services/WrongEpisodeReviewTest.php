@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services;
 
 use App\Config\Config;
-use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\TitleSearch;
 use App\Core\Models\Result;
-use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Web\Services\MediaRowEnricher;

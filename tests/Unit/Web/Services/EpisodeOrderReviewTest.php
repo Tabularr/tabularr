@@ -12,7 +12,6 @@ use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionDataClearRepository;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
-use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\SharedCounts;
 use App\Core\Database\Migration\Steps\V282EpisodeOrderGroups;
 use App\Core\Database\Schema\SchemaDdlOperations;
