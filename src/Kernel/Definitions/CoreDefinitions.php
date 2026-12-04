@@ -617,8 +617,6 @@ final class CoreDefinitions
             // The counts every page shows, stored once for every process. A source is a class
             // whose counts the process that wrote their tables counts again before it finishes.
             \App\Core\Database\Changes\RunningWriters::class => get(\App\Tasks\Jobs\RunningTaskRuns::class),
-            // The memo's tally is the one the web kernel reads, and not the default of its own.
-            \App\Core\Database\Changes\UntilChangedMemo::class => autowire()->constructorParameter('recounts', get(\App\Core\Database\Changes\MemoRecounts::class)),
             \App\Core\Database\Changes\SharedCountRefresher::class => function (Container $container): \App\Core\Database\Changes\SharedCountRefresher {
                 return new \App\Core\Database\Changes\SharedCountRefresher(
                     self::resolve($container, \App\Core\Database\Changes\SharedCounts::class),

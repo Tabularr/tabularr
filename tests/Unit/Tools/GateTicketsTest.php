@@ -53,6 +53,36 @@ final class GateTicketsTest extends TestCase
         $this->waitFor(fn(): bool => \GateQueue::live($this->folder . '/q') === []);
     }
 
+    public function testASubmissionAgainRenewsTheWaitingPlaceOfTheBranchAndNoPlaceWhoseTurnCame(): void
+    {
+        $folder = $this->folder . '/q';
+        $first = \GateQueue::join($folder, ['branch' => 'first', 'into' => 'develop']);
+        $first->wait();
+        // From a gate without `--into`, so it lands on develop.
+        $older = \GateQueue::join($folder, ['branch' => 'a', 'tip' => 'one', 'request' => ['tip' => 'one']]);
+        $master = \GateQueue::join($folder, ['branch' => 'b', 'tip' => 'one', 'into' => 'master']);
+
+        self::assertSame($older->id, \GateQueue::renew($folder, ['branch' => 'a', 'tip' => 'two', 'request' => ['tip' => 'two'], 'into' => 'develop']));
+        self::assertNull(\GateQueue::renew($folder, ['branch' => 'b', 'tip' => 'two', 'into' => 'develop']));
+        self::assertNull(\GateQueue::renew($folder, ['branch' => 'a', 'tip' => 'two', 'into' => 'develop'], \GateQueue::FRONT));
+        $line = \GateQueue::live($folder);
+        self::assertSame(['first', 'a', 'b'], array_column($line, 'branch'));
+        $request = $line[1]['request'] ?? null;
+        self::assertIsArray($request);
+        self::assertSame([$older->id, 'two', 'two'], [$line[1]['id'], $line[1]['tip'], $request['tip'] ?? null]);
+        // The landing at work holds the turn, as one from a gate that marks nothing taken does.
+        self::assertNull(\GateQueue::renew($folder, ['branch' => 'first', 'tip' => 'two', 'into' => 'develop']));
+
+        $first->leave();
+        $older->wait();
+        self::assertSame('two', $older->take()['tip']);
+        $older->giveTurn();
+        self::assertNull(\GateQueue::renew($folder, ['branch' => 'a', 'tip' => 'three', 'request' => ['tip' => 'three'], 'into' => 'develop']));
+        self::assertSame('two', \GateQueue::live($folder)[0]['tip']);
+        $older->leave();
+        $master->leave();
+    }
+
     public function testAKilledWaiterGivesItsPlaceUp(): void
     {
         $first = \GateQueue::join($this->folder . '/q', ['branch' => 'first']);
