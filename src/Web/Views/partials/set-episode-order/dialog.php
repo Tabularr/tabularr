@@ -69,9 +69,12 @@ $subject = match (true) {
     $group !== null => CountFormatter::withNoun(count($targets), 'series', 'series') . ' of ' . $group->label() . ', in ' . $server . '.',
     default         => CountFormatter::withNoun(count($targets), 'series', 'series') . ', in ' . $server . '.',
 };
-$about = $mode === SetEpisodeOrderController::PIN
-    ? ' Sets each series to the TVDB order it follows today, so a change of the library\'s default does not reach it.'
-    : ' No file on your disks changes.';
+$about = match (true) {
+    $mode === SetEpisodeOrderController::PIN => ' Sets each series to the TVDB order it follows today, so a change of the library\'s default does not reach it.',
+    // The help for several series stands at the top, over the list it is about.
+    $several                                 => ' No file on your disks changes. Each series is read from Plex again when the task runs, and one whose order is no longer offered is left out.',
+    default                                  => ' No file on your disks changes.',
+};
 $commit = match ($mode) {
     SetEpisodeOrderController::PIN  => 'Pin to TVDB',
     SetEpisodeOrderController::UNDO => 'Undo Order',
@@ -158,8 +161,6 @@ $commit = match ($mode) {
                 <?php endif; ?>
                 <?php if ($mode === SetEpisodeOrderController::PIN): ?>
                     <?= Callout::html('Plex offers TVDB data ' . ViewEscape::escape($dates->untilDay(EpisodeOrderLine::OFFERED_UNTIL_DAY)) . ', and said that the TVDB data a series already has stays after that day. What Plex does with a pinned series after that day has not been seen yet.', CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
-                <?php elseif ($several): ?>
-                    <?= Callout::html('Each series is read from Plex again when the task runs, and one whose order is no longer offered is left out.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
                 <?php endif; ?>
                 <?= InlineStatus::html('', attributes: ['data-set-order-status' => true, 'role' => 'status']) ?>
             </div>

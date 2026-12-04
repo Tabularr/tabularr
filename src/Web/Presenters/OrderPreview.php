@@ -159,6 +159,35 @@ final readonly class OrderPreview
         ));
     }
 
+    /**
+     * The one line the list of several series gives a series under Episodes: how many files of every
+     * library are not right afterward and of how many, else how many are not known, else that every
+     * file is right. The badge holds the count and `of` the total beside it, empty when it says all.
+     *
+     * @return array{text: string, tone: BadgeTone, of: string}|null
+     */
+    public function episodesLine(): ?array
+    {
+        if ($this->plan === null) {
+            return null;
+        }
+        if ($this->plan->isSame()) {
+            return ['text' => 'No Change', 'tone' => BadgeTone::Neutral, 'of' => ''];
+        }
+        $total = count($this->plan->all());
+        $of = 'of ' . CountFormatter::format($total);
+        $notRight = $this->plan->notRight();
+        if ($notRight > 0) {
+            return ['text' => CountFormatter::format($notRight) . ' not right', 'tone' => BadgeTone::Danger, 'of' => $of];
+        }
+        $unknown = $this->plan->counts()[OrderResult::Unknown->value] ?? 0;
+        if ($unknown > 0) {
+            return ['text' => CountFormatter::format($unknown) . ' not known', 'tone' => BadgeTone::Neutral, 'of' => $of];
+        }
+
+        return ['text' => $total === 1 ? 'The file is right' : 'All ' . CountFormatter::format($total) . ' right', 'tone' => BadgeTone::Success, 'of' => ''];
+    }
+
     /** @return list<array{text: string, tone: BadgeTone}> */
     public function badges(): array
     {

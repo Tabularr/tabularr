@@ -22,6 +22,13 @@ All notable changes to this project are documented here. The format follows
   Episode Order in Plex* does. Tabularr reads each Plex library's default order when it reads the
   server's libraries, so the name appears after the next scan that reads Plex.
 
+- **UI — *Set Episode Order in Plex* for several series sums each series up on one line.** The
+  Episodes column says how many files are not right afterward and of how many, such as *12 not right
+  of 89*, and Order Now gives the order's name first. The toolbar's *Read Again from Plex* is the one
+  button that reads the series again, a read more than a week old shows *Out of Date* beside the
+  series' name, the note on what happens when the task runs stands at the top of the dialog, the
+  progress keeps to the toolbar's line, and an opened series stands inset under its row.
+
 - **Performance — A decision on Metadata Matches while a library scan runs, and the counts of the
   Metadata Matches pages, take less time.** A decision you make while a scan runs counts again only
   the counts that read what your decision changed, and leaves the rest of the counts the scan left
