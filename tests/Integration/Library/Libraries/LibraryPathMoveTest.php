@@ -19,6 +19,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
 use App\Library\Cleanup\HeldConfigRemoval;
@@ -134,7 +135,7 @@ final class LibraryPathMoveTest extends TestCase
         // the process a start replaces.
         $cache = $this->container()->get(VersionedCache::class);
         self::assertInstanceOf(VersionedCache::class, $cache);
-        $cache->bump(CacheNamespace::CONFIG_LIBRARIES);
+        self::assertTrue($cache->bump(CacheNamespace::CONFIG_LIBRARIES)->isSuccess());
         // Unforced, as a start runs it, because only that pass is guarded.
         $synced = $this->sync()->syncFromConfigIfNeeded();
 
@@ -162,7 +163,7 @@ final class LibraryPathMoveTest extends TestCase
               FROM library_paths lp WHERE lp.deleted_at IS NULL ORDER BY lp.path');
         self::assertNotFalse($rows);
         while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $paths[(string) $row['path']] = $row;
+            $paths[Cast::toString($row['path'])] = $row;
         }
         $files = [];
         $rows = $this->db()->query('SELECT mf.id, mf.file_path, mf.library_id, mf.media_item_id, mf.deleted_at,
@@ -172,7 +173,7 @@ final class LibraryPathMoveTest extends TestCase
               FROM media_files mf ORDER BY mf.file_path');
         self::assertNotFalse($rows);
         while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $files[(string) $row['file_path']] = $row;
+            $files[Cast::toString($row['file_path'])] = $row;
         }
 
         return ['paths' => $paths, 'files' => $files];
@@ -185,7 +186,7 @@ final class LibraryPathMoveTest extends TestCase
         self::assertNotFalse($rows);
         $fills = [];
         while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $fills[] = $row['library_id'] . ' ' . $row['filled_at'];
+            $fills[] = Cast::toString($row['library_id']) . ' ' . Cast::toString($row['filled_at']);
         }
 
         return $fills;
@@ -198,7 +199,7 @@ final class LibraryPathMoveTest extends TestCase
         self::assertNotFalse($rows);
         $paths = [];
         while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $paths[] = (string) $row['path'];
+            $paths[] = Cast::toString($row['path']);
         }
 
         return $paths;
@@ -288,7 +289,7 @@ final class LibraryPathMoveTest extends TestCase
         self::assertTrue($synced->isSuccess(), $synced->getMessage());
         $this->db()->exec("UPDATE library_paths SET first_scan_started_at = '" . self::FIRST_SCAN . "'");
         foreach ([$this->moved . '/Arrival (2016)/Arrival (2016).mkv', $this->moved . '/Dune (2021)/Dune (2021).mkv', $this->moved . '/Heat (1995)/Heat (1995).mkv',
-                  $this->kept . '/Alien (1979)/Alien (1979).mkv', $this->other . '/Up (2009)/Up (2009).mkv'] as $index => $file) {
+            $this->kept . '/Alien (1979)/Alien (1979).mkv', $this->other . '/Up (2009)/Up (2009).mkv'] as $index => $file) {
             $this->addFile($index + 1, $file);
         }
         $affinity = $this->db()->exec('UPDATE media_files SET library_id = (SELECT lp.library_id FROM library_paths lp WHERE media_files.file_path LIKE lp.path || \'/%\' AND lp.deleted_at IS NULL)');

@@ -302,6 +302,9 @@ class MediaServerLibraryFillRepository
     public function carry(int $connectionId, int $toLibraryId, array $fromLibraryIds, bool $keepsOwn): Result
     {
         $libraryIds = array_values(array_unique($keepsOwn ? [...$fromLibraryIds, $toLibraryId] : $fromLibraryIds));
+        if ($libraryIds === []) {
+            return $this->forget([$connectionId => [$toLibraryId]]);
+        }
         $in = SqlFragment::placeholders($libraryIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         $read = $this->sqliteStatementRunner->fetchOne(
             'SELECT COUNT(*) AS records, MIN(filled_at) AS filled_at, MIN(open_since) AS open_since

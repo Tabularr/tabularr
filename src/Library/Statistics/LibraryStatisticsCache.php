@@ -198,12 +198,12 @@ class LibraryStatisticsCache
      * the figures of those two and no other.
      *
      * @param list<int> $libraryIds
-     * @return Result<null>
+     * @return Result<int> the payloads marked
      */
     public function markStale(array $libraryIds): Result
     {
         if ($libraryIds === []) {
-            return Result::success();
+            return Result::successWithInt(0, 'No library to mark stale.');
         }
         $in = SqlFragment::placeholders(array_values(array_unique($libraryIds)), new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 

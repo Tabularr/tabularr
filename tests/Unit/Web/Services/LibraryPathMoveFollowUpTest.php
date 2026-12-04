@@ -7,6 +7,7 @@ namespace Tests\Unit\Web\Services;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Statistics\LibraryStatisticsCache;
+use App\Realtime\Mercure\Events\LibraryStatsReadyEvent;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\MercureTopics;
@@ -44,7 +45,7 @@ final class LibraryPathMoveFollowUpTest extends TestCase
         (new LibraryPathMoveFollowUp($cache, $publisher, self::createStub(ResultHandler::class)))->afterMove([7, 8]);
 
         self::assertSame([
-            [MercureTopics::libraryStats(), ['version' => 1, 'event_type' => 'library.stats.ready', 'library_id' => null]],
+            [MercureTopics::libraryStats(), LibraryStatsReadyEvent::forLibrary(null)->toArray()],
             ['rows', 'insert_many', []],
         ], $events);
     }

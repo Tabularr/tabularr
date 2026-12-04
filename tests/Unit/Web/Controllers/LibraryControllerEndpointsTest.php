@@ -757,13 +757,18 @@ final class LibraryControllerEndpointsTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertIsArray($saved);
+        $pathsByLibrary = [];
+        foreach ($saved as $library) {
+            self::assertIsArray($library);
+            $pathsByLibrary[Cast::toString($library['config_key'] ?? '')] = $library['paths'] ?? null;
+        }
         self::assertSame([
             'movies' => [['path' => '/media/movies', 'media_type' => 'movie']],
             'films'  => [
                 ['path' => '/media/films', 'media_type' => 'movie'],
                 ['path' => '/media/4K', 'media_type' => 'movie', 'title_depth' => 2, 'connection_id' => 'radarr', 'media_servers' => ['plex'], 'inotify_enabled' => true, 'read_only' => true],
             ],
-        ], array_column(array_map(static fn(array $library): array => ['key' => $library['config_key'], 'paths' => $library['paths']], $saved), 'paths', 'key'));
+        ], $pathsByLibrary);
     }
 
     /** @return iterable<string, array{array<string, string>, int, string}> */
