@@ -49,7 +49,9 @@ final class UsedRules
                 $this->attributes[strtolower($attribute->name)] = true;
             }
             foreach ($element->classList as $class) {
-                $this->classes[$class] = true;
+                if (is_string($class)) {
+                    $this->classes[$class] = true;
+                }
             }
             if ($element->id !== '') {
                 $this->ids[$element->id] = true;

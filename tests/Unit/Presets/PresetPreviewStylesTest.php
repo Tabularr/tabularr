@@ -91,19 +91,14 @@ final class PresetPreviewStylesTest extends TestCase
         $missing = [];
         foreach ($full as $rule) {
             [$layer, $selector] = explode("\t", $rule, 2);
-            $selector = (string) preg_replace('~::?(?:before|after|placeholder|marker|selection|hover|focus-visible|focus-within|focus|active|visited|link|first-letter|first-line|-webkit-[\w-]+|-moz-[\w-]+)\b~', '', strtok($selector, '{') ?: '');
+            $selector = (string) preg_replace('~::?(?:before|after|placeholder|marker|selection|hover|focus-visible|focus-within|focus|active|visited|link|first-letter|first-line|-webkit-[\w-]+|-moz-[\w-]+)(?![\w-])~', ':where(*)', strtok($selector, '{') ?: '');
             // A rule of custom properties alone is held by what reads them, below.
-            if (trim($selector) === '' || str_contains($selector, '@') || str_ends_with($rule, '{}')) {
+            // A step of keyframes, such as 0% or to, is no selector.
+            if (trim($selector) === '' || str_contains($selector, '@') || str_ends_with($rule, '{}') || preg_match('~^(?:\s*(?:[\d.]+%|from|to)\s*,?)+$~', $selector) === 1) {
                 continue;
             }
             foreach ($documents as $document) {
-                try {
-                    $matches = $document->querySelector($selector) !== null;
-                } catch (\Throwable) {
-                    // A state taken out of :not() or :is() leaves a selector the engine refuses.
-                    continue 2;
-                }
-                if ($matches) {
+                if ($document->querySelector($selector) !== null) {
                     isset($kept[$rule]) || $missing[] = $rule;
                     break;
                 }
@@ -154,7 +149,7 @@ final class PresetPreviewStylesTest extends TestCase
             if ($char === '"' || $char === "'") {
                 $close = strpos($css, $char, $at + 1);
                 $at    = $close === false ? $end : $close;
-            } elseif ($char === ';' ) {
+            } elseif ($char === ';') {
                 $start = $at + 1;
             } elseif ($char === '{') {
                 $prelude = trim(substr($css, $start, $at - $start));
