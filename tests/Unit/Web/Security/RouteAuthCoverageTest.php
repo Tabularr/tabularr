@@ -215,7 +215,6 @@ final class RouteAuthCoverageTest extends TestCase
         $covers = array_filter(array_column($this->registeredRoutes(), 'path'), static fn(string $path): bool => stripos($path, '/mediacover') === 0);
 
         self::assertSame([], array_values($covers));
-        self::assertFileDoesNotExist(__DIR__ . '/../../../../src/Web/Controllers/MediaCoverController.php');
     }
     /**
      * THE ALLOWLIST IS PINNED ENTRY BY ENTRY, NOT MERELY SPOT-CHECKED.

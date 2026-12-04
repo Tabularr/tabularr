@@ -11,6 +11,7 @@ use PresetSite\Mail\Mail as PresetMail;
 use PresetSite\Mail\SmtpMailSender as PresetSender;
 use Site\Mail\Mailbox;
 use Tests\Support\Mail\SmtpStandIn;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Holds both websites to sending their mail through an SMTP server as the mailbox noreply@tabularr.com, signed
@@ -22,13 +23,15 @@ use Tests\Support\Mail\SmtpStandIn;
  */
 final class MailThroughTheMailboxTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
+
     private const string PASSWORD = 'made-up-mailbox-password-of-the-test';
 
     private SmtpStandIn $standIn;
 
     protected function setUp(): void
     {
-        $this->standIn = new SmtpStandIn(Mailbox::ADDRESS, self::PASSWORD);
+        $this->standIn = new SmtpStandIn($this->createTemporaryDirectory('smtp-stand-in'), Mailbox::ADDRESS, self::PASSWORD);
     }
 
     protected function tearDown(): void

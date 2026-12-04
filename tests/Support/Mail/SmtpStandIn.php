@@ -10,8 +10,9 @@ use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
 
 /**
- * Starts `smtp-stand-in.php` in a folder of its own under the system temp, with a certificate for 127.0.0.1
- * from a made-up authority, and reads back the sessions it served. The folder goes when {@see stop()} runs.
+ * Starts `smtp-stand-in.php` in a folder the caller made, with a certificate for 127.0.0.1 from a made-up
+ * authority, and reads back the sessions it served. The caller deletes the folder after {@see stop()}, which a
+ * test leaves to its temporary directory.
  */
 final class SmtpStandIn
 {
@@ -28,13 +29,14 @@ final class SmtpStandIn
     private Process $process;
 
     /**
+     * @param string $folder   An empty folder the stand-in keeps its certificates and its record in.
      * @param string $account  The one account the stand-in takes a sign-in from.
      * @param string $password That account's password, which the test made up.
      */
-    public function __construct(string $account, string $password)
+    public function __construct(string $folder, string $account, string $password)
     {
-        $this->folder = sys_get_temp_dir() . '/tabularr-smtp-stand-in-' . bin2hex(random_bytes(6));
-        Assert::assertTrue(mkdir($this->folder), 'The stand-in\'s folder could not be made.');
+        $this->folder = $folder;
+        Assert::assertDirectoryExists($this->folder, 'The stand-in\'s folder is not there.');
         $config = $this->folder . '/openssl.cnf';
         file_put_contents($config, implode("\n", [
             '[req]', 'distinguished_name = name', '[name]',
@@ -87,14 +89,10 @@ final class SmtpStandIn
         return array_map(static fn(string $line): array => (array) json_decode($line, true), $lines);
     }
 
-    /** Ends the stand-in and deletes its folder. */
+    /** Ends the stand-in, which then holds no file of its folder open. */
     public function stop(): void
     {
         $this->process->stop(1);
-        foreach ((array) glob($this->folder . '/*') as $file) {
-            @unlink((string) $file);
-        }
-        @rmdir($this->folder);
     }
 
     /**

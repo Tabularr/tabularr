@@ -899,7 +899,15 @@ final class MediaTableServiceTest extends TestCase
         $payload = $result->getValue();
         self::assertSame(['', '', ''], [$payload['poster'] ?? null, $payload['banner'] ?? null, $payload['fanart'] ?? null]);
         self::assertFalse(method_exists(MediaRowEnricher::class, 'buildCoverUrl'), 'The enricher still builds the /MediaCover/ address.');
-        self::assertFileDoesNotExist(__DIR__ . '/../../../../src/Web/Services/CoverProxyUrlBuilder.php', 'The builder of the /MediaCover/ address is still there.');
+        // Tabularr's own /MediaCover/ address had a builder and a controller, and both are gone. Servarr's API
+        // keeps a path of that name, which ServarrCoverClient still asks for.
+        $left = [];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(dirname(__DIR__, 4) . '/src', \FilesystemIterator::SKIP_DOTS)) as $file) {
+            if ($file instanceof \SplFileInfo && in_array($file->getFilename(), ['CoverProxyUrlBuilder.php', 'MediaCoverController.php'], true)) {
+                $left[] = $file->getFilename();
+            }
+        }
+        self::assertSame([], $left, 'The builder or the controller of the /MediaCover/ address is still there.');
     }
 
     #[DataProvider('jellyfinFamilyServices')]
