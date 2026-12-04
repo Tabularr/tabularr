@@ -52,8 +52,12 @@ final readonly class StyleMarkedSets
     /** The operators Date Added's sets hold every match of, a time from now after which a file was added. */
     private const array FROM_NOW = ['gt', 'gte'];
 
-    /** The file fields an index of `media_files` reads. */
-    private const array FILE_FIELDS = ['created_at', 'file_mtime', 'file_size'];
+    /**
+     * The file fields whose sets an index reads in range order, so a rare range costs no more than
+     * its rows. A size or a modified time compares through a cast the index cannot seek, and a set
+     * of a rare size read every file before the table's own statement found its first thousand.
+     */
+    private const array FILE_FIELDS = ['created_at'];
 
     /** The title fields `media_titles` holds itself, a table small enough to read in full. */
     private const array TITLE_FIELDS = ['added_at', 'kind', 'tvdb_id', 'tmdb_id', 'imdb_id', 'tvmaze_id', 'musicbrainz_artist_id', 'musicbrainz_release_group_id', 'musicbrainz_release_id'];
