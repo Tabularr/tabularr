@@ -1049,6 +1049,10 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         self::assertStringContainsString('pub const NEW_WINDOW_TITLE: &str = "New Window";', $jumpList);
         self::assertStringContainsString('link.SetArguments(&HSTRING::new())?;', $jumpList, 'The taskbar menu\'s New Window passes an argument, and only a launch with none opens another window.');
         self::assertStringContainsString('list.AddUserTasks(', $jumpList);
+        // The title's string is COM's memory, freed by PropVariantClear. One in Rust's own memory
+        // corrupted the window process's heap within a second of every start on a Windows 11 guest.
+        self::assertStringContainsString('.pwszVal = SHStrDupW(', $jumpList, 'The title of the taskbar menu item is not memory of COM.');
+        self::assertStringContainsString('PropVariantClear(&mut value)', $jumpList);
         self::assertStringContainsString('list.SetAppID(&HSTRING::from(app_id))?;', $jumpList, 'The taskbar menu is written under some id other than the app\'s.');
 
         // The process takes the Start menu shortcut's id before its first window, because a window's

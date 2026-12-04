@@ -12,10 +12,10 @@
 //! Windows such a launch opens another window, as `what_a_later_launch_asks` in main.rs says. With
 //! no window running it opens the first one.
 
-use windows::core::{Error, Interface, Result, HSTRING, PWSTR};
+use windows::core::{Error, Interface, Result, HSTRING};
 use windows::Win32::Foundation::E_FAIL;
 use windows::Win32::Storage::EnhancedStorage::PKEY_Title;
-use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
+use windows::Win32::System::Com::StructuredStorage::{PropVariantClear, PROPVARIANT};
 use windows::Win32::System::Com::{
     CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED,
 };
@@ -24,7 +24,7 @@ use windows::Win32::UI::Shell::Common::{IObjectArray, IObjectCollection};
 use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::{
     DestinationList, EnumerableObjectCollection, ICustomDestinationList, IShellLinkW,
-    SetCurrentProcessExplicitAppUserModelID, ShellLink,
+    SetCurrentProcessExplicitAppUserModelID, SHStrDupW, ShellLink,
 };
 
 /// The item's name, as the browsers name theirs.
@@ -42,7 +42,8 @@ pub fn take_the_app_id(app_id: &str) {
 }
 
 /// Write the taskbar menu's New Window item for `app_id`, on a thread of its own, because the
-/// shell's COM calls take a moment and the first window should not wait for them.
+/// shell's COM calls take a moment and the first window should not wait for them, and because
+/// the main thread has no COM apartment yet when the first window is about to open.
 pub fn write_in_the_background(app_id: String) {
     std::thread::spawn(move || {
         // The thread's own apartment, which every successful CoInitializeEx owes a
@@ -87,14 +88,17 @@ fn new_window_link(program: &std::path::Path) -> Result<IShellLinkW> {
         link.SetIconLocation(&path, 0)?;
         link.SetDescription(&HSTRING::from(NEW_WINDOW_TIP))?;
 
-        // The title is the link's own copy, which the property store copies in turn, so the
-        // buffer only has to outlive SetValue, and no PropVariantClear is owed for it.
-        let title: Vec<u16> = NEW_WINDOW_TITLE.encode_utf16().chain(std::iter::once(0)).collect();
+        // The title's string is COM's memory, from SHStrDupW, as InitPropVariantFromString makes
+        // it, and PropVariantClear frees it after SetValue has taken its copy. A title in Rust's
+        // own memory corrupted the process's heap within a second of every start on a Windows 11
+        // guest, and this form never did.
         let mut value = PROPVARIANT::default();
         (*value.Anonymous.Anonymous).vt = VT_LPWSTR;
-        (*value.Anonymous.Anonymous).Anonymous.pwszVal = PWSTR(title.as_ptr() as *mut u16);
+        (*value.Anonymous.Anonymous).Anonymous.pwszVal = SHStrDupW(&HSTRING::from(NEW_WINDOW_TITLE))?;
         let store: IPropertyStore = link.cast()?;
-        store.SetValue(&PKEY_Title, &value)?;
+        let stored = store.SetValue(&PKEY_Title, &value);
+        let _ = PropVariantClear(&mut value);
+        stored?;
         store.Commit()?;
 
         Ok(link)
