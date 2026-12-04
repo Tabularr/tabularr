@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Internal — A check runs the tests that list every table when a branch changes the schema.**
+  A branch that adds or changes a table now runs, in `php tools/gate.php check`, every test that
+  checks a rule against the whole schema, such as the names of tables and the list of what a new
+  database starts over, so a problem a landing would find shows in the check first.
 - **Performance — A Folder View opened while a library scan runs opens in about 300 ms.** Each
   batch of files a scan saves used to make Tabularr count the whole view again, so on a library
   of a million files a filtered Folder View, such as one that shows only series, took 1 to 2.5
